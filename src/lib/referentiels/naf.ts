@@ -1,142 +1,55 @@
 /**
- * Nomenclature d'activités française (NAF rév. 2).
- * Classes détaillées pour les activités les plus exposées aux litiges de
- * consommation, complétées par le libellé de la division pour tout le reste.
+ * Activités : nomenclatures, secteurs de l'annuaire, départements.
+ *
+ * Deux nomenclatures coexistent. Jusqu'au 5 janvier 2027 Sirene donne un code
+ * NAF rév. 2 (`NAFRev2`) et, à côté, le futur code NAF 2025 (`NAF25`). Après la
+ * bascule, seul le nouveau subsiste. Un même numéro n'y a pas toujours le même
+ * sens : 43.91 était la charpente et la couverture, c'est désormais la
+ * maçonnerie ; 47.91 était la vente à distance, c'est désormais l'intermédiation.
+ * Un code ne se lit donc jamais sans sa nomenclature.
  */
 
-const CLASSES: Record<string, string> = {
-  "45.11Z": "Commerce de voitures et de véhicules automobiles légers",
-  "45.20A": "Entretien et réparation de véhicules automobiles légers",
-  "45.20B": "Entretien et réparation d’autres véhicules automobiles",
-  "45.32Z": "Commerce de détail d’équipements automobiles",
-  "46.90Z": "Commerce de gros non spécialisé",
-  "47.11B": "Commerce d’alimentation générale",
-  "47.11D": "Supermarchés",
-  "47.11F": "Hypermarchés",
-  "47.19B": "Autres commerces de détail en magasin non spécialisé",
-  "47.41Z": "Commerce de détail d’ordinateurs et de logiciels en magasin spécialisé",
-  "47.42Z": "Commerce de détail de matériels de télécommunication en magasin spécialisé",
-  "47.43Z": "Commerce de détail de matériels audio et vidéo en magasin spécialisé",
-  "47.51Z": "Commerce de détail de textiles en magasin spécialisé",
-  "47.52A": "Commerce de détail de quincaillerie, peintures et verres (petites surfaces)",
-  "47.52B": "Commerce de détail de quincaillerie, peintures et verres (grandes surfaces)",
-  "47.54Z": "Commerce de détail d’appareils électroménagers en magasin spécialisé",
-  "47.59A": "Commerce de détail de meubles",
-  "47.59B": "Commerce de détail d’autres équipements du foyer",
-  "47.71Z": "Commerce de détail d’habillement en magasin spécialisé",
-  "47.72A": "Commerce de détail de la chaussure",
-  "47.77Z": "Commerce de détail d’articles d’horlogerie et de bijouterie",
-  "47.78C": "Autres commerces de détail spécialisés divers",
-  "47.91A": "Vente à distance sur catalogue général",
-  "47.91B": "Vente à distance sur catalogue spécialisé",
-  "47.99A": "Vente à domicile",
-  "47.99B": "Vente par automates et autres commerces de détail hors magasin",
-  "49.32Z": "Transports de voyageurs par taxis",
-  "49.41A": "Transports routiers de fret interurbains",
-  "52.10B": "Entreposage et stockage non frigorifique",
-  "53.20Z": "Autres activités de poste et de courrier",
-  "55.10Z": "Hôtels et hébergement similaire",
-  "56.10A": "Restauration traditionnelle",
-  "61.10Z": "Télécommunications filaires",
-  "61.20Z": "Télécommunications sans fil",
-  "61.90Z": "Autres activités de télécommunication",
-  "62.01Z": "Programmation informatique",
-  "63.11Z": "Traitement de données, hébergement et activités connexes",
-  "64.19Z": "Autres intermédiations monétaires",
-  "64.92Z": "Autres distributions de crédit",
-  "65.11Z": "Assurance vie",
-  "65.12Z": "Autres assurances",
-  "68.20A": "Location de logements",
-  "68.31Z": "Agences immobilières",
-  "69.10Z": "Activités juridiques",
-  "79.11Z": "Activités des agences de voyage",
-  "79.12Z": "Activités des voyagistes",
-  "80.20Z": "Activités liées aux systèmes de sécurité",
-  "81.21Z": "Nettoyage courant des bâtiments",
-  "85.59A": "Formation continue d’adultes",
-  "85.59B": "Autres enseignements",
-  "35.11Z": "Production d’électricité",
-  "35.13Z": "Distribution d’électricité",
-  "35.14Z": "Commerce d’électricité",
-  "35.23Z": "Commerce de combustibles gazeux par conduite",
-  "36.00Z": "Captage, traitement et distribution d’eau",
-  "41.20A": "Construction de maisons individuelles",
-  "41.20B": "Construction d’autres bâtiments",
-  "43.21A": "Travaux d’installation électrique dans tous locaux",
-  "43.22A": "Travaux d’installation d’eau et de gaz en tous locaux",
-  "43.22B": "Travaux d’installation d’équipements thermiques et de climatisation",
-  "43.32A": "Travaux de menuiserie bois et PVC",
-  "43.91A": "Travaux de charpente",
-  "95.11Z": "Réparation d’ordinateurs et d’équipements périphériques",
-  "95.12Z": "Réparation d’équipements de communication",
-  "95.21Z": "Réparation de produits électroniques grand public",
-  "95.22Z": "Réparation d’appareils électroménagers et d’équipements pour la maison",
-  "96.01A": "Blanchisserie-teinturerie de gros",
-  "96.02A": "Coiffure",
-  "96.04Z": "Entretien corporel",
+import NAF_REV2 from "./naf-rev2.json";
+
+/** Valeurs du champ `nomenclatureActivitePrincipaleUniteLegale` de Sirene. */
+export type Nomenclature = "NAFRev2" | "NAF25" | "NAFRev1" | "NAF1993" | "NAP";
+
+const REV2 = NAF_REV2 as { divisions: Record<string, string>; classes: Record<string, string>; sousClasses: Record<string, string> };
+
+/**
+ * NAF 2025 : intitulés de service pour les classes que la réforme déplace.
+ *
+ * Ce ne sont pas les libellés officiels, que l'Insee publie avec sa table de
+ * correspondance. Ils suffisent à ne pas afficher un contresens en attendant
+ * que le fichier officiel soit importé.
+ */
+const NAF25: Record<string, string> = {
+  "43.41": "Travaux de couverture",
+  "43.42": "Autres travaux de construction de bâtiments",
+  "43.91": "Travaux de maçonnerie",
+  "46.71": "Commerce de gros de véhicules automobiles",
+  "46.72": "Commerce de gros de pièces et accessoires automobiles",
+  "46.73": "Commerce de gros de motocycles, pièces et accessoires",
+  "47.81": "Commerce de détail de véhicules automobiles",
+  "47.82": "Commerce de détail de pièces et accessoires automobiles",
+  "47.83": "Commerce de détail de motocycles, pièces et accessoires",
+  "47.91": "Intermédiation pour le commerce de détail non spécialisé",
+  "47.92": "Intermédiation pour le commerce de détail spécialisé",
+  "53.30": "Intermédiation pour les activités de poste et de courrier",
+  "61.20": "Revente de services de télécommunication et intermédiation",
+  "68.31": "Intermédiation immobilière",
+  "95.31": "Entretien et réparation de véhicules automobiles",
+  "95.32": "Entretien et réparation de motocycles",
+  "96.40": "Intermédiation pour les services personnels",
 };
 
-const DIVISIONS: Record<string, string> = {
-  "01": "Culture et production animale",
-  "10": "Industries alimentaires",
-  "13": "Fabrication de textiles",
-  "16": "Travail du bois",
-  "20": "Industrie chimique",
-  "25": "Fabrication de produits métalliques",
-  "26": "Fabrication de produits informatiques et électroniques",
-  "27": "Fabrication d’équipements électriques",
-  "28": "Fabrication de machines et équipements",
-  "29": "Industrie automobile",
-  "31": "Fabrication de meubles",
-  "32": "Autres industries manufacturières",
-  "33": "Réparation et installation de machines",
-  "35": "Production et distribution d’électricité et de gaz",
-  "36": "Captage, traitement et distribution d’eau",
-  "38": "Collecte et traitement des déchets",
-  "41": "Construction de bâtiments",
-  "42": "Génie civil",
-  "43": "Travaux de construction spécialisés",
-  "45": "Commerce et réparation d’automobiles et de motocycles",
-  "46": "Commerce de gros",
-  "47": "Commerce de détail",
-  "49": "Transports terrestres",
-  "50": "Transports par eau",
-  "51": "Transports aériens",
-  "52": "Entreposage et services auxiliaires des transports",
-  "53": "Activités de poste et de courrier",
-  "55": "Hébergement",
-  "56": "Restauration",
-  "58": "Édition",
-  "59": "Production de films et enregistrement sonore",
-  "60": "Programmation et diffusion",
-  "61": "Télécommunications",
-  "62": "Programmation, conseil et autres activités informatiques",
-  "63": "Services d’information",
-  "64": "Activités des services financiers",
-  "65": "Assurance",
-  "66": "Activités auxiliaires de services financiers et d’assurance",
-  "68": "Activités immobilières",
-  "69": "Activités juridiques et comptables",
-  "70": "Activités des sièges sociaux et conseil de gestion",
-  "71": "Activités d’architecture et d’ingénierie",
-  "73": "Publicité et études de marché",
-  "74": "Autres activités spécialisées, scientifiques et techniques",
-  "77": "Activités de location et location-bail",
-  "78": "Activités liées à l’emploi",
-  "79": "Agences de voyage et voyagistes",
-  "80": "Enquêtes et sécurité",
-  "81": "Services relatifs aux bâtiments et aménagement paysager",
-  "82": "Services administratifs de bureau et autres activités de soutien",
-  "85": "Enseignement",
-  "86": "Activités pour la santé humaine",
-  "87": "Hébergement médico-social",
-  "88": "Action sociale sans hébergement",
-  "90": "Activités créatives, artistiques et de spectacle",
-  "93": "Activités sportives et récréatives",
-  "94": "Activités des organisations associatives",
-  "95": "Réparation d’ordinateurs et de biens personnels",
-  "96": "Autres services personnels",
-};
+/** « 4532z » et « 45.32Z » désignent le même code. */
+export function normaliserNaf(code: string | null | undefined): string | null {
+  const brut = (code ?? "").toUpperCase().replace(/[^0-9A-Z]/g, "");
+  const m = brut.match(/^(\d{2})(\d{2})?([A-Z])?$/);
+  if (!m) return null;
+  return m[2] ? `${m[1]}.${m[2]}${m[3] ?? ""}` : m[1];
+}
 
 /** Regroupement affiché à l'utilisateur (filtre « Secteur » de l'annuaire). */
 export const SECTEURS: { code: string; libelle: string; divisions: string[] }[] = [
@@ -158,22 +71,38 @@ export const SECTEURS: { code: string; libelle: string; divisions: string[] }[] 
   { code: "autre", libelle: "Autres activités", divisions: [] },
 ];
 
-export function libelleNaf(code: string | null | undefined): string | null {
-  if (!code) return null;
-  const normalise = code.toUpperCase().replace(/\s/g, "");
-  if (CLASSES[normalise]) return CLASSES[normalise];
-  const division = normalise.slice(0, 2);
-  return DIVISIONS[division] ?? null;
+export function libelleNaf(code: string | null | undefined, nomenclature: Nomenclature | string | null = "NAFRev2"): string | null {
+  const c = normaliserNaf(code);
+  if (!c) return null;
+  const classe = c.slice(0, 5);
+  const division = c.slice(0, 2);
+  if (nomenclature === "NAF25") {
+    // La division 45 n'existe plus ; un code qui l'utiliserait est mal étiqueté.
+    return NAF25[classe] ?? (division === "45" ? null : REV2.divisions[division] ?? null);
+  }
+  if (nomenclature && nomenclature !== "NAFRev2") return null;
+  return REV2.sousClasses[c] ?? REV2.classes[classe] ?? REV2.divisions[division] ?? null;
 }
 
-export function secteurDepuisNaf(code: string | null | undefined): string {
-  if (!code) return "autre";
-  const normalise = code.toUpperCase().replace(/\s/g, "");
-  // La vente à distance est un secteur à part entière côté consommateur.
-  if (normalise.startsWith("47.91") || normalise.startsWith("47.99")) return "vente-distance";
-  const division = normalise.slice(0, 2);
-  const secteur = SECTEURS.find((s) => s.divisions.includes(division));
-  return secteur?.code ?? "autre";
+/**
+ * Le secteur de l'annuaire, qui figure dans les adresses.
+ *
+ * Il ne doit pas bouger parce que l'Insee renumérote. Quand les deux codes sont
+ * connus, l'ancien décide ; le nouveau ne sert qu'aux sociétés créées après la
+ * bascule, qui n'ont jamais eu d'ancien code.
+ */
+export function secteurDepuisNaf(code: string | null | undefined, nomenclature: Nomenclature | string | null = "NAFRev2"): string {
+  const c = normaliserNaf(code);
+  if (!c) return "autre";
+  const classe = c.slice(0, 5);
+  if (nomenclature === "NAF25") {
+    if (/^(46\.7[123]|47\.8[123]|95\.3[12])$/.test(classe)) return "automobile";
+    if (/^47\.9[12]$/.test(classe)) return "vente-distance";
+  } else if (classe === "47.91" || classe === "47.99") {
+    // La vente à distance est un secteur à part entière côté consommateur.
+    return "vente-distance";
+  }
+  return SECTEURS.find((s) => s.divisions.includes(c.slice(0, 2)))?.code ?? "autre";
 }
 
 export function libelleSecteur(code: string | null | undefined): string {
