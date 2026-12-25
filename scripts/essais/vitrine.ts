@@ -24,12 +24,14 @@ import { anciensNoms, numerosDoubles } from "../../src/lib/connecteurs/sirene-hi
 import { traiterDomaine } from "../../src/lib/robot/file";
 import { servirFauxSites, type FauxSites, type ServeurFaux } from "./faux-sites";
 import { COLONNES_COMPTES, COLONNES_ETABLISSEMENTS, COLONNES_UNITES, annonce, csv, dossier, etablissement, jsonl, unite } from "./fichiers";
+import { poserQuestions } from "./questions";
 import { page, rcs, sirenExemple, sitePneus, siteSimple } from "./sites-exemples";
 
 export const S = {
   pneus: sirenExemple(101), pneusLille: sirenExemple(102), lilas: sirenExemple(103), toiture: sirenExemple(104), meubles: sirenExemple(105), marche: sirenExemple(106), commune: sirenExemple(107), association: sirenExemple(108),
   coiffure: sirenExemple(109), electroAvant: sirenExemple(110), electroApres: sirenExemple(111), duo1: sirenExemple(112), duo2: sirenExemple(113), banque: sirenExemple(114), assurance: sirenExemple(115), energie: sirenExemple(116),
-  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), ferme: sirenExemple(123), garageDouble: sirenExemple(124), hebergeur: sirenExemple(900001),
+  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), ferme: sirenExemple(123), garageDouble: sirenExemple(124),
+  droguerie: sirenExemple(125), librairie: sirenExemple(126), velosAvant: sirenExemple(127), velosApres: sirenExemple(128), hebergeur: sirenExemple(900001),
 } as const;
 const VOISINES = Array.from({ length: 44 }, (_, i) => sirenExemple(300 + i));
 
@@ -63,6 +65,11 @@ const SOCIETES: Fiche[] = [
   { siren: S.petite, nom: "PETITE ENTREPRISE EXEMPLE", naf: "47.76Z", lieu: GUINES, cat: "5499", cree: "2022-02-14" },
   { siren: S.ferme, nom: "JOUETS FERMES EXEMPLE", naf: "47.65Z", lieu: NANTES, cree: "2011-05-09", unite: { etatAdministratifUniteLegale: "C", dateDebut: "2025-09-30" } },
   { siren: S.garageDouble, nom: "GARAGE EXEMPLE", naf: "45.20A", lieu: MARSEILLE, cat: "5499", cree: "2021-03-01", unite: { etatAdministratifUniteLegale: "C", dateDebut: "2022-01-31" } },
+  // Celles-ci posent chacune une question que la machine n'a pas le droit de trancher.
+  { siren: S.droguerie, nom: "DROGUERIE EXEMPLE", naf: "47.91A", lieu: LYON, cree: "2013-04-08" },
+  { siren: S.librairie, nom: "LIBRAIRIE EXEMPLE", naf: "47.61Z", lieu: NANTES, cree: "2005-10-03" },
+  { siren: S.velosAvant, nom: "VELOS EXEMPLE", naf: "47.64Z", lieu: LILLE, cree: "2010-03-15" },
+  { siren: S.velosApres, nom: "CYCLES EXEMPLE", naf: "47.64Z", lieu: LILLE, cree: "2025-11-03" },
   ...VOISINES.map((siren, i): Fiche => ({ siren, nom: `PNEUS VOISINS ${String(i + 1).padStart(2, "0")}`, naf: "45.32Z", lieu: [AIX, LILLE, LYON, MARSEILLE, NANTES, PARIS][i % 6], cree: `${2000 + (i % 15)}-0${1 + (i % 9)}-15` })),
 ];
 
@@ -136,10 +143,13 @@ export async function importerVitrine(prisma: PrismaClient): Promise<void> {
   await prisma.exerciceComptable.updateMany({ where: { siren: S.electroApres }, data: { dureeMois: 18 } });
 }
 
-const BOUTIQUES: [string, string][] = [["pneus-exemple.fr", S.pneus], ["lilas-exemple.fr", S.lilas], ["meubles-exemple.fr", S.meubles], ["marche-exemple.fr", S.marche], ["electro-exemple.fr", S.electroAvant], ["telecom-exemple.fr", S.telecom], ["ville-exemple.fr", S.commune]];
+const BOUTIQUES: [string, string][] = [["pneus-exemple.fr", S.pneus], ["lilas-exemple.fr", S.lilas], ["meubles-exemple.fr", S.meubles], ["marche-exemple.fr", S.marche], ["electro-exemple.fr", S.electroAvant], ["telecom-exemple.fr", S.telecom], ["droguerie-exemple.fr", S.droguerie], ["librairie-exemple.fr", S.librairie], ["velos-exemple.fr", S.velosAvant], ["ville-exemple.fr", S.commune]];
 const VENTE_SIMPLE = (retour: string) => `<h2>Droit de rétractation</h2><p>Vous disposez d’un délai de ${retour} à compter de la réception pour vous rétracter. Les frais de retour sont à la charge du client.</p><h2>Livraison</h2><p>Livraison sous 3 à 5 jours ouvrés.</p>
   <h2>Réclamations</h2><p>Écrivez au service client : Service clients, 8 rue des Essais, 44000 Nantes.</p>`;
 const contact = (domaine: string, plus = "") => page("Contact", `<h2>Service client</h2><p>Courriel : service.client@${domaine}</p><p>Téléphone : 02 40 00 00 04 (appel non surtaxé), du lundi au vendredi de 9h à 17h.</p>${plus}`);
+
+const velos = (nom: string, siren: string): FauxSites => siteSimple("velos-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs(nom, siren)}.</p>`, VENTE_SIMPLE("14 jours"), { "/contact": contact("velos-exemple.fr") });
+const mediation = (...noms: string[]) => `<h2>Médiation</h2>${noms.map((n) => `<p>En cas de litige, le client peut saisir le médiateur de la consommation suivant : ${n}.</p>`).join("")}`;
 
 /** Les faux sites, tels qu'ils étaient à la première visite. */
 export function sitesVitrine(): FauxSites {
@@ -153,6 +163,11 @@ export function sitesVitrine(): FauxSites {
     ...siteSimple("telecom-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("TELECOM EXEMPLE", S.telecom, "Paris")}.</p>`, `<h2>Résiliation</h2><p>Vous pouvez résilier à tout moment, avec un préavis de 10 jours.</p><h2>Restitution du matériel</h2><p>Renvoyez la box à : Service retours, 9 rue des Essais, 75011 Paris.</p>`, {
       "/contact": contact("telecom-exemple.fr", `<p><a href="/resilier">Résilier votre contrat</a></p>`), "/resilier": page("Résilier votre contrat", `<form method="post" action="/x"><label for="a">Numéro de client *</label><input id="a"></form>`),
     }),
+    ...siteSimple("droguerie-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("DROGUERIE EXEMPLE", S.droguerie, "Lyon")}.</p>`, `${VENTE_SIMPLE("14 jours")}${mediation("Centre de médiation Exemple")}`, {
+      "/contact": contact("droguerie-exemple.fr", mediation("Médiateur du e-commerce de la FEVAD")),
+    }),
+    ...siteSimple("librairie-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("LIBRAIRIE EXEMPLE", S.librairie, "Nantes")}.</p>`, `${VENTE_SIMPLE("14 jours")}${mediation("Conciliation des libraires d’essai")}`, { "/contact": contact("librairie-exemple.fr") }),
+    ...velos("VELOS EXEMPLE", S.velosAvant),
     ...siteSimple("ville-exemple.fr", `<h2>Éditeur du site</h2><p>Commune de Ville Exemple, SIREN ${S.commune.replace(/(\d{3})(?=\d)/g, "$1 ")}. Directeur de la publication : le maire.</p>`, "", { "/contact": page("Mairie", `<p>Accueil de la mairie : accueil@ville-exemple.fr</p>`) }),
   };
 }
@@ -165,8 +180,9 @@ export async function ouvrirSites(): Promise<ServeurFaux> {
 export async function visiterVitrine(prisma: PrismaClient, maintenant: Date, s: ServeurFaux): Promise<void> {
   const passage = (domaine: string, jours: number) => traiterDomaine(prisma, domaine, { reseau: s.reseau, attendre: async () => undefined, maintenant: new Date(maintenant.getTime() - jours * 86_400_000) });
   await passage("electro-exemple.fr", 300);
+  await passage("velos-exemple.fr", 40);
   await importerLignes(prisma, bodacc, jsonl(path.join(dossier(), "vente.jsonl"), [VENTE]), "2026-06-16");
-  Object.assign(s.sites, siteSimple("electro-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("ELECTRO NOUVEAU EXEMPLE", S.electroApres, "Lyon")}.</p>`, VENTE_SIMPLE("14 jours"), { "/contact": contact("electro-exemple.fr") }));
+  Object.assign(s.sites, siteSimple("electro-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("ELECTRO NOUVEAU EXEMPLE", S.electroApres, "Lyon")}.</p>`, VENTE_SIMPLE("14 jours"), { "/contact": contact("electro-exemple.fr") }), velos("CYCLES EXEMPLE", S.velosApres));
   for (const d of [...BOUTIQUES.map(([d]) => d), "duo-exemple.fr"]) await passage(d, 6);
 }
 
@@ -220,10 +236,11 @@ const RAPPELS = [
   { numero_fiche: "2026-10-0412", libelle: "Cric hydraulique 2 tonnes", marque_produit: "Levage Exemple", modeles_ou_references: "LE-2T, vendu de mars à août 2026", motif_rappel: "Le bras peut céder sous la charge.", risques_encourus: "Blessures", distributeurs: "www.pneus-exemple.fr", date_publication: "2026-10-14", date_de_fin_de_la_procedure_de_rappel: "2027-04-14" },
   { numero_fiche: "2026-05-0188", libelle: "Coussin chauffant pour siège", marque_produit: "Confort Exemple", modeles_ou_references: "CE-12V", motif_rappel: "Échauffement anormal.", risques_encourus: "Brûlures, incendie", distributeurs: "Vendu en ligne sur lilas-exemple.fr et en magasin", date_publication: "2026-05-20", date_de_fin_de_la_procedure_de_rappel: "2026-11-20" },
   ...Array.from({ length: 30 }, (_, i) => ({ numero_fiche: `2024-01-${String(i + 1).padStart(4, "0")}`, libelle: "Produit d’essai", marque_produit: "Exemple", modeles_ou_references: "", motif_rappel: "Défaut", risques_encourus: "Autres", distributeurs: "Grossistes", date_publication: "2024-01-10", date_de_fin_de_la_procedure_de_rappel: "2024-04-10" })),
+  ...Array.from({ length: 6 }, (_, i) => ({ numero_fiche: `2026-0${i + 2}-0777`, libelle: `Peinture d’essai ${i + 1}`, marque_produit: "Exemple", modeles_ou_references: "", motif_rappel: "Étiquetage incomplet", risques_encourus: "Irritation", distributeurs: "Magasins Droguerie Exemple", date_publication: `2026-0${i + 2}-15`, date_de_fin_de_la_procedure_de_rappel: `2026-1${i % 3}-15` })),
 ].map((r) => ({ numero_version: 1, categorie_produit: "automobiles et moyens de déplacement", sous_categorie_produit: "Accessoires", identification_produits: [], conduites_a_tenir_par_le_consommateur: "Ne plus utiliser le produit|Contacter le point de vente|Demander le remboursement", lien_vers_la_fiche_rappel: `https://rappel.conso.gouv.fr/fiche-rappel/${r.numero_fiche}/Interne`, informations_complementaires_publiques: null, ...r }));
 
 /** Ce que le registre national répond pour une société : la même forme que son interface. */
-const registreDe = (siren: string, o: { capital?: number; variable?: boolean; activite: string; nom?: string; site?: string; le: string; actes?: { id: string; le: string; type: string; decision?: string }[] }) => ({
+export const registreDe = (siren: string, o: { capital?: number; variable?: boolean; activite: string; nom?: string; site?: string; le: string; actes?: { id: string; le: string; type: string; decision?: string }[] }) => ({
   luLe: "2026-12-10", siren, updatedAt: "2026-11-02T10:00:00+01:00",
   formality: {
     siren, diffusionINSEE: "O", formeJuridique: "5710", typePersonne: "M",
@@ -309,4 +326,5 @@ export async function poserVitrine(prisma: PrismaClient, maintenant = new Date()
   try { await visiterVitrine(prisma, maintenant, s); } finally { await s.fermer(); }
   await importerRappels(prisma);
   await deposerDossiers(prisma, maintenant);
+  await poserQuestions(prisma, maintenant);
 }
