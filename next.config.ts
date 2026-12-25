@@ -25,6 +25,17 @@ const nextConfig: NextConfig = {
    * pages ne répondent qu'une fois complètes, il n'y a rien à gagner à attendre.
    */
   htmlLimitedBots: /.*/,
+
+  /**
+   * Une page gardée en mémoire depuis plus d'un jour est refaite avant d'être
+   * servie.
+   *
+   * Par défaut, Next sert d'abord l'ancienne puis prépare la nouvelle, sans
+   * limite d'âge. Or la plupart des fiches ne reçoivent qu'une visite de temps
+   * en temps, souvent celle de Google : il aurait lu à chaque passage la page
+   * de son passage précédent, vieille de plusieurs semaines.
+   */
+  expireTime: 86_400,
   experimental: {
     serverActions: {
       // Les justificatifs sont limités à 10 Mo par pièce, 5 pièces par signalement.
@@ -87,6 +98,9 @@ const nextConfig: NextConfig = {
       // propre cache ; il ne peut rien contre une copie gardée par un réseau de
       // diffusion placé devant lui. On lui demande donc de n'en garder aucune.
       ...["/entreprises/:path*", "/boutiques/:path*"].map((source) => ({ source, headers: [{ key: "CDN-Cache-Control", value: "no-store" }] })),
+      // Même chose pour le navigateur : il repose la question à chaque fois. Sinon
+      // il ressortait l'ancienne fiche à qui venait d'y publier son dossier.
+      ...["/entreprises/:slug", "/boutiques/:slug"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] })),
       {
         // Les pièces justificatives ne sont jamais publiées ni indexées.
         source: "/api/justificatifs/:path*",
