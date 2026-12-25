@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { construireParcours, type Canal, type ServiceConstate } from "../src/lib/parcours/parcours";
 import { offreDominante } from "../src/lib/parcours/offres";
+import { comparerNumero } from "../src/lib/referentiels/siren";
+import { typo } from "../src/lib/typographie";
 import type { Famille } from "../src/lib/referentiels/familles";
 
 const canal = (plus: Partial<Canal> = {}): Canal => ({
@@ -70,4 +72,51 @@ test("aucun gabarit n'est resté dans les libellés", () => {
   }
   assert.match(parcours("commerce")[1].libelle, /^Le produit a un défaut ou ne correspond pas$/);
   assert.match(parcours("pieces-auto", { offre: "pneus" }).find((x) => x.cle === "defaut")!.libelle, /^Les pneus ont un défaut ou ne correspondent pas$/);
+});
+
+test("le numéro écrit sur la facture désigne ou non cette entreprise", () => {
+  const moi = "552100554";
+  for (const s of ["552100554", "552 100 554", "552.100.554", "55210055400013", "552 100 554 00013", "FR 27 552100554", "siren : 552 100 554"]) {
+    assert.deepEqual(comparerNumero(s, moi), { etat: "meme", siren: moi }, s);
+  }
+  assert.deepEqual(comparerNumero("055 800 296", moi), { etat: "autre", siren: "055800296" }, "un zéro en tête compte");
+  assert.deepEqual(comparerNumero("055800296", moi, [{ siren: "055800296", texte: "L’ancien vendeur" }]), { etat: "connue", siren: "055800296", texte: "L’ancien vendeur" });
+});
+
+test("ce que le site demande s'ajoute à ce qu'il faut réunir, sans le remplacer", () => {
+  const [recu] = parcours("commerce", { canaux: [canal({ justificatifs: ["des photos du problème"] })] });
+  assert.ok(recu.reunir.includes("la date de livraison annoncée"));
+  assert.deepEqual(recu.exige, ["des photos du problème"]);
+});
+
+test("un nombre ne se sépare pas de son unité en fin de ligne", () => {
+  assert.equal(typo("entre 20,8 % et 1,5 M€, soit 12 €"), "entre 20,8\u00a0% et 1,5\u00a0M€, soit 12\u00a0€");
+});
+
+test("une faute de frappe n'accuse pas un autre vendeur", () => {
+  assert.equal(comparerNumero("552100545", "552100554").etat, "invalide", "deux chiffres inversés");
+  assert.equal(comparerNumero("55210055400014", "552100554").etat, "invalide", "SIRET dont la clé est fausse");
+  assert.equal(comparerNumero("5521005", "552100554").etat, "incomplet");
+  assert.equal(comparerNumero("FR2755210055", "552100554").etat, "incomplet");
+  assert.equal(comparerNumero("  ", "552100554").etat, "vide");
+  assert.equal(comparerNumero("facture 12", "552100554").etat, "invalide");
+  assert.equal(comparerNumero("35600000000048", "552100554").etat, "autre", "La Poste suit sa propre règle");
+});
+
+test("en liquidation, on n'envoie plus le client au service client", () => {
+  const relais = { qui: "Le liquidateur, SELARL Exemple", precision: "Il reçoit les demandes.", source: { url: "https://www.bodacc.fr/annonce", texte: "BODACC" } };
+  const [paye, defaut] = parcours("commerce", { relais, canaux: [canal({})] });
+  assert.equal(paye.interlocuteur, relais.qui);
+  assert.equal(paye.geste, "annonce");
+  assert.equal(paye.canal, null);
+  assert.match(paye.etapes[1], /déclaration de créance/);
+  assert.equal(defaut.interlocuteur, "Le fabricant ou l’assureur");
+  assert.match(defaut.etapes[2], /au liquidateur, SELARL Exemple/);
+});
+
+test("une entreprise fermée renvoie au numéro de la facture, pas à elle-même", () => {
+  const [paye] = parcours("batiment", { fermee: true });
+  assert.equal(paye.geste, "facture");
+  assert.match(paye.precision ?? "", /SIREN de votre facture/);
+  assert.equal(parcours("collectivite", { fermee: true }).length, 0);
 });

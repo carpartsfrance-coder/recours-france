@@ -1,171 +1,54 @@
-import { mediateurDe } from "@/lib/contacts";
+import { absolu } from "@/lib/adresse";
+import { aDesMontants, etatExercice, euros, nomExercice } from "@/lib/analyse/finances";
+import { jourLong, versJour } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { indicesEntreprise } from "@/lib/stats";
-import { genererPdf } from "@/lib/pdf";
-import {
-  formatDate,
-  formatMontant,
-  formatSiren,
-  formatSiret,
-  libelleEffectif,
-  qualiteDirigeant,
-} from "@/lib/format";
+import { formatSiren, formatSiret, sirenDepuisSlug } from "@/lib/format";
+import { genererPdf, type DocumentPdf } from "@/lib/pdf";
+import { lireFiche } from "@/lib/publication/lire";
 
 export const dynamic = "force-dynamic";
 
-/** Fiche entreprise au format PDF : données publiques et indicateurs, avec leurs sources. */
-export async function GET(_requete: Request, { params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({
-    where: { slug },
-    include: {
-      comptes: { orderBy: { exercice: "desc" } },
-      evenements: { orderBy: { date: "desc" }, take: 15 },
-      mediateur: true,
-    },
-  });
-  if (!entreprise) return new Response("Fiche inconnue", { status: 404 });
+const TYPES: Record<string, string> = { FORMULAIRE: "Formulaire", EMAIL: "Courriel", TELEPHONE: "Téléphone", ESPACE_CLIENT: "Espace client", PAGE_AIDE: "Aide", ADRESSE_RECLAMATION: "Adresse pour une réclamation", ADRESSE_RETOUR: "Adresse de retour" };
 
-  const [calcul, mediateur] = await Promise.all([indicesEntreprise(entreprise.id), mediateurDe(prisma, { siren: entreprise.siren }, entreprise)]);
-  const stats = calcul?.stats;
+/** La fiche à imprimer ou à joindre à un courrier : le même contenu que la page, avec ses sources et ses dates. */
+export async function GET(_requete: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const siren = sirenDepuisSlug((await params).slug);
+  const f = siren ? await lireFiche(prisma, "ENTREPRISE", siren) : null;
+  if (!f) return new Response("Fiche inconnue", { status: 404 });
+
+  const c = f.contenu;
+  const i = c.identite;
+  const d = c.dossiers;
+  type Bloc = DocumentPdf["blocs"][number];
+  const ligne = (cle: string, valeur: string | null | undefined): Bloc[] => (valeur ? [{ type: "cle-valeur", cle, valeur }] : []);
+  const partie = (titre: string, blocs: Bloc[]): Bloc[] => (blocs.length ? [{ type: "filet" }, { type: "titre", texte: titre }, ...blocs] : []);
 
   const pdf = genererPdf({
-    titre: entreprise.denomination,
-    sousTitre: `Fiche Recours France — SIREN ${formatSiren(entreprise.siren)} — editee le ${formatDate(new Date())}`,
-    piedDePage: "Recours France — donnees publiques Sirene, RNE/INPI et BODACC",
+    titre: c.nom,
+    sousTitre: `Fiche Recours France, SIREN ${formatSiren(i.siren)}, éditée le ${jourLong(versJour(new Date()))}`,
+    piedDePage: `Recours France, service privé et indépendant. ${absolu(c.chemin)}`,
     blocs: [
-      { type: "filet" },
-      { type: "titre", texte: "Identite legale" },
-      { type: "cle-valeur", cle: "Denomination", valeur: entreprise.denomination },
-      ...(entreprise.enseigne ? [{ type: "cle-valeur" as const, cle: "Enseigne", valeur: entreprise.enseigne }] : []),
-      { type: "cle-valeur", cle: "SIREN", valeur: formatSiren(entreprise.siren) },
-      { type: "cle-valeur", cle: "SIRET du siege", valeur: formatSiret(entreprise.siretSiege) },
-      { type: "cle-valeur", cle: "Forme juridique", valeur: entreprise.formeJuridique ?? "non renseignee" },
-      {
-        type: "cle-valeur",
-        cle: "Activite (NAF)",
-        valeur: entreprise.naf ? `${entreprise.naf} ${entreprise.nafLibelle ?? ""}`.trim() : "non renseignee",
-      },
-      { type: "cle-valeur", cle: "Immatriculation", valeur: formatDate(entreprise.dateImmatriculation) },
-      {
-        type: "cle-valeur",
-        cle: "Capital social",
-        valeur: entreprise.capital ? formatMontant(Number(entreprise.capital)) : "non publie",
-      },
-      { type: "cle-valeur", cle: "Effectif declare", valeur: libelleEffectif(entreprise.trancheEffectif) },
-      {
-        type: "cle-valeur",
-        cle: "Representant legal",
-        // Fonction seulement, jamais le nom de la personne physique.
-        valeur: qualiteDirigeant(entreprise.representantLegal) ?? "non publie",
-      },
-      { type: "cle-valeur", cle: "Adresse du siege", valeur: entreprise.adresseSiege ?? "non renseignee" },
-      {
-        type: "cle-valeur",
-        cle: "Etat administratif",
-        valeur: entreprise.etatAdministratif === "ACTIVE" ? "en activite" : "cessee",
-      },
-      { type: "petit", texte: `Source : Sirene (Insee), RNE (INPI). Synchronise le ${formatDate(entreprise.syncSirene)}.` },
-
-      { type: "filet" },
-      { type: "titre", texte: "Indice de transparence" },
-      {
-        type: "cle-valeur",
-        cle: "Indice de transparence",
-        valeur: `${calcul?.transparence.score ?? "—"} / 100`,
-      },
-      ...(calcul?.transparence.criteres ?? []).map((c) => ({
-        type: "cle-valeur" as const,
-        cle: c.libelle,
-        valeur: c.valeur,
-      })),
-      {
-        type: "petit",
-        texte:
-          "Calcule uniquement a partir des registres publics. Aucune donnee declarative n'entre dans cet indice.",
-      },
-
-      { type: "filet" },
-      { type: "titre", texte: "Signalements consommateurs (12 mois glissants)" },
-      { type: "cle-valeur", cle: "Signalements", valeur: String(stats?.total12Mois ?? 0) },
-      { type: "cle-valeur", cle: "dont verifies", valeur: String(stats?.verifies ?? 0) },
-      {
-        type: "cle-valeur",
-        cle: "Reponse declaree",
-        valeur: stats?.tauxReponse === null || stats === undefined ? "—" : `${Math.round(stats.tauxReponse)} %`,
-      },
-      {
-        type: "cle-valeur",
-        cle: "Resolution confirmee",
-        valeur: stats?.tauxResolution === null || stats === undefined ? "—" : `${Math.round(stats.tauxResolution)} %`,
-      },
-      {
-        type: "cle-valeur",
-        cle: "Delai median declare",
-        valeur: stats?.delaiMedian === null || stats === undefined ? "—" : `${stats.delaiMedian} jours`,
-      },
-      {
-        type: "cle-valeur",
-        cle: "Score d'experience",
-        valeur: calcul?.experience.publie ? `${calcul.experience.score} / 100` : "non publie (donnees insuffisantes)",
-      },
-      {
-        type: "petit",
-        texte:
-          "Statistiques calculees sur les seuls signalements verifies, a partir de declarations de consommateurs. Une resolution n'est comptee qu'apres confirmation du consommateur. Recours France ne transmet pas les reclamations aux professionnels et ne recueille pas leurs reponses.",
-      },
-
-      ...(entreprise.comptes.length
-        ? [
-            { type: "filet" as const },
-            { type: "titre" as const, texte: "Comptes annuels" },
-            ...entreprise.comptes.slice(0, 6).map((c) => ({
-              type: "cle-valeur" as const,
-              cle: `Exercice ${c.exercice}`,
-              valeur: `${c.dateDepot ? `depose le ${formatDate(c.dateDepot)}` : "depot non trouve"}${
-                c.confidentiel ? " (confidentiel)" : ""
-              }${c.chiffreAffaires ? ` — CA ${formatMontant(Number(c.chiffreAffaires))}` : ""}`,
-            })),
-          ]
-        : []),
-
-      ...(entreprise.evenements.length
-        ? [
-            { type: "filet" as const },
-            { type: "titre" as const, texte: "Evenements enregistres" },
-            ...entreprise.evenements.map((e) => ({
-              type: "puce" as const,
-              texte: `${formatDate(e.date)} — ${e.titre} (${e.source})${e.detail ? ` : ${e.detail}` : ""}`,
-            })),
-          ]
-        : []),
-
-      ...(mediateur
-        ? [
-            { type: "filet" as const },
-            { type: "titre" as const, texte: "Mediateur de la consommation" },
-            { type: "cle-valeur" as const, cle: "Mediateur", valeur: mediateur.nom },
-            {
-              type: "cle-valeur" as const,
-              cle: "Rattachement",
-              valeur: "declare par l'entreprise dans ses conditions",
-            },
-          ]
-        : []),
-
-      { type: "filet" },
-      {
-        type: "petit",
-        texte:
-          "Recours France est un service prive independant. Il n'est ni un service de l'Etat, ni une autorite administrative. Les donnees publiques sont reutilisees telles que publiees par les registres.",
-      },
+      ...partie("Identité", [
+        ...ligne("Nom officiel", c.raisonSociale ?? c.nom), ...ligne("SIREN", formatSiren(i.siren)), ...ligne("SIRET du siège", i.siretSiege ? formatSiret(i.siretSiege) : null), ...ligne("Forme juridique", i.formeJuridique),
+        ...ligne("Activité", i.activite), ...ligne("Adresse du siège", i.adresse), ...ligne("État", i.active ? "En activité" : `Fermée${i.cesseeLe ? ` depuis le ${jourLong(i.cesseeLe)}` : ""}`),
+      ]),
+      ...partie("Contacts", [...c.contacts.flatMap((x) => (TYPES[x.type] ? ligne(TYPES[x.type], `${x.valeur} (relevé le ${jourLong(x.verifieLe)})`) : [])), ...ligne("Médiateur désigné", c.mediateur?.nom)]),
+      ...partie("Procédures devant le tribunal", c.procedures.map((p) => ({ type: "puce" as const, texte: `${p.libelle}${p.ouverteLe ? `, ouverte le ${jourLong(p.ouverteLe)}` : ""} : dernière étape connue le ${jourLong(p.derniereEtapeLe)}.` }))),
+      ...partie("Comptes déposés", (c.finances?.exercices ?? []).slice(0, 5).flatMap((e) => ligne(nomExercice(e), aDesMontants(e) ? [e.valeurs.chiffreAffaires !== undefined ? `chiffre d’affaires ${euros(e.valeurs.chiffreAffaires)}` : null, e.valeurs.resultatNet !== undefined ? `résultat ${euros(e.valeurs.resultatNet)}` : null].filter(Boolean).join(", ") || etatExercice(e) : etatExercice(e)))),
+      ...partie("Dossiers de clients sur Recours France", d.total ? [
+        ...ligne("Depuis le début", String(d.total)), ...ligne("Sur douze mois", String(d.douzeMois)), ...ligne("Réponse en trente jours", d.reponse30j ? `${d.reponse30j.pourcent} % sur ${d.reponse30j.sur} dossiers` : null),
+        { type: "petit", texte: "Dossiers déclarés par des clients, sous leur responsabilité." },
+      ] : []),
+      ...partie("Sources", c.sources.map((s) => ({ type: "puce" as const, texte: `${s.nom} : ${s.objet}${s.vuLe ? `, lu le ${jourLong(s.vuLe)}` : ""}.` }))),
     ],
   });
 
   return new Response(new Uint8Array(pdf), {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `inline; filename="recours-france-${entreprise.siren}.pdf"`,
+      "Content-Disposition": `inline; filename="recours-france-${i.siren}.pdf"`,
+      // La page est la version à montrer dans une recherche, pas sa copie imprimable.
+      Link: `<${absolu(c.chemin)}>; rel="canonical"`,
     },
   });
 }

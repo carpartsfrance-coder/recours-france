@@ -13,6 +13,7 @@
 import { ajouterJours, jourValide, lireDateFr, type Jour } from "../dates";
 import { offreDominante } from "../parcours/offres";
 import type { MotifTunnel, ServiceConstate } from "../parcours/parcours";
+import { sirenPlausible } from "../referentiels/siren";
 import { attribut, parcourir, texteDe, type Element } from "./html";
 import { phrases, sectionsDe, texteSection, type Section } from "./sections";
 import { memeSite, type DocumentLu, type Visite } from "./visite";
@@ -101,17 +102,6 @@ export function versionDe(texte: string, aujourdhui: Jour, url = ""): Jour | nul
 }
 
 // ── Qui exploite ─────────────────────────────────────────────────────────────
-
-/** Contrôle de Luhn : écarte un numéro de téléphone ou un capital pris pour un SIREN. */
-export function sirenPlausible(siren: string): boolean {
-  if (!/^\d{9}$/.test(siren) || /^(\d)\1{8}$/.test(siren)) return false;
-  let somme = 0;
-  for (let i = 0; i < 9; i++) {
-    const c = Number(siren[8 - i]) * (i % 2 ? 2 : 1);
-    somme += c > 9 ? c - 9 : c;
-  }
-  return somme % 10 === 0;
-}
 
 const ROLES: [Role, RegExp][] = [
   ["HEBERGEUR", /heberg/],

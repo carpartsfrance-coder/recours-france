@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
-import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { AVIS_ACTIFS } from "@/lib/config";
 import { deposerAvis } from "../actions";
 
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return { title: entreprise ? `Laisser un avis sur ${entreprise.denomination}` : "Laisser un avis" };
 }
 
@@ -28,7 +28,7 @@ export default async function LaisserUnAvis({
   const query = await searchParams;
   const reference = typeof query.ref === "string" ? query.ref : "";
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   return (

@@ -148,7 +148,7 @@ export default async function Dossier({
               </p>
               {entreprise ? (
                 <p style={{ marginTop: 10 }}>
-                  <Link href={`/entreprises/${entreprise.slug}#signalements`}>
+                  <Link href={`/entreprises/${entreprise.slug}#dossiers`}>
                     Voir la version publique
                   </Link>
                 </p>

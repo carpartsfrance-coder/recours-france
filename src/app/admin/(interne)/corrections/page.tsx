@@ -7,11 +7,17 @@ import { formatDate } from "@/lib/format";
 export const dynamic = "force-dynamic";
 
 export default async function Corrections() {
-  const demandes = await prisma.correction.findMany({
-    orderBy: [{ etat: "asc" }, { creeLe: "desc" }],
-    take: 60,
-    include: { entreprise: { select: { denomination: true, slug: true } } },
-  });
+  const [entreprises, boutiques] = await Promise.all([
+    prisma.correction.findMany({ orderBy: [{ etat: "asc" }, { creeLe: "desc" }], take: 60, include: { entreprise: { select: { denomination: true, slug: true } } } }),
+    prisma.correctionBoutique.findMany({ orderBy: [{ etat: "asc" }, { creeLe: "desc" }], take: 60 }),
+  ]);
+  const slugs = new Map((await prisma.boutique.findMany({ where: { domaine: { in: boutiques.map((b) => b.domaine) } }, select: { domaine: true, slug: true } })).map((b) => [b.domaine, b.slug]));
+  // Deux tables, une seule file : ce qui attend d'abord, le plus récent en tête.
+  const RANG: Record<string, number> = { EN_ATTENTE: 0, EN_COURS: 1 };
+  const demandes = [
+    ...entreprises.map(({ entreprise, entrepriseId: _e, ...d }) => ({ ...d, genre: "entreprise", sujet: entreprise.denomination, lien: `/entreprises/${entreprise.slug}` as string | null })),
+    ...boutiques.map(({ domaine, ...d }) => ({ ...d, genre: "boutique", sujet: domaine, lien: slugs.has(domaine) ? `/boutiques/${slugs.get(domaine)}` : null })),
+  ].sort((a, b) => (RANG[a.etat] ?? 2) - (RANG[b.etat] ?? 2) || b.creeLe.getTime() - a.creeLe.getTime());
 
   return (
     <div>
@@ -28,9 +34,7 @@ export default async function Corrections() {
             <div className="rf-ligne--entre" style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
               <div className="rf-flex1">
                 <div className="rf-ligne" style={{ gap: 10 }}>
-                  <Link href={`/entreprises/${d.entreprise.slug}`} target="_blank" style={{ fontSize: 15, fontWeight: 700 }}>
-                    {d.entreprise.denomination}
-                  </Link>
+                  {d.lien ? <Link href={d.lien} target="_blank" style={{ fontSize: 15, fontWeight: 700 }}>{d.sujet}</Link> : <strong style={{ fontSize: 15 }}>{d.sujet}</strong>}
                   <span
                     className={`rf-badge rf-badge--xs ${
                       d.etat === "ACCEPTEE"
@@ -84,7 +88,7 @@ export default async function Corrections() {
               <div className="rf-flexnone" style={{ width: 280 }}>
                 <FormulaireAdmin
                   action={traiterCorrection}
-                  champsCaches={{ id: d.id }}
+                  champsCaches={{ id: d.id, genre: d.genre }}
                   boutons={[
                     { valeur: "accepter", libelle: "Corriger", variante: "primaire" },
                     { valeur: "encours", libelle: "En cours", variante: "neutre" },

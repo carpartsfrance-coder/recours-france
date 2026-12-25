@@ -12,6 +12,7 @@
  * sourcé, jamais une condition d'existence de la fiche.
  */
 import { prisma } from "./db";
+import { estRetiree } from "./faits/retraits";
 
 /**
  * Réduit une saisie à un domaine comparable.
@@ -63,6 +64,20 @@ export function nomDepuisDomaine(domaine: string): string {
  */
 export function nomAffiche(domaine: string): string {
   return domaine.charAt(0).toUpperCase() + domaine.slice(1);
+}
+
+/**
+ * Les rattachements qui prouvent quelque chose : décidés par une personne, ou
+ * écrits par le site lui-même. Les autres (Wikidata, OpenStreetMap, import)
+ * sont des pistes : on les montre comme telles, et aucune réclamation n'est
+ * mise au nom d'une société sur cette seule base.
+ */
+export const RATTACHEMENTS_PROUVES = new Set(["manuel", "facture", "mentions-legales", "bodacc"]);
+
+/** La boutique d'une adresse du site, ou rien si elle n'existe pas ou a été retirée. */
+export async function boutiqueParSlug(slug: string): Promise<{ domaine: string; slug: string; rattachementSource: string | null; entreprise: { slug: string; siren: string } | null } | null> {
+  const b = await prisma.boutique.findUnique({ where: { slug }, select: { domaine: true, slug: true, rattachementSource: true, entreprise: { select: { slug: true, siren: true } } } });
+  return b && !(await estRetiree(prisma, "BOUTIQUE", b.domaine)) ? b : null;
 }
 
 function slugDepuisDomaine(domaine: string): string {

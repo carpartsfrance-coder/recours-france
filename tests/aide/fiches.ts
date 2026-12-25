@@ -7,7 +7,7 @@ export const MAINTENANT = new Date("2026-12-20T08:00:00Z");
 export const j = (jour: string): Date => new Date(`${jour}T00:00:00Z`);
 export const SIREN = "001000009";
 
-export const societe = (siren: string, plus: Partial<SocieteCitee> = {}): SocieteCitee => ({ siren, denomination: `SOCIETE ${siren.slice(-3)}`, enseigne: null, slug: `societe-${siren}`, commune: "LYON", active: true, categorieJuridique: "5710", retiree: false, ...plus });
+export const societe = (siren: string, plus: Partial<SocieteCitee> = {}): SocieteCitee => ({ siren, denomination: `SOCIETE ${siren.slice(-3)}`, enseigne: null, slug: `societe-${siren}`, commune: "LYON", active: true, categorieJuridique: "5710", vueLe: null, retiree: false, ...plus });
 
 export function entreprise(plus: Partial<DonneesEntreprise> = {}, champs: Partial<DonneesEntreprise["e"]> = {}): DonneesEntreprise {
   return {

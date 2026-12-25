@@ -19,7 +19,7 @@ import { libelleNaf } from "../referentiels/naf";
 import { libelleJuridique } from "../referentiels/natures-juridiques";
 import { evenementsRestants, exercicesAnciens, jugementsAnciens, texteAncien } from "./anciens";
 import { versExercice, type DonneesEntreprise } from "./charger";
-import { echeancesEvenement, echeancesProcedure, evenementImportant, preuveBodacc, procedurePublique } from "./evenements";
+import { echeancesEvenement, echeancesProcedure, evenementImportant, preuveBodacc, procedurePublique, relaisDe } from "./evenements";
 import { FORME, type ContenuEntreprise, type DecisionPublique, type Etape, type FaitCourt, type FicheComposee, type Preuve, type Question, type SiteLie, type SourceCitee } from "./types";
 
 const CORRIGEABLES = ["denomination", "enseigne", "sigle", "adresseSiege", "codePostal", "commune", "etatAdministratif", "dateCessation", "siteWeb", "capital", "trancheEffectif"] as const;
@@ -126,7 +126,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     raisonSociale, autresNoms, personnePhysique: physique, identite,
     homonymes: d.homonymes.filter((h) => !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} à ${communeEnTitre(h.commune)}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
     contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, rappels, decisions, sanctions,
-    evenement, reponse: [], sources: [], questions: [], titre: "", description: "",
+    evenement, relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
     enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
   };
@@ -227,7 +227,8 @@ function reponseImmediate(c: ContenuEntreprise, aujourdhui: Jour): FaitCourt[] {
   const enLigne = c.sites.filter((s) => !s.au && s.prouve);
   if (enLigne.length) {
     const noms = enLigne.slice(0, 3).map((s) => s.domaine);
-    dire("site", `${c.nom} vend sur ${liste(noms)}${enLigne.length > 3 ? ` et ${enLigne.length - 3} autre${enLigne.length > 4 ? "s" : ""} site${enLigne.length > 4 ? "s" : ""}` : ""} : ${enLigne.length > 1 ? "ces sites affichent" : "ce site affiche"} son numéro SIREN.`, enLigne[0].preuve);
+    const vend = vendAuxParticuliers(c.famille);
+    dire(vend ? "site" : "editeur", `${c.nom} ${vend ? "vend sur" : "publie"} ${liste(noms)}${enLigne.length > 3 ? ` et ${enLigne.length - 3} autre${enLigne.length > 4 ? "s" : ""} site${enLigne.length > 4 ? "s" : ""}` : ""} : ${enLigne.length > 1 ? "ces sites affichent" : "ce site affiche"} son numéro SIREN.`, enLigne[0].preuve);
   }
   const d = c.dossiers;
   if (d.total) dire("dossiers", `${d.total} dossier${d.total > 1 ? "s" : ""} public${d.total > 1 ? "s" : ""} sur Recours France${d.resolus ? `, dont ${d.resolus} résolu${d.resolus > 1 ? "s" : ""} selon ${d.resolus > 1 ? "les clients" : "le client"}` : ""}.`, null);
@@ -247,7 +248,7 @@ function reponseImmediate(c: ContenuEntreprise, aujourdhui: Jour): FaitCourt[] {
   if (faits.length < 3 && i.creeeLe) {
     const ans = Math.floor(ecartJours(i.creeeLe, i.cesseeLe ?? aujourdhui) / 365.25);
     const depuis = i.active ? `existe depuis ${annee(i.creeeLe)}` : `a existé ${ans < 1 ? "moins d’un an" : `${ans} an${ans > 1 ? "s" : ""}`}`;
-    dire("anciennete", `${c.nom} ${depuis}${i.activite ? ` et déclare l’activité « ${min(i.activite)} »` : ""}${i.commune && c.etablissements.ouverts <= 1 ? `, à ${i.commune}` : ""}.`, { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le: i.creeeLe, vuLe: i.etatVuLe });
+    dire("anciennete", `${c.nom} ${depuis}${i.activite ? ` et ${i.active ? "déclare" : "déclarait"} l’activité « ${min(i.activite)} »` : ""}${i.commune && c.etablissements.ouverts <= 1 ? `, à ${i.commune}` : ""}.`, { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le: i.creeeLe, vuLe: i.etatVuLe });
   }
   return faits.slice(0, 3);
 }
@@ -259,7 +260,7 @@ function questionsResolues(c: ContenuEntreprise, aujourdhui: Jour): Question[] {
   const q: Question[] = [];
   const siren = formatSiren(c.identite.siren);
   const site = c.sites.find((s) => s.prouve && !s.au);
-  if (site) q.push({ question: `Qui vend sur ${site.domaine} ?`, reponse: `${c.raisonSociale ?? c.nom}, SIREN ${siren}. Le site l’indique lui-même. Si votre facture porte un autre numéro, le vendeur est quelqu’un d’autre.` });
+  if (site && vendAuxParticuliers(c.famille)) q.push({ question: `Qui vend sur ${site.domaine} ?`, reponse: `${c.raisonSociale ?? c.nom}, SIREN ${siren}. Le site l’indique lui-même. Si votre facture porte un autre numéro, le vendeur est quelqu’un d’autre.` });
   if (c.raisonSociale) q.push({ question: `${c.nom} et ${c.raisonSociale}, est-ce la même entreprise ?`, reponse: `Oui : ${c.nom} est le nom commercial, ${c.raisonSociale} le nom officiel de la société. C’est ce second nom, avec le SIREN ${siren}, qui doit figurer sur un courrier recommandé.` });
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
   if (partenaire) q.push({ question: `Le ${partenaire.service} s’est mal passé : est-ce à ${c.nom} de répondre ?`, reponse: `D’après les conditions publiées sur ${partenaire.domaine}, ce service est facturé par le partenaire qui le réalise. Écrivez d’abord à l’entreprise dont le nom figure sur la facture du ${partenaire.service}.` });
@@ -295,7 +296,7 @@ export function titrer(c: ContenuEntreprise): { titre: string; description: stri
   const chiffre = f?.dernierChiffre ?? null;
   const cessee = !c.identite.active;
   const ouverte = c.procedures.find((p) => p.enCours && !p.sansNouvelle);
-  const contact = c.contacts.some((x) => ["FORMULAIRE", "EMAIL", "TELEPHONE", "ESPACE_CLIENT"].includes(x.type));
+  const contact = !c.relais && c.contacts.some((x) => ["FORMULAIRE", "EMAIL", "TELEPHONE", "ESPACE_CLIENT"].includes(x.type));
   const suite = cessee ? "entreprise fermée, historique et recours"
     : ouverte ? "situation, démarches et interlocuteur"
     : contact && !c.contactsPortesParBoutique ? "contact, réclamation et identité"
@@ -306,7 +307,7 @@ export function titrer(c: ContenuEntreprise): { titre: string; description: stri
     c.reponse[0]?.texte,
     cessee ? `Fermée${c.identite.cesseeLe ? ` depuis le ${jourLong(c.identite.cesseeLe)}` : ""}.` : ouverte ? `${maj(ouverte.libelle)}.` : null,
     chiffre && c.reponse[0]?.cle !== "comptes" ? `Comptes ${annee(chiffre.cloture)}${typeof chiffre.valeurs.chiffreAffaires === "number" ? ` : ${euros(chiffre.valeurs.chiffreAffaires)} de ventes` : ""}.` : null,
-    contact ? "Contact vérifié pour une réclamation." : null,
+    contact ? "Contact relevé sur son site et daté." : null,
     `SIREN ${formatSiren(c.identite.siren)}.`,
   ].filter((x): x is string => Boolean(x));
   return { titre: `${court}${ou}${homonyme} – ${suite}`, description: couper(morceaux.join(" "), 300) };

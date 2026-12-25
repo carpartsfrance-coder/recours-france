@@ -8,19 +8,17 @@
  */
 import type { RelationActeur } from "@prisma/client";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
-import { nomAffiche } from "../boutiques";
+import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
 import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
-import { echeancesEvenement, echeancesProcedure, evenementImportant, procedurePublique } from "./evenements";
+import { echeancesEvenement, echeancesProcedure, evenementImportant, procedurePublique, relaisDe } from "./evenements";
 import { FORME, type ContenuBoutique, type EvenementImportant, type ExploitantBoutique, type FaitCourt, type FicheComposee, type Question, type SourceCitee } from "./types";
 
 const ORDRE = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
-/** Décidé par une personne, ou lu sur le site : les autres origines sont des pistes. */
-const PROUVEES = new Set(["manuel", "facture", "mentions-legales", "bodacc"]);
 
 export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheComposee {
   const aujourdhui = versJour(maintenant)!;
@@ -54,13 +52,14 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   const contenu: ContenuBoutique = {
     forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: exploitant?.secteur ?? "vente-distance",
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, derniereActivite: versJour(b.derniereActivite),
-    evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), reponse: [], sources: [], questions: [], titre: "", description: "",
+    evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
-    enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
+    // Quand la page propose déjà plusieurs vendeurs, « une autre société est déclarée » ne dit rien de plus.
+    enControle: messagesEnControle(d.enControle.filter((q) => q.champ !== "exploitant" || choix.length === 0)), masques: masquesDe(d.restrictions),
   };
   contenu.reponse = reponseImmediate(contenu);
   contenu.questions = questionsResolues(contenu);
-  contenu.sources = sourcesCitees(contenu);
+  contenu.sources = sourcesCitees(contenu, versJour(societeActuelle?.vueLe));
   Object.assign(contenu, titrer(contenu));
 
   return {
@@ -96,7 +95,7 @@ function exploitants(d: DonneesBoutique): Pick<ContenuBoutique, "vendeur" | "cho
 }
 
 function depuisRattachement(d: DonneesBoutique, r: { siren: string; source: string }): ExploitantBoutique {
-  const prouve = PROUVEES.has(r.source);
+  const prouve = RATTACHEMENTS_PROUVES.has(r.source);
   const vuLe = versJour(d.b.rattachementLe);
   return { ...societe(r.siren, d.societes), role: "EXPLOITANT", prouve, source: r.source, du: null, au: null, vuDu: vuLe, vuAu: vuLe, commune: communeDe(d, r.siren), preuve: { source: prouve ? "Vérifié par Recours France" : (SOURCES_PISTES[r.source] ?? "Rapprochement à confirmer"), texte: null, url: null, le: null, vuLe } };
 }
@@ -125,10 +124,11 @@ const FRAIS: Record<string, string> = { "retour.frais": "Frais de retour", "retr
 function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
   const faits: FaitCourt[] = [];
   const v = c.vendeur;
-  if (v?.prouve) faits.push({ cle: "vendeur", texte: `Le vendeur est ${nommer(v, "une société qui a demandé à ne pas être nommée")}${v.siren && v.nom ? `, SIREN ${formatSiren(v.siren)}` : ""}${v.commune ? `, à ${v.commune}` : ""}.`, preuve: v.preuve });
+  if (v?.prouve) faits.push({ cle: c.commerce ? "vendeur" : "editeur", texte: `${c.commerce ? "Le vendeur est" : "Ce site est publié par"} ${nommer(v, "une société qui a demandé à ne pas être nommée")}${v.siren && v.nom ? `, SIREN ${formatSiren(v.siren)}` : ""}${v.commune ? `, à ${v.commune}` : ""}.`, preuve: v.preuve });
   else if (c.choix.length) faits.push({ cle: "choix", texte: `${c.choix.length} sociétés vendent sous ce nom. Celle qui vous a vendu est écrite sur votre facture.`, preuve: c.choix[0].preuve });
   else if (v) faits.push({ cle: "piste", texte: `Ce site serait exploité par ${nommer(v, "une société non précisée")}. Le site ne l’a pas encore confirmé : vérifiez le SIREN de votre facture.`, preuve: v.preuve });
   if (c.placeDeMarche) faits.push({ cle: "plateforme", texte: `${c.nom} accueille aussi des vendeurs tiers : le vendeur de votre commande peut être une autre entreprise.`, preuve: null });
+  if (!c.commerce) return faits;
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
   if (partenaire) faits.push({ cle: "partenaire", texte: `Le ${partenaire.service} est facturé par un partenaire, pas par la boutique.`, preuve: { source: `Conditions de ${c.domaine}`, texte: partenaire.preuve, url: partenaire.url, le: partenaire.versionDu, vuLe: null } });
   const regle = c.regles.find((r) => FRAIS[r.cle]);
@@ -140,6 +140,7 @@ function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
 function questionsResolues(c: ContenuBoutique): Question[] {
   const q: Question[] = [];
   const v = c.vendeur;
+  if (!c.commerce) return q;
   if (v?.prouve && v.nom && !memeNom(v.nom, c.domaine.split(".")[0])) q.push({ question: `Pourquoi ma facture ${c.nom} porte-t-elle le nom ${v.nom} ?`, reponse: `Parce que ${v.nom} est la société qui vend sur ce site. C’est à elle, sous le SIREN ${formatSiren(v.siren)}, qu’il faut adresser une réclamation.` });
   if (c.choix.length) q.push({ question: `Quelle société m’a vendu ma commande sur ${c.nom} ?`, reponse: `Plusieurs le peuvent : ${c.choix.slice(0, 4).map((x) => nommer(x, "une société")).join(", ")}${c.choix.length > 4 ? "…" : ""}. Le SIREN écrit sur la facture ou la confirmation de commande désigne la bonne.` });
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
@@ -148,12 +149,12 @@ function questionsResolues(c: ContenuBoutique): Question[] {
   return q.slice(0, 3);
 }
 
-function sourcesCitees(c: ContenuBoutique): SourceCitee[] {
+function sourcesCitees(c: ContenuBoutique, sireneLe: Jour | null): SourceCitee[] {
   const vues = [...c.contacts.map((x) => x.verifieLe), c.conditions?.verifieLe ?? null, c.vendeur?.source === "SITE" ? c.vendeur.vuAu : null].filter((x): x is Jour => Boolean(x)).sort();
   const sources: SourceCitee[] = [];
   if (vues.length) sources.push({ nom: `Site ${c.domaine}`, objet: "vendeur, contacts, conditions", url: c.adresse, vuLe: vues.at(-1)! });
   if (c.vendeur && c.vendeur.source !== "SITE") sources.push({ nom: c.vendeur.preuve?.source ?? "Rapprochement", objet: "société exploitante", url: null, vuLe: c.vendeur.vuAu });
-  if (c.vendeur?.siren) sources.push({ nom: "Sirene (Insee)", objet: "identité de la société", url: "https://www.sirene.fr/", vuLe: null });
+  if (c.vendeur?.siren) sources.push({ nom: "Sirene (Insee)", objet: "identité de la société", url: "https://www.sirene.fr/", vuLe: sireneLe });
   if (c.mediateur?.verifieLe) sources.push({ nom: "Commission des médiateurs (CECMC)", objet: "médiateur de la consommation", url: "https://www.economie.gouv.fr/mediation-conso", vuLe: c.mediateur.verifieLe });
   return sources;
 }
@@ -161,10 +162,9 @@ function sourcesCitees(c: ContenuBoutique): SourceCitee[] {
 const JOIGNABLE = new Set(["FORMULAIRE", "EMAIL", "TELEPHONE", "ESPACE_CLIENT", "PAGE_AIDE"]);
 
 export function titrer(c: ContenuBoutique): { titre: string; description: string } {
-  const joignable = c.contacts.some((x) => JOIGNABLE.has(x.type));
+  const joignable = !c.relais && c.contacts.some((x) => JOIGNABLE.has(x.type));
   const retours = c.contacts.some((x) => x.type === "ADRESSE_RETOUR") || c.regles.some((r) => r.cle.startsWith("retour") || r.cle.startsWith("retractation"));
-  const suite = joignable && retours ? "SAV, retours et réclamation" : joignable ? "service client et réclamation" : c.vendeur?.prouve || c.choix.length ? "qui est le vendeur, et comment réclamer" : c.dossiers.total ? "dossiers publics et démarches" : "préparer une réclamation";
-  const contact = c.contacts.find((x) => JOIGNABLE.has(x.type));
-  const morceaux = [c.reponse[0]?.texte, contact ? "Contact relevé sur le site et daté." : null, c.conditions?.versionDu ? `Conditions de vente du ${jourLong(c.conditions.versionDu)}.` : null, c.reponse[1]?.texte].filter((x): x is string => Boolean(x));
+  const suite = !c.commerce ? "qui publie ce site" : c.relais ? "liquidation judiciaire : à qui s’adresser" : joignable && retours ? "SAV, retours et réclamation" : joignable ? "service client et réclamation" : c.vendeur?.prouve || c.choix.length ? "qui est le vendeur, et comment réclamer" : c.dossiers.total ? "dossiers publics et démarches" : "préparer une réclamation";
+  const morceaux = [c.reponse[0]?.texte, joignable ? "Contact relevé sur le site et daté." : null, c.conditions?.versionDu ? `Conditions de vente du ${jourLong(c.conditions.versionDu)}.` : null, c.reponse[1]?.texte].filter((x): x is string => Boolean(x));
   return { titre: `${c.nom} – ${suite}`, description: couper(morceaux.join(" ") || `Comment préparer une réclamation après un achat sur ${c.nom}, et qui doit y répondre.`, 300) };
 }

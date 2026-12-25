@@ -104,6 +104,25 @@ ADD COLUMN     "cecmcVerifieLe" TIMESTAMP(3),
 ADD COLUMN     "retireLe" TIMESTAMP(3);
 
 -- CreateTable
+CREATE TABLE "CorrectionBoutique" (
+    "id" TEXT NOT NULL,
+    "domaine" TEXT NOT NULL,
+    "champ" TEXT NOT NULL,
+    "valeurActuelle" TEXT,
+    "valeurProposee" TEXT,
+    "explication" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "qualite" TEXT,
+    "etat" "EtatDemande" NOT NULL DEFAULT 'EN_ATTENTE',
+    "reponse" TEXT,
+    "traiteLe" TIMESTAMP(3),
+    "traitePar" TEXT,
+    "creeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "CorrectionBoutique_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
 CREATE TABLE "Lot" (
     "id" TEXT NOT NULL,
     "source" TEXT NOT NULL,
@@ -816,6 +835,12 @@ CREATE TABLE "EvenementAgrege" (
 
     CONSTRAINT "EvenementAgrege_pkey" PRIMARY KEY ("jour","nom","famille","groupe")
 );
+
+-- CreateIndex
+CREATE INDEX "CorrectionBoutique_etat_creeLe_idx" ON "CorrectionBoutique"("etat", "creeLe");
+
+-- CreateIndex
+CREATE INDEX "CorrectionBoutique_domaine_idx" ON "CorrectionBoutique"("domaine");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Lot_cle_key" ON "Lot"("cle");

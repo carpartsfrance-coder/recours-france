@@ -39,7 +39,7 @@ export default async function TableauDeBord() {
     }),
     prisma.justificatif.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.avis.count({ where: { moderation: "EN_ATTENTE" } }),
-    prisma.correction.count({ where: { etat: "EN_ATTENTE" } }),
+    Promise.all([prisma.correction.count({ where: { etat: "EN_ATTENTE" } }), prisma.correctionBoutique.count({ where: { etat: "EN_ATTENTE" } })]).then(([a, b]) => a + b),
     prisma.revendication.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.signalement.count({ where: { moderation: "PUBLIE", resolutionConfirmee: true } }),
     prisma.signalement.findMany({

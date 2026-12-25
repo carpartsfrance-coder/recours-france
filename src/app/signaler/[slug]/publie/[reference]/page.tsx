@@ -150,7 +150,7 @@ export default async function Publie({
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
             {publie && cible.slugFiche ? (
-              <Link href={`/entreprises/${cible.slugFiche}#signalements`} className="rfx-btn">
+              <Link href={`/entreprises/${cible.slugFiche}#dossiers`} className="rfx-btn">
                 Voir mon signalement
               </Link>
             ) : null}

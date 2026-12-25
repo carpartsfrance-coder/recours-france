@@ -203,9 +203,9 @@ export async function publierSignalement(entree: {
     // « Voir mon signalement public » vers `/entreprises/autre`, qui n'existe
     // pas — le seul lien que l'auteur veut suivre à cet instant tombait en 404.
     const fiche = boutique
-      ? `/boutiques/${boutique.slug}#litiges`
+      ? `/boutiques/${boutique.slug}#dossiers`
       : cible.entrepriseId
-        ? `/entreprises/${cible.slug}#signalements`
+        ? `/entreprises/${cible.slug}#dossiers`
         : null;
 
     return { reference, fiche };

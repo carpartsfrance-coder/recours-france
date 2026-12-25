@@ -1,896 +1,360 @@
-import { Fragment } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import type { Metadata } from "next";
-import { Page } from "@/components/chrome";
-import { prisma } from "@/lib/db";
-import { adressePostale, formatDateLongue, formatMontant, formatNombre, formatSiren } from "@/lib/format";
-import { DonneesStructurees, faqJsonLd, filAlianeJsonLd, organisationJsonLd } from "@/components/donnees-structurees";
-import { boutiqueIndexable } from "@/lib/indexation";
-import { nomAffiche } from "@/lib/boutiques";
-import { EDITEUR, siegeSocial } from "@/lib/editeur";
-import { typo } from "@/lib/typographie";
-import { demarchesPour, portesEntree, PARCOURS, FAQ, questionsReferencement } from "@/lib/boutique-fiche";
-import { Accordeon } from "@/components/boutique/accordeon";
+import { cache, type ReactNode } from "react";
 import { NavSections } from "@/components/boutique/nav-sections";
-import { Litiges, type LitigePublic, type StatutLitige } from "@/components/boutique/litiges";
-import {
-  Balance, Bouclier, Calendrier, CercleCoche, Chevron, Document, Fleche,
-  Info, Lien, Loupe, Personne,
-} from "@/components/refonte/icones";
+import { Page } from "@/components/chrome";
+import { DonneesStructurees, ficheBoutiqueJsonLd, filAlianeJsonLd } from "@/components/donnees-structurees";
+import { CommentAgir, DeuxGestes, EcrireAuRelais, Encadre, Mediateur, OrienterAilleurs, libelleGuide } from "@/components/fiche/agir";
+import { LienSortant, Source } from "@/components/fiche/commun";
+import { CompteurVue } from "@/components/fiche/compteur-vue";
+import { ListeContacts, ReleveLe, pourJoindre } from "@/components/fiche/contacts";
+import { DossiersPublics } from "@/components/fiche/dossiers-publics";
+import { Evenement, Faits } from "@/components/fiche/faits";
+import { ComparerNumero } from "@/components/fiche/numero";
+import { Questions, Renvois, Sources, type Renvoi } from "@/components/fiche/sources";
+import { BonVendeur, Exploitants, Rappels, Regles } from "@/components/fiche/vendeur";
+import { Fleche, Info } from "@/components/refonte/icones";
+import { boutiqueParSlug } from "@/lib/boutiques";
+import { ajouterJours, jourLong, versJour, type Jour } from "@/lib/dates";
+import { prisma } from "@/lib/db";
+import { EDITEUR, siegeSocial } from "@/lib/editeur";
+import { formatSiren } from "@/lib/format";
+import { orientation, type Canal, type MotifResolu, type Orientation } from "@/lib/parcours/parcours";
+import { nommer } from "@/lib/publication/commun";
+import { lireFiche } from "@/lib/publication/lire";
+import { interlocuteurDe, parcoursDe } from "@/lib/publication/parcours";
+import type { ContenuBoutique, ExploitantBoutique } from "@/lib/publication/types";
+import type { SocieteConnue } from "@/lib/referentiels/siren";
+import { typo } from "@/lib/typographie";
 
 /**
- * Fiche boutique — gabarit du handoff Carpartsfrance.
+ * Fiche d'une boutique en ligne.
  *
- * C'est un gabarit de référencement programmatique : la page de référence
- * décrit une boutique, le gabarit en sert cent quatre-vingt mille. Rien de ce
- * qui la caractérise n'est écrit ici, et tout ce qui l'est vaut pour toutes.
+ * Le client connaît une adresse, pas une société. La page part de là : quelle
+ * société vend sous ce nom, comment la joindre, quelles règles le site publie.
+ * Les comptes et l'histoire légale restent sur la fiche de la société — les
+ * recopier ici ferait deux pages pour une seule réponse.
  *
- * ── Ce que la page ne fera jamais ──────────────────────────────────────────
- * Ni note, ni étoile, ni pourcentage, ni `AggregateRating`. Déclarer une note
- * qu'on n'affiche pas est un balisage faux, et l'afficher sans avis vérifiés
- * en serait un plus grave encore. Aucune donnée inventée non plus : ce qu'on
- * ignore est écrit « Non confirmé », jamais masqué. Une ligne absente laisse
- * croire qu'on n'a pas cherché ; une ligne vide dit qu'on a cherché et trouvé
- * le vide, ce qui est précisément le renseignement utile face à un site
- * marchand qui ne publie pas son éditeur.
- *
- * ── Deux écarts assumés au prototype ───────────────────────────────────────
- * Le lien « Consulter le litige » est retiré : aucune page publique par litige
- * n'existe, et le handoff interdit lui-même d'afficher une fonctionnalité qui
- * n'existe pas. Et l'onglet « Sources » ouvre une vraie section de sources :
- * dans le prototype il tombait sur la foire aux questions, ce qu'un lien
- * intitulé « Consulter les sources » ne peut pas faire.
+ * Quand le vendeur n'est pas établi, la page le dit et donne le moyen de le
+ * trouver. Elle ne transforme jamais une piste en certitude, ni une absence de
+ * dossier en gage de sérieux.
  */
-export const dynamic = "force-dynamic";
 
-/** Libellé de la source du rattachement, sans la faire passer pour une vérification. */
-const SOURCES: Record<string, string> = {
-  wikidata: "Wikidata (base contributive)",
-  osm: "OpenStreetMap (base contributive)",
-  "mentions-legales": "mentions légales du site",
-  facture: "facture fournie par un consommateur",
-  manuel: "saisie manuelle",
-};
+/** Six heures : le filet de sécurité. Une fiche qui change est purgée aussitôt. */
+export const revalidate = 21600;
 
-/** Trois ans sans signe de vie : le seuil au-delà duquel le site est réputé éteint. */
-const INACTIVITE_MAX_ANNEES = 3;
+/** Vide à dessein : voir la fiche entreprise. */
+export async function generateStaticParams() {
+  return [];
+}
 
-const NON_CONFIRME = "Non confirmé";
-const NON_COMMUNIQUE = "Non communiqué";
+const lire = cache(async (slug: string) => {
+  const b = await boutiqueParSlug(slug);
+  return b ? lireFiche(prisma, "BOUTIQUE", b.domaine) : null;
+});
 
-/**
- * Le titre ne promet des avis que là où il y en a.
- *
- * Il portait « avis » sur les 185 058 boutiques, parce que « avis
- * maboutique.fr » est la requête visée. Elle l'est toujours — mais 115 909 de
- * ces pages ne savent rien de la boutique qu'elles décrivent : ni société
- * exploitante, ni signalement, et 184 de leurs 195 lignes sont identiques
- * d'une page à l'autre. Elles passent en `noindex` (voir `lib/indexation.ts`),
- * et leur titre cesse d'annoncer ce qu'elles n'ont pas.
- *
- * Restent proposées à la recherche les boutiques rattachées à une société —
- * elles répondent vraiment à « qui est derrière ce site ? » — et celles qui
- * portent un signalement.
- */
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  // Le décompte part du slug plutôt que de l'identifiant : il n'a pas à
-  // attendre la première requête, et l'unicité du slug le résout aussi vite.
-  const [boutique, signalements] = await Promise.all([
-    prisma.boutique.findUnique({
-      where: { slug },
-      include: { entreprise: { select: { denomination: true } } },
-    }),
-    prisma.signalement.count({ where: { boutique: { slug }, moderation: "PUBLIE" } }),
-  ]);
-  if (!boutique) return { title: "Boutique en ligne" };
-
-  const nom = nomAffiche(boutique.domaine);
-  const exploitante = boutique.entreprise?.denomination;
-  const titre = signalements > 0
-    ? `${nom} : avis, litiges et signalements`
-    : exploitante
-      ? `${nom} : société exploitante et démarches`
-      : `${nom} : boutique en ligne et démarches`;
-
+  const f = await lire(slug);
+  if (!f) return { title: "Boutique en ligne", robots: { index: false, follow: true } };
+  const { contenu, decision } = f;
   return {
-    ...(boutiqueIndexable({ ...boutique, signalements })
-      ? {}
-      : { robots: { index: false, follow: true } }),
-    title: typo(titre),
-    description: typo(
-      signalements > 0
-        ? `${signalements} litige${signalements > 1 ? "s" : ""} publié${signalements > 1 ? "s" : ""} sur ${nom}, avec leur statut, et les démarches disponibles.`
-        : exploitante
-          ? `Qui exploite ${nom} ? Identité de la société (${exploitante}), dernière activité constatée du domaine et démarches en cas de litige.`
-          : `Informations connues sur ${nom}, dernière activité constatée du domaine et démarches à suivre en cas de litige.`,
-    ),
-    alternates: { canonical: `/boutiques/${slug}` },
+    title: typo(contenu.titre),
+    description: typo(contenu.description),
+    alternates: { canonical: contenu.chemin },
+    ...(decision.robots.index ? {} : { robots: { index: false, follow: decision.robots.follow } }),
   };
 }
 
 export default async function FicheBoutique({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const boutique = await prisma.boutique.findUnique({
-    where: { slug },
-    include: {
-      entreprise: {
-        select: {
-          slug: true, denomination: true, siren: true, formeJuridique: true,
-          adresseSiege: true, codePostal: true, commune: true, secteur: true,
-          naf: true, nafLibelle: true, dateImmatriculation: true, etatAdministratif: true,
-          emailReclamation: true, telephoneReclamation: true, mediationDeclaree: true,
-          mediateur: { select: { nom: true, slug: true } },
-        },
-      },
-      signalements: {
-        where: { moderation: "PUBLIE" },
-        orderBy: { creeLe: "desc" },
-        take: 40,
-      },
-    },
-  });
-  if (!boutique) notFound();
+  const f = await lire(slug);
+  if (!f) notFound();
+  const { contenu: c, decision } = f;
 
-  await prisma.boutique.update({ where: { id: boutique.id }, data: { vues: { increment: 1 } } });
-
-  const nom = nomAffiche(boutique.domaine);
-  const societe = boutique.entreprise;
-  const secteur = societe?.secteur ?? null;
-  const portes = portesEntree(secteur);
-  const demarches = demarchesPour(secteur);
-  const extension = boutique.domaine.slice(boutique.domaine.lastIndexOf("."));
-
-  /**
-   * La date de vérification, qui n'est pas `majLe`.
-   *
-   * `majLe` porte `@updatedAt`, et la page incrémente le compteur de vues à
-   * chaque visite : la colonne vaut donc toujours « il y a quelques secondes ».
-   * L'afficher comme date de vérification annoncerait une vérification
-   * quotidienne qui n'a jamais eu lieu — exactement le genre d'affirmation que
-   * le reste de la page s'interdit.
-   */
-  const verifieLe = boutique.rattachementLe;
-
-  const eteinte =
-    boutique.derniereActivite !== null &&
-    boutique.derniereActivite < new Date(new Date().setFullYear(new Date().getFullYear() - INACTIVITE_MAX_ANNEES));
-
-  /* ── Les litiges, mis en forme pour l'affichage ──────────────────────── */
-  const litiges: LitigePublic[] = boutique.signalements.map((s) => {
-    const statut: StatutLitige = s.resolutionConfirmee
-      ? "Résolu"
-      : s.reponseDeclaree || (s.relances ?? 0) > 0
-        ? "Démarche en cours"
-        : "Publié";
-
-    const categorie =
-      s.sousCategorie ?? portes.find((p) => p.motif === s.categorie)?.libelle ?? "Litige";
-
-    const frise = [
-      { libelle: "Faits", date: formatDateLongue(s.dateFaits) },
-      { libelle: "Publié", date: formatDateLongue(s.creeLe) },
-      ...(s.reponseDeclareeLe ? [{ libelle: "Réponse déclarée", date: formatDateLongue(s.reponseDeclareeLe) }] : []),
-      ...(s.resolutionConfirmeeLe ? [{ libelle: "Résolu", date: formatDateLongue(s.resolutionConfirmeeLe) }] : []),
-    ];
-
-    // Style rapporté : la page relaie une déclaration, elle ne la reprend
-    // jamais à son compte. « Le consommateur déclare », jamais « la boutique a ».
-    const morceaux = [
-      `Le consommateur déclare un problème de type « ${categorie.toLowerCase()} ».`,
-      s.solutionLibelle ? `Il indique attendre : ${s.solutionLibelle.toLowerCase()}.` : null,
-      (s.relances ?? 0) >= 3
-        ? "Il déclare avoir relancé trois fois ou davantage."
-        : s.relances === 2
-          ? "Il déclare avoir relancé deux fois."
-          : s.relances === 1
-            ? "Il déclare avoir relancé une fois."
-            : null,
-      s.resolutionConfirmee
-        ? `Il a depuis confirmé la résolution${s.resultat ? ` : ${s.resultat.toLowerCase()}` : ""}.`
-        : s.reponseDeclaree
-          ? "Il déclare avoir reçu une réponse du professionnel."
-          : null,
-    ].filter(Boolean);
-
-    return {
-      id: s.id,
-      categorie,
-      statut,
-      titre: `${categorie} — faits du ${formatDateLongue(s.dateFaits)}`,
-      resume: morceaux.join(" "),
-      date: formatDateLongue(s.creeLe),
-      montant: s.montantPublic && s.montant ? formatMontant(s.montant.toString()) : null,
-      frise,
-    };
-  });
-
-  const total = litiges.length;
-  const resolus = litiges.filter((l) => l.statut === "Résolu").length;
-
-  /* ── Le lien du tunnel ───────────────────────────────────────────────── */
-  const tunnel = (motif?: string) =>
-    `/boutiques/${slug}/signaler${motif ? `?motif=${motif}` : ""}`;
-
-  /* ── Boutiques voisines : le maillage interne, sans lequel rien n'est exploré ── */
-  const voisines = await prisma.boutique.findMany({
-    where: {
-      id: { not: boutique.id },
-      ...(boutique.entrepriseId
-        ? { entrepriseId: boutique.entrepriseId }
-        : { domaine: { endsWith: extension }, derniereActivite: { not: null } }),
-    },
-    select: { slug: true, domaine: true },
-    orderBy: boutique.entrepriseId ? { domaine: "asc" } : { derniereActivite: "desc" },
-    take: 18,
-  });
-
-  const questions = [...FAQ, ...questionsReferencement(nom, total, portes)];
-
-  const fil = [{ libelle: "Boutiques en ligne", href: "/boutiques" }, { libelle: nom }];
-
-  const nav = [
-    { href: "#litiges", libelle: total > 1 ? "Litiges publiés" : "Litige publié" },
-    { href: "#boutique", libelle: "Informations sur la boutique" },
-    { href: "#demarches", libelle: "Que faire ?" },
-    { href: "#sources", libelle: "Sources" },
-  ];
-
-  /** Le service client, tel qu'il est connu — ou tel qu'il ne l'est pas. */
-  const serviceClient =
-    societe?.emailReclamation ?? societe?.telephoneReclamation ?? null;
-  const mediateur = societe?.mediateur?.nom ?? societe?.mediationDeclaree ?? null;
+  const tunnel = `${c.chemin}/signaler`;
+  const ailleurs = c.commerce ? null : orientation(c.famille);
+  const motifs = ailleurs ? [] : parcoursDe(c);
+  const fil = [{ libelle: "Boutiques en ligne", href: "/boutiques" }, { libelle: c.nom }];
+  const parties = partiesDe(c, { tunnel, motifs, ailleurs, modifieeLe: versJour(decision.modifieeLe) });
 
   return (
-    <Page entete={{ baseline: "Observatoire des problèmes consommateurs", navActive: "boutiques" }} fil={fil}>
+    <Page entete={{ navActive: "boutiques" }} fil={fil}>
+      <CompteurVue domaine={c.domaine} />
       <DonneesStructurees donnees={filAlianeJsonLd(fil)} />
-      {/* Organization n'est balisé que si l'exploitant est établi : décrire une
-          organisation qu'on n'a pas identifiée serait une donnée inventée. */}
-      {societe ? (
-        <DonneesStructurees
-          donnees={organisationJsonLd({
-            nom: societe.denomination,
-            siren: societe.siren,
-            url: `/boutiques/${slug}`,
-            siteWeb: `https://${boutique.domaine}`,
-            adresse: societe.adresseSiege,
-            codePostal: societe.codePostal,
-            commune: societe.commune,
-          })}
-        />
-      ) : null}
-      <DonneesStructurees donnees={faqJsonLd(questions.map((q) => ({ q: typo(q.q), a: typo(q.r) })))} />
+      <DonneesStructurees donnees={ficheBoutiqueJsonLd(c, decision.modifieeLe)} />
 
       <div className="rfb">
-        {/* ── 4. Hero ─────────────────────────────────────────────────── */}
-        <div className="rfb-conteneur rfb-hero">
-          <div className="rfb-hero__g">
-            <span className="rfb-pilule">Fiche boutique en ligne</span>
-
-            <h1 className="rfb-h1" style={{ marginTop: 16 }}>
-              {typo(`Avis sur ${nom} : litiges et signalements publiés`)}
-            </h1>
-
-            <p className="rfb-intro" style={{ marginTop: 16 }}>
-              {typo(
-                `Vous recherchez des avis sur ${nom} avant une commande ou parce que vous rencontrez un problème ? Consultez les litiges rendus publics, leur état d’avancement et les informations utiles pour agir.`,
-              )}
-            </p>
-
-            <div className="rfb-encart" style={{ marginTop: 18 }}>
-              <Info taille={18} />
-              <span>
-                {typo("Recours France ne publie pas de notes étoilées ni d’avis commerciaux généraux.")}
-              </span>
-            </div>
-
-            <div className="rfb-ctas" style={{ marginTop: 22 }}>
-              <Link href={tunnel()} className="rfb-btn">
-                {typo("Rendre mon litige visible")}
-                <span className="rfb-btn__carre" aria-hidden="true">
-                  <Chevron taille={16} style={{ transform: "rotate(-90deg)" }} />
-                </span>
-              </Link>
-              <a href="#litiges" className="rfb-lien">
-                {typo(total > 1 ? "Voir les litiges publiés" : "Voir les litiges publiés")}
-                <Chevron taille={16} style={{ transform: "rotate(-90deg)" }} />
-              </a>
-            </div>
-
-            <p className="rfb-petit" style={{ marginTop: 14 }}>
-              Gratuit • parcours simple • publication immédiate
-            </p>
-
-            <p className="rfb-petit" style={{ marginTop: 14, display: "flex", gap: 9, alignItems: "flex-start" }}>
-              <Bouclier taille={18} style={{ flex: "none", color: "var(--b-icone)", marginTop: 1 }} />
-              <span>
-                {typo(
-                  "Rendez votre problème public, puis obtenez votre courrier et les prochaines étapes adaptées.",
-                )}
-              </span>
-            </p>
+        <div className="rfb-conteneur">
+          <div className="rff-tete">
+            <Identification c={c} />
+            <div className="rff-tete__faits"><Faits faits={c.reponse} /></div>
+            <Action c={c} ailleurs={ailleurs} tunnel={tunnel} />
           </div>
-
-          <div className="rfb-hero__d">
-            <div className="rfb-carte">
-              <h2 className="rfb-h3" style={{ fontSize: 17 }}>
-                {typo(`Ce que nous savons sur ${nom}`)}
-              </h2>
-
-              <div className="rfb-savoir" style={{ marginTop: 14 }}>
-                <div className="rfb-ligne">
-                  <Lien taille={20} />
-                  <span className="rfb-ligne__k">{typo("Site :")}</span>
-                  <span className="rfb-ligne__v">{boutique.domaine}</span>
-                </div>
-
-                <div className="rfb-ligne">
-                  <Personne taille={20} />
-                  <span className="rfb-ligne__k">{typo("Exploitant :")}</span>
-                  <span className="rfb-ligne__v">
-                    {societe ? null : <span className="rfb-point" aria-hidden="true" />}
-                    {societe ? (
-                      <Link href={`/entreprises/${societe.slug}`}>{societe.denomination}</Link>
-                    ) : (
-                      "Non identifié avec certitude"
-                    )}
-                  </span>
-                </div>
-
-                <div className="rfb-ligne">
-                  <Document taille={20} />
-                  <span className="rfb-ligne__k">{typo("Service client :")}</span>
-                  <span className="rfb-ligne__v">
-                    {serviceClient ? null : <span className="rfb-point" aria-hidden="true" />}
-                    {serviceClient ?? NON_CONFIRME}
-                  </span>
-                </div>
-
-                <div className="rfb-ligne">
-                  <Balance taille={20} />
-                  <span className="rfb-ligne__k">{typo("Médiateur :")}</span>
-                  <span className="rfb-ligne__v">
-                    {mediateur ? null : <span className="rfb-point" aria-hidden="true" />}
-                    {mediateur ?? NON_COMMUNIQUE}
-                  </span>
-                </div>
-
-                <div className="rfb-ligne">
-                  <Calendrier taille={20} />
-                  <span className="rfb-ligne__k">{typo("Dernière vérification :")}</span>
-                  <span className="rfb-ligne__v">
-                    {verifieLe ? null : <span className="rfb-point" aria-hidden="true" />}
-                    {verifieLe ? formatDateLongue(verifieLe) : "Non vérifiée"}
-                  </span>
-                </div>
-
-                {societe?.siren ? (
-                  <div className="rfb-ligne">
-                    <Document taille={20} />
-                    <span className="rfb-ligne__k">{typo("SIREN :")}</span>
-                    <span className="rfb-ligne__v">{formatSiren(societe.siren)}</span>
-                  </div>
-                ) : null}
-
-                {societe && adressePostale(societe) ? (
-                  <div className="rfb-ligne">
-                    <Calendrier taille={20} style={{ opacity: 0, width: 0 }} />
-                    <span className="rfb-ligne__k">{typo("Adresse :")}</span>
-                    <span className="rfb-ligne__v">{adressePostale(societe)}</span>
-                  </div>
-                ) : null}
-              </div>
-
-              <a href="#sources" className="rfb-lien" style={{ marginTop: 6 }}>
-                <Lien taille={16} />
-                {typo("Consulter les sources")}
-              </a>
-            </div>
-          </div>
+          {c.evenement ? <Evenement e={c.evenement} /> : null}
         </div>
 
-        {/* ── 5. Indicateurs ──────────────────────────────────────────── */}
-        <div className="rfb-conteneur" style={{ paddingBottom: "clamp(24px, 2.6cqw, 38px)" }}>
-          <div className="rfb-indics">
-            <div className="rfb-indic">
-              <span className="rfb-indic__med" style={{ background: "var(--b-bleu-tres-pale)", color: "var(--b-bleu)" }}>
-                <Document taille={22} />
-              </span>
-              <span>
-                <span className="rfb-indic__n">{formatNombre(total)}</span>
-                <span className="rfb-indic__k" style={{ display: "block" }}>
-                  Litige{total > 1 ? "s" : ""} publié{total > 1 ? "s" : ""}
-                </span>
-              </span>
-            </div>
+        <NavSections liens={parties.map((p) => ({ href: `#${p.id}`, libelle: p.menu }))} />
 
-            <div className="rfb-indic">
-              <span className="rfb-indic__med" style={{ background: "var(--b-vert-pale)", color: "var(--b-vert)" }}>
-                <CercleCoche taille={22} />
-              </span>
-              <span>
-                <span className="rfb-indic__n">{formatNombre(resolus)}</span>
-                <span className="rfb-indic__k" style={{ display: "block" }}>
-                  Litige{resolus > 1 ? "s" : ""} résolu{resolus > 1 ? "s" : ""}
-                </span>
-              </span>
+        {parties.map((p, i) => (
+          <section key={p.id} id={p.id} className={i % 2 ? "rfb-section rfb-section--bleu" : "rfb-section"} aria-labelledby={`${p.id}-titre`}>
+            <div className="rfb-conteneur">
+              <h2 id={`${p.id}-titre`} className="rfb-h2">{typo(p.titre)}</h2>
+              {p.intro ? <p className="rfb-intro rfb-intro--partie">{typo(p.intro)}</p> : null}
+              <div className="rfb-partie">{p.contenu}</div>
             </div>
+          </section>
+        ))}
 
-            <div className="rfb-indic">
-              <span className="rfb-indic__med" style={{ background: "var(--b-corail-pale)", color: "var(--b-corail)" }}>
-                <Personne taille={22} />
-              </span>
-              <span>
-                <span className="rfb-indic__k" style={{ display: "block" }}>
-                  Exploitant
-                </span>
-                <span className="rfb-indic__v">{societe ? societe.denomination : NON_CONFIRME}</span>
-              </span>
-            </div>
+        <Distinguo c={c} />
 
-            <div className="rfb-indic">
-              <span className="rfb-indic__med" style={{ background: "var(--b-bleu-tres-pale)", color: "var(--b-bleu)" }}>
-                <Calendrier taille={22} />
-              </span>
-              <span>
-                <span className="rfb-indic__k" style={{ display: "block" }}>
-                  Fiche vérifiée
-                </span>
-                <span className="rfb-indic__v">
-                  {verifieLe ? formatDateLongue(verifieLe) : "Non vérifiée"}
-                </span>
-              </span>
-            </div>
+        {ailleurs || c.relais ? null : (
+          <div className="rfb-barre">
+            <Link href={tunnel} rel="nofollow" className="rfb-btn rfb-btn--large">{typo("Un litige ? Commencer mes démarches")}</Link>
           </div>
-        </div>
-
-        {/* ── 6. Nav de sections ──────────────────────────────────────── */}
-        <NavSections liens={nav} />
-
-        {/* ── 7. Litiges et signalements ──────────────────────────────── */}
-        <section id="litiges" className="rfb-section">
-          <div className="rfb-conteneur">
-            <h2 className="rfb-h2">{typo(`Litiges et signalements concernant ${nom}`)}</h2>
-
-            {total === 0 ? (
-              <div className="rfb-carte rfb-vide" style={{ marginTop: 20 }}>
-                <svg
-                  width="112" height="104" viewBox="0 0 112 104" fill="none"
-                  stroke="var(--b-bleu)" strokeWidth="2.4" strokeLinejoin="round"
-                  style={{ flex: "none" }} aria-hidden="true" focusable="false"
-                >
-                  <path d="M22 8h44l20 20v60H22Z" />
-                  <path d="M66 8v20h20" />
-                  <path d="M34 44h38" />
-                  <path d="M34 56h38" />
-                  <path d="M34 68h22" />
-                  <path d="M52 74h34a6 6 0 0 1 6 6v12a6 6 0 0 1-6 6H70l-9 8v-8h-9a6 6 0 0 1-6-6V80a6 6 0 0 1 6-6Z" fill="#fff" />
-                </svg>
-                <div className="rfb-vide__texte">
-                  <h3 className="rfb-h3 rfb-h3--large">
-                    {typo("Aucun litige publié sur Recours France pour le moment")}
-                  </h3>
-                  {/* L'énoncé complet, et dans cet ordre : l'absence de litige
-                      n'est pas un satisfecit, et le laisser croire ferait de
-                      cette page une caution gratuite pour cent quatre-vingt
-                      mille sites dont nous ne savons rien. */}
-                  <p className="rfb-petit" style={{ marginTop: 8, fontSize: 15, maxWidth: "56ch" }}>
-                    {typo(
-                      "Cela ne permet pas de conclure que l’entreprise est fiable ou qu’elle ne rencontre aucun problème. Cela signifie uniquement qu’aucun consommateur n’a encore rendu son litige visible sur cette page.",
-                    )}
-                  </p>
-                  <p style={{ marginTop: 18, fontSize: 17, fontWeight: 700, color: "var(--b-marine)" }}>
-                    {typo(`Vous rencontrez un problème avec ${nom} ?`)}
-                  </p>
-                  <Link href={tunnel()} className="rfb-btn" style={{ marginTop: 16 }}>
-                    {typo("Être le premier à rendre mon litige visible")}
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <Litiges litiges={litiges} />
-            )}
-          </div>
-        </section>
-
-        {/* ── 8. Qui exploite ce site ? ───────────────────────────────── */}
-        <section id="boutique" className="rfb-section rfb-section--bleu">
-          <div className="rfb-conteneur">
-            <h2 className="rfb-h2">{typo(`Qui exploite ${nom} ?`)}</h2>
-
-            <div className="rfb-cols" style={{ marginTop: 20 }}>
-              <div>
-                <p style={{ fontSize: 16.5, fontWeight: 700, color: "var(--b-marine)", lineHeight: 1.45 }}>
-                  {typo(
-                    societe
-                      ? `Exploitant rattaché à ${societe.denomination} lors de notre dernière vérification.`
-                      : "Exploitant non identifié avec certitude lors de notre dernière vérification.",
-                  )}
-                </p>
-                <p className="rfb-texte" style={{ marginTop: 10, maxWidth: "62ch" }}>
-                  {typo(
-                    "Les informations ci-contre proviennent des mentions légales du site et d’autres sources consultées. Elles peuvent être incomplètes ou absentes.",
-                  )}
-                </p>
-
-                <div style={{ display: "grid", gap: 12, marginTop: 18 }}>
-                  <p className="rfb-petit" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                    <Loupe taille={19} style={{ flex: "none", color: "var(--b-icone)", marginTop: 2 }} />
-                    <span>
-                      <strong style={{ color: "var(--b-texte)" }}>{typo("Méthode de vérification :")}</strong>{" "}
-                      {typo("analyse manuelle des mentions légales et bases publiques")}
-                    </span>
-                  </p>
-                  <p className="rfb-petit" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                    <Document taille={19} style={{ flex: "none", color: "var(--b-icone)", marginTop: 2 }} />
-                    <span>
-                      <strong style={{ color: "var(--b-texte)" }}>{typo("Sources consultées :")}</strong>{" "}
-                      {typo(
-                        societe
-                          ? "répertoire Sirene (Insee), Registre national des entreprises (INPI), BODACC, mentions légales du site"
-                          : "mentions légales du site, bases publiques (Whois, INPI, Infogreffe), autres sources ouvertes",
-                      )}
-                    </span>
-                  </p>
-                  <p className="rfb-petit" style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                    <Calendrier taille={19} style={{ flex: "none", color: "var(--b-icone)", marginTop: 2 }} />
-                    <span>
-                      {verifieLe
-                        ? `Mise à jour le ${formatDateLongue(verifieLe)}`
-                        : typo("Aucune vérification manuelle n’a encore été effectuée sur cette fiche.")}
-                    </span>
-                  </p>
-                </div>
-
-                {eteinte ? (
-                  <div className="rfb-encart" style={{ marginTop: 16, background: "#fff" }}>
-                    <Info taille={18} />
-                    <span>
-                      {typo(
-                        `Aucune activité constatée sur ce domaine depuis ${formatDateLongue(boutique.derniereActivite!)}. Le site est peut-être abandonné.`,
-                      )}
-                    </span>
-                  </div>
-                ) : null}
-
-                {societe && societe.etatAdministratif !== "ACTIVE" ? (
-                  <div className="rfb-encart" style={{ marginTop: 16, background: "#fff" }}>
-                    <Info taille={18} />
-                    <span>
-                      {typo(
-                        "La société rattachée à ce site n’est plus en activité selon les registres publics. Un litige en cours relève alors d’un mandataire judiciaire.",
-                      )}
-                    </span>
-                  </div>
-                ) : null}
-
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 20, marginTop: 6 }}>
-                  <a href="#sources" className="rfb-lien">
-                    <Lien taille={16} />
-                    {typo("Voir les sources")}
-                  </a>
-                  <Link
-                    href={societe ? `/entreprises/${societe.slug}/signaler-une-erreur` : "/contact"}
-                    className="rfb-lien"
-                  >
-                    <Lien taille={16} />
-                    {typo("Signaler une information incorrecte")}
-                  </Link>
-                </div>
-              </div>
-
-              <div>
-                <div className="rfb-carte" style={{ padding: 0 }}>
-                  <div className="rfb-savoir" style={{ border: 0 }}>
-                    <div className="rfb-ligne">
-                      <Document taille={20} />
-                      <span className="rfb-ligne__k">{typo("Raison sociale :")}</span>
-                      <span className="rfb-ligne__v">
-                        {societe ? null : <span className="rfb-point" aria-hidden="true" />}
-                        {societe ? societe.denomination : NON_CONFIRME}
-                      </span>
-                    </div>
-                    <div className="rfb-ligne">
-                      <Document taille={20} />
-                      <span className="rfb-ligne__k">{typo("SIREN :")}</span>
-                      <span className="rfb-ligne__v">
-                        {societe?.siren ? null : <span className="rfb-point" aria-hidden="true" />}
-                        {societe?.siren ? formatSiren(societe.siren) : NON_CONFIRME}
-                      </span>
-                    </div>
-                    <div className="rfb-ligne">
-                      <Personne taille={20} />
-                      <span className="rfb-ligne__k">{typo("Adresse :")}</span>
-                      <span className="rfb-ligne__v">
-                        {societe && adressePostale(societe) ? null : (
-                          <span className="rfb-point" aria-hidden="true" />
-                        )}
-                        {(societe && adressePostale(societe)) || NON_COMMUNIQUE}
-                      </span>
-                    </div>
-                    <div className="rfb-ligne">
-                      <Balance taille={20} />
-                      <span className="rfb-ligne__k">{typo("Mentions légales :")}</span>
-                      <span className="rfb-ligne__v">
-                        <span className="rfb-point" aria-hidden="true" />
-                        {NON_COMMUNIQUE}
-                      </span>
-                    </div>
-                    {societe?.formeJuridique ? (
-                      <div className="rfb-ligne">
-                        <Document taille={20} />
-                        <span className="rfb-ligne__k">{typo("Forme juridique :")}</span>
-                        <span className="rfb-ligne__v">{societe.formeJuridique}</span>
-                      </div>
-                    ) : null}
-                    {societe?.dateImmatriculation ? (
-                      <div className="rfb-ligne">
-                        <Calendrier taille={20} />
-                        <span className="rfb-ligne__k">{typo("Immatriculation :")}</span>
-                        <span className="rfb-ligne__v">{formatDateLongue(societe.dateImmatriculation)}</span>
-                      </div>
-                    ) : null}
-                  </div>
-                </div>
-
-                <p className="rfb-petit" style={{ marginTop: 14 }}>
-                  {typo(
-                    societe
-                      ? `Rattachement établi${boutique.rattachementLe ? ` le ${formatDateLongue(boutique.rattachementLe)}` : ""} · source : ${SOURCES[boutique.rattachementSource ?? ""] ?? boutique.rattachementSource ?? "nos données"}.${boutique.rattachementSource === "wikidata" || boutique.rattachementSource === "osm" ? " Cette source est contributive : le rattachement n’a pas été reconfirmé auprès du site." : ""}`
-                      : "Tout site marchand est tenu de publier l’identité de son éditeur — dénomination, adresse et numéro d’immatriculation — au titre de l’article 6 III de la loi pour la confiance dans l’économie numérique. Une boutique qui n’en publie aucune est un signal à prendre au sérieux avant de commander.",
-                  )}
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 9. Vous avez un problème ? ──────────────────────────────── */}
-        <section id="probleme" className="rfb-section">
-          <div className="rfb-conteneur">
-            <h2 className="rfb-h2">{typo(`Vous avez un problème avec ${nom} ?`)}</h2>
-            <p className="rfb-intro" style={{ marginTop: 10 }}>
-              {typo("Choisissez la situation qui vous concerne.")}
-            </p>
-
-            <div className="rfb-portes" style={{ marginTop: 20 }}>
-              {portes.map((p) => {
-                const Icone = p.icone;
-                return (
-                  <Link key={p.cle} href={tunnel(p.motif)} className="rfb-porte">
-                    <Icone taille={26} />
-                    <span>{typo(p.libelle)}</span>
-                  </Link>
-                );
-              })}
-            </div>
-
-            <div className="rfb-carte" style={{ marginTop: 22 }}>
-              <div className="rfb-parcours">
-                {PARCOURS.map((e, i) => (
-                  <Fragment key={e.titre}>
-                    <div className="rfb-parcours__etape">
-                      <span className="rfb-parcours__n" aria-hidden="true">
-                        {i + 1}
-                      </span>
-                      <span>
-                        <span className="rfb-h3" style={{ display: "block", fontSize: 16.5 }}>
-                          {typo(e.titre)}
-                        </span>
-                        <span className="rfb-petit" style={{ display: "block", marginTop: 6 }}>
-                          {typo(e.desc)}
-                        </span>
-                      </span>
-                    </div>
-                    {i < PARCOURS.length - 1 ? (
-                      <Fleche taille={20} className="rfb-parcours__fleche" />
-                    ) : null}
-                  </Fragment>
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "center", marginTop: 24 }}>
-              <Link href={tunnel()} className="rfb-btn">
-                {typo("Rendre mon litige visible")}
-                <span className="rfb-btn__carre" aria-hidden="true">
-                  <Chevron taille={16} style={{ transform: "rotate(-90deg)" }} />
-                </span>
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        {/* ── 10. Que faire ? et FAQ ──────────────────────────────────── */}
-        <section id="demarches" className="rfb-section" style={{ paddingTop: 0 }}>
-          <div className="rfb-conteneur rfb-cols">
-            <div>
-              <h2 className="rfb-h2" style={{ fontSize: "clamp(19px, 1.3cqw + 7px, 24px)" }}>
-                {typo(`Que faire en cas de litige avec ${nom} ?`)}
-              </h2>
-              <div style={{ marginTop: 16 }}>
-                {demarches.map((d) => (
-                  <Accordeon key={d.cle} titre={d.titre} resume={d.resume} corps={d.corps} />
-                ))}
-              </div>
-              <Link href={tunnel()} className="rfb-lien" style={{ marginTop: 16 }}>
-                {typo("Commencer ma démarche")}
-                <Chevron taille={16} style={{ transform: "rotate(-90deg)" }} />
-              </Link>
-
-              {/* Le maillage vers les guides : ce sont les seules pages du site
-                  qui ne dépendent d'aucune donnée, donc les seules à pouvoir
-                  capter du trafic pendant que les fiches attendent le leur. */}
-              <p className="rfb-petit" style={{ marginTop: 22 }}>
-                Guides détaillés :{" "}
-                <Link href="/aide/remboursement-refuse">remboursement refusé</Link>,{" "}
-                <Link href="/aide/garantie-refusee">garantie refusée</Link>,{" "}
-                <Link href="/aide/commande-non-recue">commande non reçue</Link>,{" "}
-                <Link href="/aide/reclamation-ecrite">réclamation écrite</Link>,{" "}
-                <Link href="/aide/mediateur">médiation de la consommation</Link>.
-              </p>
-            </div>
-
-            <div id="faq" style={{ scrollMarginTop: "calc(var(--rfb-collant) + 56px)" }}>
-              <h2 className="rfb-h2" style={{ fontSize: "clamp(19px, 1.3cqw + 7px, 24px)" }}>
-                {typo(`Questions fréquentes sur ${nom}`)}
-              </h2>
-              <div style={{ marginTop: 16 }}>
-                {questions.map((q) => (
-                  <Accordeon key={q.cle} titre={q.q} corps={[q.r]} />
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ── Sources ─────────────────────────────────────────────────────
-            L'onglet « Sources » du prototype ouvrait la foire aux questions.
-            Un lien intitulé « Consulter les sources » doit mener aux sources :
-            les voici, telles qu'elles sont, y compris quand il n'y en a qu'une. */}
-        <section id="sources" className="rfb-section rfb-section--bleu">
-          <div className="rfb-conteneur">
-            <h2 className="rfb-h2">{typo(`Sources et méthode pour ${nom}`)}</h2>
-            <div className="rfb-cols" style={{ marginTop: 20 }}>
-              <div>
-                <ul style={{ display: "grid", gap: 12 }}>
-                  <li className="rfb-texte">
-                    <strong style={{ color: "var(--b-marine)" }}>{typo("Référentiel des domaines :")}</strong>{" "}
-                    {typo(
-                      `le domaine ${boutique.domaine} figure dans notre référentiel des boutiques en ligne françaises.`,
-                    )}
-                    {boutique.derniereActivite
-                      ? ` ${typo(`Dernière activité constatée : ${formatDateLongue(boutique.derniereActivite)}.`)}`
-                      : ""}
-                  </li>
-                  {societe ? (
-                    <>
-                      <li className="rfb-texte">
-                        <strong style={{ color: "var(--b-marine)" }}>{typo("Registres publics :")}</strong>{" "}
-                        {typo(
-                          `répertoire Sirene (Insee), Registre national des entreprises (INPI) et BODACC (DILA) pour ${societe.denomination}${societe.siren ? `, SIREN ${formatSiren(societe.siren)}` : ""}.`,
-                        )}
-                      </li>
-                      <li className="rfb-texte">
-                        <strong style={{ color: "var(--b-marine)" }}>{typo("Rattachement du site :")}</strong>{" "}
-                        {typo(
-                          `${SOURCES[boutique.rattachementSource ?? ""] ?? boutique.rattachementSource ?? "source non précisée"}${boutique.rattachementLe ? `, le ${formatDateLongue(boutique.rattachementLe)}` : ""}.`,
-                        )}
-                      </li>
-                    </>
-                  ) : (
-                    <li className="rfb-texte">
-                      <strong style={{ color: "var(--b-marine)" }}>{typo("Registres publics :")}</strong>{" "}
-                      {typo(
-                        "aucune personne morale n’a pu être rattachée à ce domaine avec certitude. Aucune société n’est donc citée sur cette fiche.",
-                      )}
-                    </li>
-                  )}
-                  <li className="rfb-texte">
-                    <strong style={{ color: "var(--b-marine)" }}>{typo("Litiges publiés :")}</strong>{" "}
-                    {typo(
-                      "déclarations de consommateurs, publiées sous leur responsabilité. Recours France ne vérifie pas le récit des faits.",
-                    )}
-                  </li>
-                </ul>
-
-                <p className="rfb-petit" style={{ marginTop: 18 }}>
-                  <Link href="/methodologie">{typo("Méthodologie complète")}</Link> ·{" "}
-                  <Link href="/charte-de-moderation">{typo("Charte de modération")}</Link>
-                </p>
-              </div>
-
-              {voisines.length > 0 ? (
-                <div>
-                  <h3 className="rfb-h3 rfb-h3--large">
-                    {typo(
-                      societe
-                        ? `Autres sites rattachés à ${societe.denomination}`
-                        : `Autres boutiques en ${extension}`,
-                    )}
-                  </h3>
-                  <p className="rfb-petit" style={{ marginTop: 8 }}>
-                    {typo(
-                      societe
-                        ? "Rapprochement issu des registres publics. Ce n’est ni un classement ni une comparaison."
-                        : "Rapprochement par extension de domaine uniquement. Ce n’est ni un classement, ni un jugement sur ces boutiques.",
-                    )}
-                  </p>
-                  <ul style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
-                    {voisines.map((v) => (
-                      <li key={v.slug}>
-                        <Link
-                          href={`/boutiques/${v.slug}`}
-                          style={{
-                            display: "inline-flex", alignItems: "center", minHeight: 38,
-                            padding: "0 14px", background: "#fff", border: "1px solid var(--b-bordure)",
-                            borderRadius: 999, fontSize: 14.5, textDecoration: "none",
-                          }}
-                        >
-                          {nomAffiche(v.domaine)}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
-            </div>
-          </div>
-        </section>
-
-        {/* ── 11 bis. Éditeur de la plateforme ≠ entreprise analysée ──────
-            Le handoff l'impose, et la fiche de référence en donnait la raison :
-            l'éditeur et la boutique analysée peuvent porter des noms voisins.
-            Les afficher côte à côte est la seule façon d'écarter la confusion. */}
-        <div className="rfb-conteneur" style={{ paddingBottom: "clamp(30px, 3.2cqw, 48px)" }}>
-          <div className="rfb-distinguo">
-            <div>
-              <div className="rfb-distinguo__t">Éditeur de la plateforme</div>
-              <p>
-                <strong>{EDITEUR.raisonSociale}</strong>
-                {siegeSocial() ? (
-                  <>
-                    <br />
-                    {siegeSocial()}
-                  </>
-                ) : null}
-                {EDITEUR.siren ? (
-                  <>
-                    <br />
-                    {typo(`SIREN : ${EDITEUR.siren}`)}
-                  </>
-                ) : null}
-                <br />
-                <Link href="/mentions-legales" style={{ color: "#fff", textDecoration: "underline" }}>
-                  {typo("Mentions légales")}
-                </Link>
-              </p>
-            </div>
-            <div>
-              <div className="rfb-distinguo__t">Entreprise faisant l’objet de cette fiche</div>
-              <p>
-                <strong>{nom}</strong>
-                <br />
-                {typo(
-                  societe
-                    ? `Exploitant rattaché : ${societe.denomination}${societe.siren ? `, SIREN ${formatSiren(societe.siren)}` : ""}.`
-                    : "Identité de l’exploitant non confirmée à ce jour.",
-                )}
-                <br />
-                {typo("Aucun lien avec l’éditeur de la plateforme.")}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 12. Barre d'action collante, écrans étroits ─────────────── */}
-        <div className="rfb-barre">
-          <Link href={tunnel()} className="rfb-btn rfb-btn--large">
-            {typo("Rendre mon litige visible")}
-          </Link>
-        </div>
+        )}
       </div>
     </Page>
+  );
+}
+
+// ── Haut de fiche ────────────────────────────────────────────────────────────
+
+/** Trois ans sans le moindre signe : au-delà, le site est sans doute abandonné. */
+const eteint = (c: ContenuBoutique): boolean => c.derniereActivite !== null && ajouterJours(c.derniereActivite, 3 * 365) < versJour(new Date())! && !c.conditions && !c.contacts.length;
+
+function Identification({ c }: { c: ContenuBoutique }) {
+  const v = c.vendeur;
+  const alerte = c.relais ? "Vendeur en liquidation judiciaire" : v?.prouve && v.active === false ? "Société fermée" : eteint(c) ? `Aucun signe d’activité depuis le ${jourLong(c.derniereActivite)}` : null;
+  return (
+    <div className="rff-tete__id">
+      <p><span className="rfb-pilule">{c.commerce ? "Boutique en ligne" : "Site internet"}</span></p>
+      <h1 className="rfb-h1" style={{ marginTop: 14 }}>{c.nom}</h1>
+      {alerte ? (
+        <div className="rff-etats">
+          <span className="rfb-chip rfb-chip--cours">{typo(alerte)}</span>
+          {c.relais ? <Source preuve={c.relais.preuve} /> : null}
+        </div>
+      ) : null}
+      <p className="rff-ligne">
+        {v?.prouve && v.nom ? <span>{typo(c.commerce ? "Vendeur : " : "Éditeur : ")}{v.chemin ? <Link href={v.chemin}>{v.nom}</Link> : <strong>{v.nom}</strong>}</span> : null}
+        {v?.prouve && v.siren ? <span className="rff-bloc">SIREN <strong>{formatSiren(v.siren)}</strong></span> : null}
+        {/* On n'ouvre pas la porte d'un site dont on ne connaît pas le vendeur. */}
+        {v?.prouve ? <span><LienSortant href={c.adresse}>{typo("Ouvrir le site")}</LienSortant></span> : null}
+        {!v?.prouve && c.commerce ? <span>{typo(c.choix.length ? "Plusieurs sociétés vendent sous ce nom" : "Vendeur non confirmé à ce jour")}</span> : null}
+      </p>
+    </div>
+  );
+}
+
+function Action({ c, ailleurs, tunnel }: { c: ContenuBoutique; ailleurs: Orientation | null; tunnel: string }) {
+  if (ailleurs) {
+    return (
+      <Encadre titre={ailleurs.titre}>
+        <OrienterAilleurs o={ailleurs} />
+        <p className="rff-source rff-mt">
+          {typo("Vous avez payé un produit ou un service sur ce site ? ")}
+          <Link href={tunnel} rel="nofollow">{typo("Préparer une réclamation")}</Link>
+        </p>
+      </Encadre>
+    );
+  }
+  const v = c.vendeur;
+  const contacts = c.relais ? [] : pourJoindre(c.contacts, 3);
+  const ferme = v?.prouve && v.active === false && !contacts.length;
+  const titre = c.relais ? "Écrire au liquidateur" : ferme ? "Le vendeur est une société fermée" : contacts.length ? `Contacter ${c.nom}` : `Un problème avec ${c.nom} ?`;
+  return (
+    <Encadre titre={titre}>
+      {c.relais ? (
+        <EcrireAuRelais r={c.relais} />
+      ) : contacts.length ? (
+        <>
+          <ListeContacts contacts={contacts} bref />
+          <ReleveLe contacts={contacts} />
+        </>
+      ) : ferme ? (
+        <p>{typo("Elle ne répond plus à une réclamation. Le SIREN de votre facture dit si un autre vendeur ou un repreneur est concerné.")}</p>
+      ) : v?.prouve && v.chemin ? (
+        <>
+          <p>{typo("Nous n’avons pas encore relevé de service client sur ce site. Écrivez au siège de la société qui vend, en recommandé.")}</p>
+          <Link href={v.chemin} className="rff-lien">{typo(`Adresse de ${nommer(v, "la société")}`)} <Fleche taille={13} /></Link>
+        </>
+      ) : (
+        <p>{typo("Nous n’avons pas encore relevé de service client. Regardez votre confirmation de commande et les mentions légales du site : le nom et l’adresse du vendeur doivent y figurer.")}</p>
+      )}
+      <DeuxGestes reclamer={c.relais || ferme ? "Que faire maintenant" : "Faire une réclamation"} verifier="#vendeur" verifierDabord={Boolean(ferme)} />
+    </Encadre>
+  );
+}
+
+// ── Les parties ──────────────────────────────────────────────────────────────
+
+type Partie = { id: string; menu: string; titre: string; intro: string | null; contenu: ReactNode };
+type Contexte = { tunnel: string; motifs: MotifResolu[]; ailleurs: Orientation | null; modifieeLe: Jour | null };
+
+const PRATIQUES = new Set(["ADRESSE_RETOUR", "SUIVI", "RESILIATION", "PAGE_AIDE"]);
+
+function partiesDe(c: ContenuBoutique, x: Contexte): Partie[] {
+  const v = c.vendeur;
+  const fini = c.relais !== null || (v?.active === false && c.contacts.length === 0);
+  const pratiques = fini ? [] : c.contacts.filter((k) => PRATIQUES.has(k.type));
+  const parties: (Partie | null)[] = [
+    x.motifs.length ? {
+      id: "agir", menu: "Réclamation", titre: "Que faire en cas de problème", intro: "Choisissez ce qui vous arrive : à qui écrire, avec quoi, et la suite.",
+      contenu: <><CommentAgir motifs={x.motifs} nom={interlocuteurDe(c)} tunnel={x.tunnel} mediateur={c.mediateur} fini={fini} />{fini ? null : <Mediateur m={c.mediateur} contradictoire={c.mediateurContradictoire} />}</>,
+    } : null,
+    { id: "vendeur", menu: x.ailleurs ? "Éditeur" : "Vendeur", titre: x.ailleurs ? `Qui publie ${c.nom} ?` : `Qui vend sur ${c.nom} ?`, intro: null, contenu: <><Vendeur c={c} commerce={!x.ailleurs} />{c.regles.length || pratiques.length ? null : <LesConditions x={c.conditions} />}</> },
+    c.regles.length || pratiques.length ? { id: "conditions", menu: "Retours et conditions", titre: "Retours, délais et conditions", intro: "Ce que le site écrit lui-même. La loi peut vous donner davantage de droits.", contenu: <Conditions c={c} pratiques={pratiques} /> } : null,
+    x.ailleurs && !c.dossiers.total ? null : {
+      id: "dossiers", menu: "Dossiers", titre: "Dossiers publics", intro: c.dossiers.total ? "Ce que des clients ont déclaré sur Recours France." : null,
+      contenu: <DossiersPublics d={c.dossiers} nom={c.nom} tunnel={x.tunnel} tous={v?.prouve && v.chemin ? { href: `${v.chemin}/dossiers`, libelle: `Voir tous les dossiers de ${nommer(v, "la société")}` } : null} />,
+    },
+    c.rappels.length ? { id: "rappels", menu: "Rappels", titre: "Produits rappelés", intro: "Des produits vendus ici ont fait l’objet d’un rappel officiel.", contenu: <Rappels liste={c.rappels} /> } : null,
+    {
+      id: "sources", menu: "Sources", titre: c.questions.length ? "Questions et sources" : "Sources", intro: null,
+      contenu: (
+        <>
+          <Questions questions={c.questions} />
+          <Sources sources={c.sources} officiel={v?.prouve && v.siren ? { libelle: "Fiche officielle de la société", url: `https://annuaire-entreprises.data.gouv.fr/entreprise/${v.siren}` } : null} erreur={`${c.chemin}/signaler-une-erreur`} modifieeLe={x.modifieeLe} />
+          <Renvois titre="Guides utiles" liens={guidesDe(x.motifs)} />
+        </>
+      ),
+    },
+  ];
+  return parties.filter((p): p is Partie => p !== null);
+}
+
+const PHRASE_VIDE = "une société qui a demandé à ne pas être nommée";
+
+/** Les sociétés liées à cette boutique, pour que la comparaison réponde autre chose que « une autre ». */
+function connuesDe(c: ContenuBoutique): SocieteConnue[] {
+  const dire = (x: ExploitantBoutique, texte: string): SocieteConnue[] => (x.siren ? [{ siren: x.siren, texte }] : []);
+  return [
+    ...c.choix.flatMap((x) => dire(x, `C’est ${nommer(x, PHRASE_VIDE)}${x.commune ? `, à ${x.commune}` : ""} : c’est à elle qu’il faut écrire.`)),
+    ...(c.vendeur && !c.vendeur.prouve ? dire(c.vendeur, `C’est ${nommer(c.vendeur, PHRASE_VIDE)}, la société que nous pensions derrière ce site : c’est bien à elle qu’il faut écrire.`) : []),
+    ...c.precedents.flatMap((x) => dire(x, `C’est ${nommer(x, PHRASE_VIDE)}, qui vendait sur ce site${x.au ? ` jusqu’au ${jourLong(x.au)}` : " auparavant"}. Si vous avez acheté avant cette date, c’est à elle qu’il faut écrire.`)),
+  ];
+}
+
+function Vendeur({ c, commerce }: { c: ContenuBoutique; commerce: boolean }) {
+  const v = c.vendeur;
+  const connues = connuesDe(c);
+  const partenaires = commerce ? c.services.filter((s) => s.facturePar === "partenaire") : [];
+  if (!commerce) {
+    return v?.chemin && v.nom ? (
+      <p>
+        {typo("Ce site est publié par ")}<Link href={v.chemin}>{v.nom}</Link>{v.siren ? typo(`, SIREN ${formatSiren(v.siren)}`) : ""}. {typo(v.prouve ? "" : "Ce rapprochement reste à confirmer.")}
+      </p>
+    ) : <p>{typo("Nous n’avons pas établi qui publie ce site.")}</p>;
+  }
+  return (
+    <>
+      {v?.prouve && v.siren && v.nom ? (
+        <>
+          <BonVendeur siren={v.siren} nom={v.nom} officiel={v.nom} connues={connues} />
+          {v.chemin ? <p className="rff-suite"><Link href={v.chemin} className="rff-lien">{typo(`Comptes, annonces légales et établissements de ${v.nom}`)} <Fleche taille={13} /></Link></p> : null}
+        </>
+      ) : (
+        <div className="rff-vendeur">
+          <div>
+            {c.choix.length ? (
+              <p>{typo(`${c.choix.length} sociétés vendent sous ce nom. La vôtre est celle dont le nom et le SIREN figurent sur votre facture ou votre confirmation de commande.`)}</p>
+            ) : v?.prouve ? (
+              <p>{typo("La société qui vend sur ce site a demandé à ne pas être nommée publiquement. Ses coordonnées figurent sur votre facture et dans les mentions légales du site.")}</p>
+            ) : v ? (
+              <>
+                <p>{typo("Ce site serait exploité par ")}{v.chemin ? <Link href={v.chemin}>{v.nom}</Link> : v.nom}{v.siren ? typo(`, SIREN ${formatSiren(v.siren)}`) : ""}. {typo("Le site ne nous l’a pas confirmé : comparez avec votre facture avant d’écrire.")}</p>
+                <Source preuve={v.preuve} />
+              </>
+            ) : (
+              <p>{typo("Nous n’avons pas encore établi quelle société vend sur ce site. Tout vendeur doit l’écrire dans ses mentions légales et sur votre facture.")}</p>
+            )}
+          </div>
+          <ComparerNumero siren={null} nom={c.nom} connues={connues} />
+        </div>
+      )}
+      {c.enControle.length ? (
+        <div className="rfb-encart" style={{ marginTop: 20 }}>
+          <Info taille={18} />
+          <span>{c.enControle.map((m) => <span key={m} style={{ display: "block" }}>{typo(m)}</span>)}</span>
+        </div>
+      ) : null}
+      <Exploitants liste={c.choix} titre="Sociétés qui vendent sous ce nom" />
+      {c.precedents.length ? (
+        <>
+          <Exploitants liste={c.precedents} titre="Anciens vendeurs" />
+          <p className="rff-source" style={{ marginTop: 8 }}>{typo("Comparez avec la date de votre achat : les dossiers et les comptes d’une société ne passent pas à la suivante.")}</p>
+        </>
+      ) : null}
+      {c.placeDeMarche ? (
+        <>
+          <h3 className="rff-h3">{typo("Commande passée à un vendeur tiers")}</h3>
+          <p>{typo(`${c.nom} accueille aussi d’autres vendeurs. Si votre facture porte un autre nom, c’est ce vendeur qui répond en premier ; la plateforme peut vous aider à le joindre.`)}</p>
+        </>
+      ) : null}
+      {partenaires.map((s) => (
+        <div key={s.service}>
+          <h3 className="rff-h3">{typo(`${s.service.charAt(0).toUpperCase()}${s.service.slice(1)} par un partenaire`)}</h3>
+          <p>{typo(`D’après ses conditions, ${c.nom} ne facture pas ce service : c’est le professionnel qui l’a facturé qui doit répondre de son travail.`)}</p>
+          <p className="rff-source">{typo("Source : ")}<LienSortant href={s.url}>{typo(`conditions de ${s.domaine}`)}</LienSortant>{s.versionDu ? `, ${jourLong(s.versionDu)}` : ""}</p>
+        </div>
+      ))}
+    </>
+  );
+}
+
+const LesConditions = ({ x }: { x: ContenuBoutique["conditions"] }) => x && (
+  <p className="rff-source rff-mt">
+    <LienSortant href={x.url}>{typo("Conditions de vente du site")}</LienSortant>
+    {typo(`${x.versionDu ? `, version du ${jourLong(x.versionDu)}` : ""}${x.verifieLe ? `, relues le ${jourLong(x.verifieLe)}` : ""}. La version qui compte est celle du jour de votre commande.`)}
+  </p>
+);
+
+function Conditions({ c, pratiques }: { c: ContenuBoutique; pratiques: Canal[] }) {
+  return (
+    <>
+      {c.regles.length ? <Regles regles={c.regles} /> : null}
+      {pratiques.length ? <div className={c.regles.length ? "rff-mt" : undefined}><ListeContacts contacts={pratiques} /><ReleveLe contacts={pratiques} /></div> : null}
+      <LesConditions x={c.conditions} />
+    </>
+  );
+}
+
+function guidesDe(motifs: MotifResolu[]): Renvoi[] {
+  const vus = [...new Set(motifs.map((m) => m.guide).filter((g): g is string => g !== null))].slice(0, 4);
+  return vus.map((href) => ({ href, libelle: libelleGuide(href) }));
+}
+
+/**
+ * L'éditeur du site et l'entreprise dont parle la fiche, côte à côte : leurs
+ * noms peuvent se ressembler, et ce bloc seul écarte la confusion.
+ */
+function Distinguo({ c }: { c: ContenuBoutique }) {
+  const v = c.vendeur;
+  return (
+    <div className="rfb-conteneur" style={{ paddingBlock: "clamp(24px, 2.6cqw, 40px) clamp(30px, 3.2cqw, 48px)" }}>
+      <div className="rfb-distinguo">
+        <div>
+          <div className="rfb-distinguo__t">{typo("Éditeur de Recours France")}</div>
+          <p>
+            <strong>{EDITEUR.raisonSociale}</strong>
+            {siegeSocial() ? <><br />{siegeSocial()}</> : null}
+            {EDITEUR.siren ? <><br />{typo(`SIREN : ${EDITEUR.siren}`)}</> : null}
+            <br />
+            <Link href="/mentions-legales" style={{ color: "#fff", textDecoration: "underline" }}>{typo("Mentions légales")}</Link>
+          </p>
+        </div>
+        <div>
+          <div className="rfb-distinguo__t">{typo("Site dont parle cette fiche")}</div>
+          <p>
+            <strong>{c.nom}</strong>
+            {v?.prouve && v.nom ? <><br />{typo(`${c.commerce ? "Vendeur" : "Éditeur"} : ${v.nom}${v.siren ? `, SIREN ${formatSiren(v.siren)}` : ""}.`)}</> : null}
+            <br />
+            {typo("Aucun lien avec l’éditeur de Recours France.")}
+          </p>
+        </div>
+      </div>
+    </div>
   );
 }

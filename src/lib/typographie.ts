@@ -34,6 +34,9 @@ export function typo(texte: string): string {
       // précédent doit exister : une chaîne ouverte par « ? » n'est pas une
       // ponctuation à espacer.
       .replace(new RegExp(`(\\S)${ESPACES}([;!?»])`, "g"), `$1${INSECABLE}$2`)
+      // Entre un nombre et son unité : « 41,3 » en fin de ligne et « % » au début
+      // de la suivante se lisent comme deux choses.
+      .replace(new RegExp(`(\\d)${ESPACES}(%|€|[kM]€|Md€)`, "g"), `$1${INSECABLE}$2`)
       // Avant le deux-points, seulement lorsqu'il ponctue.
       .replace(new RegExp(`(\\S)${ESPACES}:(?=[ \\t\\u00A0\\u202F]|$)`, "g"), `$1${INSECABLE}:`)
   );

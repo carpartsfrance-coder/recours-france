@@ -27,6 +27,9 @@ export type FaitCourt = { cle: string; texte: string; preuve: Preuve | null };
 /** Une société citée par une fiche. Sans nom : la société s'y est opposée ou n'est pas au catalogue. */
 export type Societe = { siren: string; nom: string | null; chemin: string | null; active: boolean | null };
 
+/** Qui répond à la place de l'entreprise, quand un tribunal en a décidé ainsi. */
+export type RelaisPublic = { qui: string; precision: string; preuve: Preuve };
+
 export type EvenementImportant = {
   cle: "liquidation" | "redressement" | "sauvegarde" | "plan" | "cloture" | "cessation" | "cession" | "exploitant" | "rappel";
   titre: string;
@@ -142,6 +145,7 @@ type Commun = {
   /** Deux ou trois faits propres à cette fiche, visibles dès le premier écran. */
   reponse: FaitCourt[];
   evenement: EvenementImportant | null;
+  relais: RelaisPublic | null;
   sources: SourceCitee[];
   questions: Question[];
   titre: string;

@@ -68,6 +68,9 @@ DROP COLUMN "cecmcVerifieLe",
 DROP COLUMN "retireLe";
 
 -- DropTable
+DROP TABLE "CorrectionBoutique";
+
+-- DropTable
 DROP TABLE "Lot";
 
 -- DropTable

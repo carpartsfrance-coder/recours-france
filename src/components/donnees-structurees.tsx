@@ -1,6 +1,8 @@
 import type { ReactElement } from "react";
 import { ADRESSE, absolu } from "@/lib/adresse";
 import { jsonPourBalise } from "@/lib/json-balise";
+import type { Canal } from "@/lib/parcours/parcours";
+import type { ContenuBoutique, ContenuEntreprise } from "@/lib/publication/types";
 
 /**
  * Balisage JSON-LD.
@@ -23,79 +25,6 @@ export function DonneesStructurees({ donnees }: { donnees: Record<string, unknow
   );
 }
 
-/** Fiche d'une personne morale identifiée dans les registres publics. */
-export function organisationJsonLd(params: {
-  nom: string;
-  siren: string;
-  url: string;
-  siteWeb?: string | null;
-  adresse?: string | null;
-  codePostal?: string | null;
-  commune?: string | null;
-  telephone?: string | null;
-  email?: string | null;
-}): Record<string, unknown> {
-  const donnees: Record<string, unknown> = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: params.nom,
-    identifier: [
-      { "@type": "PropertyValue", propertyID: "SIREN", value: params.siren },
-    ],
-    // URL absolue : une adresse relative n'est pas exploitable dans du JSON-LD.
-    mainEntityOfPage: params.url.startsWith("http")
-      ? params.url
-      : absolu(params.url),
-  };
-  if (params.siteWeb) donnees.url = params.siteWeb;
-  if (params.adresse || params.commune) {
-    donnees.address = {
-      "@type": "PostalAddress",
-      addressCountry: "FR",
-      ...(params.adresse ? { streetAddress: params.adresse } : {}),
-      ...(params.codePostal ? { postalCode: params.codePostal } : {}),
-      ...(params.commune ? { addressLocality: params.commune } : {}),
-    };
-  }
-  // Le service consommateurs, quand il est connu : c'est précisément ce que
-  // cherche quelqu'un en litige.
-  if (params.telephone || params.email) {
-    donnees.contactPoint = {
-      "@type": "ContactPoint",
-      contactType: "customer service",
-      ...(params.telephone ? { telephone: params.telephone } : {}),
-      ...(params.email ? { email: params.email } : {}),
-      areaServed: "FR",
-      availableLanguage: "French",
-    };
-  }
-  return donnees;
-}
-
-/**
- * Questions fréquentes, en `FAQPage`.
- *
- * Le balisage ne porte que sur des questions réellement affichées et dépliées :
- * décrire à un moteur un contenu que le visiteur ne verrait pas est trompeur,
- * et c'est exactement ce que sanctionnent les consignes sur les données
- * structurées.
- *
- * Ni `Review` ni `AggregateRating` sur cette page : les signalements ne sont
- * pas des avis notés, et les baliser comme tels donnerait des étoiles dans les
- * résultats de recherche pour un contenu qui n'en comporte pas.
- */
-export function faqJsonLd(questions: { q: string; a: string }[]): Record<string, unknown> {
-  return {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: questions.map((f) => ({
-      "@type": "Question",
-      name: f.q,
-      acceptedAnswer: { "@type": "Answer", text: f.a },
-    })),
-  };
-}
-
 /** Fil d'Ariane, en `BreadcrumbList`. */
 export function filAlianeJsonLd(items: { libelle: string; href?: string }[]): Record<string, unknown> {
   const base = ADRESSE;
@@ -108,5 +37,56 @@ export function filAlianeJsonLd(items: { libelle: string; href?: string }[]): Re
       name: it.libelle,
       ...(it.href ? { item: `${base}${it.href}` } : {}),
     })),
+  };
+}
+
+const TELEPHONE = (v: string) => { const n = v.replace(/[^\d+]/g, ""); return /^0\d{9}$/.test(n) ? `+33${n.slice(1)}` : n; };
+
+/** Un point de contact n'est déclaré que s'il est affiché, donc relevé et encore dans sa période de contrôle. */
+function pointsDeContact(contacts: Canal[]): Record<string, unknown>[] {
+  const c = contacts.filter((x) => ["TELEPHONE", "EMAIL", "FORMULAIRE"].includes(x.type)).slice(0, 4);
+  return c.map((x) => ({
+    "@type": "ContactPoint", contactType: "customer service", areaServed: "FR", availableLanguage: "fr",
+    ...(x.type === "TELEPHONE" ? { telephone: TELEPHONE(x.valeur) } : x.type === "EMAIL" ? { email: x.valeur } : { url: x.valeur }),
+  }));
+}
+
+const EDITEUR_PAGE = { "@type": "Organization", name: "Recours France", url: ADRESSE };
+
+/**
+ * La page, et la société dont elle parle.
+ *
+ * L'éditeur de la page est Recours France, le sujet est quelqu'un d'autre : les
+ * deux sont nommés séparément. Aucune note, aucun avis, aucune question
+ * fréquente : la page n'en publie pas sous cette forme.
+ */
+export function ficheEntrepriseJsonLd(c: ContenuEntreprise, modifieeLe: Date | string | null): Record<string, unknown> {
+  const i = c.identite;
+  const site = c.sites.find((s) => s.prouve && !s.au);
+  // Pendant une liquidation, ces contacts ne sont plus ceux à qui l'on écrit.
+  const points = c.relais ? [] : pointsDeContact(c.contacts);
+  return {
+    "@context": "https://schema.org", "@type": "WebPage", "@id": absolu(c.chemin), url: absolu(c.chemin), name: c.titre, description: c.description, inLanguage: "fr-FR", isPartOf: { "@type": "WebSite", name: "Recours France", url: ADRESSE },
+    ...(modifieeLe ? { dateModified: new Date(modifieeLe).toISOString().slice(0, 10) } : {}), publisher: EDITEUR_PAGE,
+    mainEntity: {
+      "@type": "Organization", name: c.nom, ...(c.raisonSociale ? { legalName: c.raisonSociale } : {}), ...(c.autresNoms.length ? { alternateName: c.autresNoms.slice(0, 5) } : {}),
+      identifier: { "@type": "PropertyValue", propertyID: "SIREN", value: i.siren }, sameAs: `https://annuaire-entreprises.data.gouv.fr/entreprise/${i.siren}`,
+      ...(site ? { url: `https://${site.domaine}/` } : {}), ...(i.creeeLe ? { foundingDate: i.creeeLe } : {}), ...(!i.active && i.cesseeLe ? { dissolutionDate: i.cesseeLe } : {}),
+      ...(i.commune ? { address: { "@type": "PostalAddress", addressCountry: "FR", addressLocality: i.commune, ...(i.codePostal ? { postalCode: i.codePostal } : {}) } } : {}),
+      ...(points.length ? { contactPoint: points } : {}),
+    },
+  };
+}
+
+export function ficheBoutiqueJsonLd(c: ContenuBoutique, modifieeLe: Date | string | null): Record<string, unknown> {
+  const v = c.vendeur?.prouve && c.vendeur.nom ? c.vendeur : null;
+  const points = c.relais ? [] : pointsDeContact(c.contacts);
+  return {
+    "@context": "https://schema.org", "@type": "WebPage", "@id": absolu(c.chemin), url: absolu(c.chemin), name: c.titre, description: c.description, inLanguage: "fr-FR", isPartOf: { "@type": "WebSite", name: "Recours France", url: ADRESSE },
+    ...(modifieeLe ? { dateModified: new Date(modifieeLe).toISOString().slice(0, 10) } : {}), publisher: EDITEUR_PAGE,
+    mainEntity: {
+      "@type": "WebSite", name: c.nom, url: c.adresse,
+      ...(v ? { publisher: { "@type": "Organization", name: v.nom, identifier: { "@type": "PropertyValue", propertyID: "SIREN", value: v.siren }, ...(v.chemin ? { mainEntityOfPage: absolu(v.chemin) } : {}), ...(points.length ? { contactPoint: points } : {}) } } : {}),
+    },
   };
 }

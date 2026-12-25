@@ -23,7 +23,7 @@ import { page, rcs, sirenExemple, sitePneus, siteSimple } from "./sites-exemples
 export const S = {
   pneus: sirenExemple(101), pneusLille: sirenExemple(102), lilas: sirenExemple(103), toiture: sirenExemple(104), meubles: sirenExemple(105), marche: sirenExemple(106), commune: sirenExemple(107), association: sirenExemple(108),
   coiffure: sirenExemple(109), electroAvant: sirenExemple(110), electroApres: sirenExemple(111), duo1: sirenExemple(112), duo2: sirenExemple(113), banque: sirenExemple(114), assurance: sirenExemple(115), energie: sirenExemple(116),
-  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), hebergeur: sirenExemple(900001),
+  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), ferme: sirenExemple(123), hebergeur: sirenExemple(900001),
 } as const;
 const VOISINES = Array.from({ length: 44 }, (_, i) => sirenExemple(300 + i));
 
@@ -55,6 +55,7 @@ const SOCIETES: Fiche[] = [
   { siren: S.agence, nom: "AGENCE IMMOBILIERE EXEMPLE", naf: "68.31Z", lieu: AIX, cree: "2006-06-06" },
   { siren: S.garage, nom: "GARAGE EXEMPLE", naf: "45.20A", lieu: MARSEILLE, cat: "5499", cree: "1998-07-01" },
   { siren: S.petite, nom: "PETITE ENTREPRISE EXEMPLE", naf: "47.76Z", lieu: GUINES, cat: "5499", cree: "2022-02-14" },
+  { siren: S.ferme, nom: "JOUETS FERMES EXEMPLE", naf: "47.65Z", lieu: NANTES, cree: "2011-05-09", unite: { etatAdministratifUniteLegale: "C", dateDebut: "2025-09-30" } },
   ...VOISINES.map((siren, i): Fiche => ({ siren, nom: `PNEUS VOISINS ${String(i + 1).padStart(2, "0")}`, naf: "45.32Z", lieu: [AIX, LILLE, LYON, MARSEILLE, NANTES, PARIS][i % 6], cree: `${2000 + (i % 15)}-0${1 + (i % 9)}-15` })),
 ];
 
@@ -81,6 +82,8 @@ export const ANNONCES: Record<string, unknown>[] = [
   jugement(S.meubles, "MEUBLES DU NORD EXEMPLE", 51, "2026-01-20", "Jugement d'ouverture d'une procédure de redressement judiciaire", "2026-01-12", "Mandataire judiciaire : SELARL Exemple Recours, 3 rue des Essais, 59000 Lille."),
   jugement(S.meubles, "MEUBLES DU NORD EXEMPLE", 52, "2026-11-24", "Jugement de conversion en liquidation judiciaire de la procédure de redressement judiciaire", "2026-11-16", "Liquidateur : SELARL Exemple Recours, 3 rue des Essais, 59000 Lille."),
   depot(S.duo1, "DUO NORD EXEMPLE", 830, "2026-07-20", "2025-12-31"),
+  jugement(S.ferme, "JOUETS FERMES EXEMPLE", 55, "2024-02-14", "Jugement d'ouverture de liquidation judiciaire", "2024-02-05", "Liquidateur : SELARL Exemple Recours, 3 rue des Essais, 59000 Lille."),
+  jugement(S.ferme, "JOUETS FERMES EXEMPLE", 56, "2025-10-08", "Jugement de clôture pour insuffisance d'actif", "2025-09-30"),
   jugement(S.voyage, "VOYAGES EXEMPLE", 61, "2015-03-10", "Jugement d'ouverture d'une procédure de sauvegarde", "2015-03-02"),
   jugement(S.voyage, "VOYAGES EXEMPLE", 62, "2018-04-10", "Jugement de clôture de la procédure pour extinction du passif", "2018-04-02"),
 ];

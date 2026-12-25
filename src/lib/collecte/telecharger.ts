@@ -54,7 +54,7 @@ export type Telechargement = { chemin: string | null; inchange: boolean; url: st
 
 export const identite = (): string => {
   const contact = process.env.ROBOT_CONTACT?.trim() || "contact@recours-france.fr";
-  return `RecoursFrance-Collecte/1.0 (+https://recours-france.fr/methode; ${contact})`;
+  return `RecoursFrance-Collecte/1.0 (+https://recours-france.fr/methodologie#robot; ${contact})`;
 };
 
 const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));

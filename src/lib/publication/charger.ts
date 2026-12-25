@@ -24,7 +24,7 @@ const questionsOuvertes = (client: Client, ou: Prisma.VerificationWhereInput[]) 
   ou.length === 0 ? Promise.resolve([] as EnControle[]) : client.verification.findMany({ where: { etat: "OUVERTE", OR: ou }, select: { sujetType: true, sujetCle: true, champ: true, type: true } });
 
 export type EntrepriseBrute = Prisma.EntrepriseGetPayload<{ include: { mediateur: true; boutiques: { select: { domaine: true; slug: true; nom: true; rattachementSource: true; rattachementLe: true; derniereActivite: true } } } }>;
-export type SocieteCitee = { siren: string; denomination: string; enseigne: string | null; slug: string; commune: string | null; active: boolean; categorieJuridique: string | null; retiree: boolean };
+export type SocieteCitee = { siren: string; denomination: string; enseigne: string | null; slug: string; commune: string | null; active: boolean; categorieJuridique: string | null; vueLe: Date | null; retiree: boolean };
 export type EtablissementBrut = { entrepriseId: string; siret: string; estSiege: boolean; enseigne: string | null; enseignes: string[]; adresse: string | null; codePostal: string | null; commune: string | null; actif: boolean; dateCreation: Date | null; dateFermeture: Date | null; statutDiffusion: string | null; ouverts: number; fermes: number };
 export type AnnonceBrute = Omit<AnnonceLegale, "lotId" | "empreinte" | "collecteLe" | "parution"> & { siren: string; role: string };
 
@@ -109,13 +109,13 @@ async function societesCitees(client: Client, sirens: Iterable<string>): Promise
   const liste = [...new Set(sirens)].filter((s) => /^\d{9}$/.test(s));
   if (liste.length === 0) return new Map();
   const [lignes, retraits] = await Promise.all([
-    client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, categorieJuridique: true } }),
+    client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, categorieJuridique: true, sireneTraiteLe: true, syncSirene: true } }),
     restrictions(client, "ENTREPRISE", liste),
   ]);
-  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, vueLe: l.sireneTraiteLe ?? l.syncSirene, retiree: retraits.get(l.siren)?.fiche ?? false }]));
   // Une opposition efface aussi la ligne : sans cette entrée, la société
   // passerait pour inconnue et son numéro resterait affiché chez les autres.
-  for (const [siren, r] of retraits) if (r.fiche && !connues.has(siren)) connues.set(siren, { siren, denomination: "", enseigne: null, slug: "", commune: null, active: false, categorieJuridique: null, retiree: true });
+  for (const [siren, r] of retraits) if (r.fiche && !connues.has(siren)) connues.set(siren, { siren, denomination: "", enseigne: null, slug: "", commune: null, active: false, categorieJuridique: null, vueLe: null, retiree: true });
   return connues;
 }
 

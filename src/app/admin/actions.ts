@@ -271,18 +271,18 @@ export async function traiterCorrection(_precedent: EtatAdmin, donnees: FormData
   const decision = String(donnees.get("decision") ?? "");
   const reponse = String(donnees.get("reponse") ?? "").trim().slice(0, 800);
 
-  const correction = await prisma.correction.findUnique({ where: { id }, include: { entreprise: true } });
+  const boutique = donnees.get("genre") === "boutique";
+  const correction = boutique ? await prisma.correctionBoutique.findUnique({ where: { id } }) : await prisma.correction.findUnique({ where: { id } });
   if (!correction) return { erreur: "Demande introuvable." };
 
-  await prisma.correction.update({
-    where: { id },
-    data: {
-      etat: decision === "accepter" ? "ACCEPTEE" : decision === "refuser" ? "REFUSEE" : "EN_COURS",
-      reponse: reponse || null,
-      traiteLe: new Date(),
-      traitePar: admin.nom,
-    },
-  });
+  const data = {
+    etat: decision === "accepter" ? "ACCEPTEE" as const : decision === "refuser" ? "REFUSEE" as const : "EN_COURS" as const,
+    reponse: reponse || null,
+    traiteLe: new Date(),
+    traitePar: admin.nom,
+  };
+  if (boutique) await prisma.correctionBoutique.update({ where: { id }, data });
+  else await prisma.correction.update({ where: { id }, data });
 
   if (reponse) {
     await envoyerAccuseDemande(
@@ -292,7 +292,7 @@ export async function traiterCorrection(_precedent: EtatAdmin, donnees: FormData
     ).catch(() => undefined);
   }
 
-  await journaliser(admin.id, `correction.${decision}`, "correction", id, correction.champ);
+  await journaliser(admin.id, `correction.${decision}`, boutique ? "correction-boutique" : "correction", id, correction.champ);
   revalidatePath("/admin/corrections");
   return { succes: true, message: "Demande traitée." };
 }

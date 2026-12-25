@@ -1,0 +1,134 @@
+import Link from "next/link";
+import { BoutonCopier } from "@/components/fiche-entreprise/copier";
+import { jourLong, type Jour } from "@/lib/dates";
+import { formatSiren, formatSiret } from "@/lib/format";
+import type { ExploitantBoutique, QualificationPublique, RappelPublic, RegleVente, SiteLie } from "@/lib/publication/types";
+import type { SocieteConnue } from "@/lib/referentiels/siren";
+import { typo } from "@/lib/typographie";
+import { LienSortant, Source } from "./commun";
+import { ComparerNumero } from "./numero";
+
+/** Le numéro à retrouver sur la facture, et de quoi le comparer. */
+export function BonVendeur({ siren, nom, officiel, connues }: { siren: string; nom: string; officiel: string; connues: SocieteConnue[] }) {
+  return (
+    <div className="rff-vendeur">
+      <div>
+        <p>{typo("Un site, une enseigne et une société peuvent porter trois noms différents. Le numéro écrit sur votre facture tranche.")}</p>
+        <p className="rff-vendeur__n">
+          <span className="rff-k">SIREN</span>
+          <strong>{formatSiren(siren)}</strong>
+          <BoutonCopier valeur={siren} libelle="le SIREN" />
+        </p>
+        <p className="rff-source">{typo(`Nom officiel : ${officiel}`)}</p>
+      </div>
+      <ComparerNumero siren={siren} nom={nom} connues={connues} />
+    </div>
+  );
+}
+
+export const ROLES: Record<string, string> = { VENDEUR: "Vendeur", EDITEUR: "Éditeur du site", EXPLOITANT: "Exploitant du site", FRANCHISE: "Vendeur en franchise" };
+const periode = (du: Jour | null, au: Jour | null): string | null =>
+  du && au ? `du ${jourLong(du)} au ${jourLong(au)}` : au ? `jusqu’au ${jourLong(au)}` : du ? `depuis le ${jourLong(du)}` : null;
+
+export function Sites({ sites }: { sites: SiteLie[] }) {
+  return (
+    <ul className="rff-lignes">
+      {sites.map((s) => {
+        const quand = periode(s.du, s.au);
+        return (
+          <li key={s.domaine}>
+            <div>
+              <p className="rff-fort">{s.chemin ? <Link href={s.chemin}>{s.domaine}</Link> : <LienSortant href={`https://${s.domaine}/`}>{s.domaine}</LienSortant>}</p>
+              <p>{typo([ROLES[s.role] ?? "Site lié", quand].filter(Boolean).join(", "))}</p>
+            </div>
+            <div>
+              <span className={`rff-etat${s.prouve ? " rff-etat--sur" : ""}`}>{typo(s.au ? "Période terminée" : s.prouve ? "Confirmé par le site" : "À confirmer")}</span>
+              <Source preuve={s.preuve} sansPrefixe />
+            </div>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Plusieurs vendeurs, ou plusieurs dans le temps : la date et la facture départagent. */
+export function Exploitants({ liste, titre }: { liste: ExploitantBoutique[]; titre: string }) {
+  if (!liste.length) return null;
+  return (
+    <div className="rff-tableau rff-tableau--pile">
+      <table>
+        <caption>{typo(titre)}</caption>
+        <thead>
+          <tr><th scope="col">Société</th><th scope="col">SIREN</th><th scope="col">Période</th></tr>
+        </thead>
+        <tbody>
+          {liste.map((x, i) => (
+            <tr key={x.siren || i}>
+              <th scope="row">{x.chemin && x.nom ? <Link href={x.chemin}>{x.nom}</Link> : typo(x.nom ?? "Société qui a demandé à ne pas être nommée")}<span className="rff-petit">{typo([ROLES[x.role], x.commune].filter(Boolean).join(", "))}</span></th>
+              <td data-l="SIREN : ">{x.siren ? formatSiren(x.siren) : "—"}</td>
+              <td data-l={typo("Période : ")}>{typo(periode(x.du, x.au) ?? (x.vuAu ? `vu le ${jourLong(x.vuAu)}` : "non datée"))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** Une qualification vaut pour des travaux, un établissement et des dates : les trois sont écrits. */
+export function Qualifications({ liste, aujourdhui }: { liste: QualificationPublique[]; aujourdhui: Jour }) {
+  return (
+    <div className="rff-tableau rff-tableau--pile">
+      <table>
+        <caption>{typo("Qualifications RGE publiées par l’ADEME")}</caption>
+        <thead>
+          <tr><th scope="col">Travaux couverts</th><th scope="col">Valable</th><th scope="col">Établissement</th></tr>
+        </thead>
+        <tbody>
+          {liste.map((q) => {
+            const finie = q.au < aujourdhui;
+            return (
+              <tr key={`${q.siret}${q.nom}${q.domaine}${q.du}`}>
+                <th scope="row">{typo(q.domaine)}<span className="rff-petit">{q.url ? <LienSortant href={q.url}>{typo(`${q.nom}, ${q.organisme}`)}</LienSortant> : typo(`${q.nom}, ${q.organisme}`)}</span></th>
+                <td data-l={typo("Valable : ")}>{typo(`du ${jourLong(q.du)} au ${jourLong(q.au)}`)}{finie ? <span className="rff-petit">{typo("Terminée")}</span> : null}</td>
+                <td>{q.commune ?? "Siège"}<span className="rff-petit">{formatSiret(q.siret)}</span></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+export function Rappels({ liste }: { liste: RappelPublic[] }) {
+  return (
+    <ul className="rff-lignes">
+      {liste.map((r) => (
+        <li key={r.reference}>
+          <div>
+            <p className="rff-fort">{r.url ? <LienSortant href={r.url}>{typo(r.libelle)}</LienSortant> : typo(r.libelle)}</p>
+            <p>{typo([r.motif, r.risques].filter(Boolean).join(" · "))}</p>
+            {r.consigne ? <p>{typo(r.consigne)}</p> : null}
+          </div>
+          <div><p className="rff-source">{typo(`RappelConso, ${r.publieLe ? jourLong(r.publieLe) : "date non précisée"}`)}</p></div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Ce que le site écrit dans ses conditions, sans jugement sur leur légalité. */
+export function Regles({ regles }: { regles: RegleVente[] }) {
+  return (
+    <dl className="rff-regles">
+      {regles.map((r) => (
+        <div key={r.cle}>
+          <dt className="rff-k">{typo(r.libelle)}</dt>
+          <dd>{typo(r.valeur)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

@@ -4,7 +4,7 @@
  * Rien ne sort de la machine : de faux sites répondent en local.
  */
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
@@ -134,7 +134,9 @@ describe("choix des pages", () => {
   });
 
   test("le robot dit qui il est et comment le joindre", () => {
-    assert.match(identiteRobot(), new RegExp(`${AGENT}/1\\.0; \\+https://.+/methode#robot; .+@.+`));
+    assert.match(identiteRobot(), new RegExp(`${AGENT}/1\\.0; \\+https://.+/methodologie#robot; .+@.+`));
+    // L'adresse qu'il donne doit mener à une explication, pas à une page vide.
+    assert.match(readFileSync(path.join(process.cwd(), "src/app/methodologie/page.tsx"), "utf8"), /id: "robot"/);
   });
 
   test("Retry-After en secondes, en date, ou absent", () => {

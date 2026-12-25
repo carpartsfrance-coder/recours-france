@@ -10,18 +10,17 @@
  * que leurs fiches se ressemblent.
  */
 import { jourLong } from "../dates";
-import { construireParcours } from "../parcours/parcours";
 import { formatSiren } from "../format";
+import { parcoursDe } from "./parcours";
 import type { ContenuBoutique, ContenuEntreprise } from "./types";
 
 type Contenu = ContenuEntreprise | ContenuBoutique;
 
 /** Ce que la fiche affiche et qui lui appartient, sans menus, titres ni consignes communes. */
 export function textePrincipal(c: Contenu): string {
-  const parcours = construireParcours({ nom: c.nom, famille: c.famille, offre: c.offre, services: c.services, canaux: c.contacts });
   const commun = [
     ...c.reponse.map((r) => r.texte), c.evenement ? `${c.evenement.texte} ${c.evenement.consequence}` : "",
-    ...parcours.flatMap((m) => [m.libelle, m.interlocuteur, m.precision ?? "", m.canal ? `${m.canal.valeur} ${m.canal.horaires ?? ""} ${m.canal.delaiAnnonce ?? ""}` : ""]),
+    ...parcoursDe(c).flatMap((m) => [m.libelle, m.interlocuteur, m.precision ?? "", m.canal ? `${m.canal.valeur} ${m.canal.horaires ?? ""} ${m.canal.delaiAnnonce ?? ""}` : ""]),
     c.mediateur ? `${c.mediateur.nom} ${c.mediateur.siteWeb ?? ""}` : "", ...c.questions.map((q) => q.reponse), ...c.rappels.map((r) => `${r.libelle} ${r.motif ?? ""}`),
     c.dossiers.total ? `${c.dossiers.total} dossiers ${c.dossiers.derniers.map((d) => `${d.categorie} ${d.faitsLe}`).join(" ")}` : "",
   ];

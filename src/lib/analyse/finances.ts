@@ -148,8 +148,10 @@ const nf1 = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 export function euros(v: number): string {
   const abs = Math.abs(v);
   const signe = v < 0 ? "−" : "";
-  if (abs >= 1e9) return `${signe}${nf1.format(abs / 1e9)} milliard${abs >= 2e9 ? "s" : ""} d’euros`;
-  if (abs >= 1e6) return `${signe}${nf1.format(abs / 1e6)} million${abs >= 2e6 ? "s" : ""} d’euros`;
+  // Le pluriel suit le nombre écrit : 1,98 s'arrondit à « 2 millions ».
+  const s = (x: number) => (Math.round(x * 10) >= 20 ? "s" : "");
+  if (abs >= 1e9) return `${signe}${nf1.format(abs / 1e9)} milliard${s(abs / 1e9)} d’euros`;
+  if (abs >= 1e6) return `${signe}${nf1.format(abs / 1e6)} million${s(abs / 1e6)} d’euros`;
   return `${signe}${nf.format(abs)} €`;
 }
 export const pourcent = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${nf1.format(Math.abs(v))} %`;

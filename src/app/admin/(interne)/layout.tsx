@@ -26,7 +26,7 @@ export default async function LayoutInterne({ children }: { children: React.Reac
   const [justificatifs, avis, corrections, revendications, contestations] = await Promise.all([
     prisma.justificatif.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.avis.count({ where: { moderation: "EN_ATTENTE" } }),
-    prisma.correction.count({ where: { etat: "EN_ATTENTE" } }),
+    Promise.all([prisma.correction.count({ where: { etat: "EN_ATTENTE" } }), prisma.correctionBoutique.count({ where: { etat: "EN_ATTENTE" } })]).then(([a, b]) => a + b),
     prisma.revendication.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.contestation.count({ where: { etat: "PIECE_FOURNIE" } }),
   ]);

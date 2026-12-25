@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
-import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { contesterSignalement } from "../actions";
 import { formatSiren } from "@/lib/format";
 import { DELAI_REPONSE_JOURS } from "@/lib/contestations";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Contester un signalement — ${entreprise.denomination}` : "Contester un signalement",
     robots: { index: false, follow: true },
@@ -28,7 +28,7 @@ export default async function Contester({
 }) {
   const { slug } = await params;
   const { reference } = await searchParams;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   return (

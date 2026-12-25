@@ -909,6 +909,32 @@ model SiteConnu {
 ///
 /// L'entreprise, quand elle est établie, est rattachée et affichée comme un
 /// enrichissement sourcé. Elle n'est jamais une condition d'existence.
+/// Erreur signalée sur la fiche d'une boutique. « Correction » exige une
+/// société, et une boutique n'en a pas toujours une de connue. Une table à part
+/// plutôt qu'une clé rendue facultative : si l'on revient à l'ancien code, il
+/// lit « Correction » sans jamais y rencontrer une ligne sans société.
+model CorrectionBoutique {
+  id      String @id @default(cuid())
+  domaine String
+
+  champ          String
+  valeurActuelle String?
+  valeurProposee String?
+  explication    String  @db.Text
+  email          String
+  qualite        String?
+
+  etat      EtatDemande @default(EN_ATTENTE)
+  reponse   String?
+  traiteLe  DateTime?
+  traitePar String?
+
+  creeLe DateTime @default(now())
+
+  @@index([etat, creeLe])
+  @@index([domaine])
+}
+
 model Boutique {
   id      String @id @default(cuid())
   /// Domaine normalisé, sans protocole ni « www » : bergamotte.com.

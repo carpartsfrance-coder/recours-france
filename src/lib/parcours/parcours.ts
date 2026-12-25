@@ -60,6 +60,10 @@ export type MotifResolu = Omit<Modele, "repond" | "demander"> & {
   interlocuteur: string;
   precision: string | null;
   source: { url: string; texte: string } | null;
+  /** Ce que le site demande lui-même de joindre, en plus. */
+  exige: string[];
+  /** Le geste utile : écrire à l'entreprise, chercher celle de la facture, lire l'annonce du tribunal, ou garder ses preuves. */
+  geste: "reclamer" | "facture" | "annonce" | "preuves";
   etapes: string[];
   canal: Canal | null;
   autres: Canal[];
@@ -154,6 +158,41 @@ const PAR_FAMILLE: Partial<Record<Famille, Modele[]>> = {
   "place-de-marche": VENTE.map((v) => ({ ...v, repond: "vendeur-tiers" as const })),
   "pieces-auto": [VENTE[0], MONTAGE, VENTE[1], VENTE[2]],
 };
+
+/**
+ * Quand l'entreprise ne peut plus répondre elle-même.
+ *
+ * Lui écrire ferait perdre du temps, et parfois un délai. Il reste deux voies :
+ * se faire rembourser par qui tient les comptes, et faire jouer une garantie
+ * donnée par quelqu'un d'autre.
+ */
+export type Relais = { qui: string; precision: string; source: { url: string; texte: string } | null };
+const FIN: Modele[] = [
+  m("creance", "J’ai payé et je n’ai rien reçu", "vente", "REMBOURSEMENT", "contrat", [FACTURE, "la preuve du paiement", "le montant exact que vous réclamez"], ""),
+  m("defaut", "Mon achat ou mes travaux ont un défaut", "vente", "GARANTIE", "contrat", [FACTURE, "des photos datées du défaut", "la garantie du fabricant ou l’attestation d’assurance"], "", "/aide/garantie-refusee"),
+];
+const BANQUE = "Vous avez payé par carte ? Demandez aussi à votre banque si l’opération peut être contestée.";
+
+function parcoursDeFin(relais: Relais | null): MotifResolu[] {
+  return FIN.map((modele) => {
+    const { repond: _repond, demander: _demander, ...reste } = modele;
+    const commun = { ...reste, exige: [], canal: null, autres: [], geste: modele.cle === "defaut" ? ("preuves" as const) : relais?.source ? ("annonce" as const) : ("facture" as const) };
+    if (modele.cle === "defaut") {
+      return {
+        ...commun, interlocuteur: "Le fabricant ou l’assureur", source: null,
+        precision: "Une garantie donnée par le fabricant reste valable quand le vendeur disparaît. Pour des travaux, le nom de l’assureur figure en général sur le devis ou la facture.",
+        etapes: [`Réunissez ${modele.reunir.join(", ")}.`, "Écrivez au service client du fabricant, ou à l’assureur, avec ces documents.", relais ? `Si personne ne prend en charge, signalez la somme ${relais.qui.startsWith("Le ") ? `au ${relais.qui.slice(3)}` : `à ${relais.qui}`}.` : "Si personne ne prend en charge, demandez conseil à une association de consommateurs."],
+      };
+    }
+    return relais
+      ? { ...commun, interlocuteur: relais.qui, precision: relais.precision, source: relais.source, etapes: [`Réunissez ${modele.reunir.join(", ")}.`, "Envoyez-lui une déclaration de créance en recommandé : votre nom, la somme et les preuves.", BANQUE] }
+      : {
+          ...commun, interlocuteur: "Le repreneur, s’il y en a un", source: null, precision: "Cherchez le SIREN de votre facture : une autre société a peut-être vendu, ou repris l’activité.",
+          etapes: [`Réunissez ${modele.reunir.join(", ")}.`, "Écrivez à la société que désigne ce numéro. Si c’est bien celle-ci, elle ne peut plus répondre.", BANQUE],
+        };
+  });
+}
+
 const VENDEURS = new Set<Famille>(["commerce", "vente-en-ligne", "vente-domicile", "grossiste", "production"]);
 
 function modeles(famille: Famille, services: ServiceConstate[]): Modele[] {
@@ -180,7 +219,7 @@ function repondant(modele: Modele, nom: string, constat: ServiceConstate | undef
       if (constat?.facturePar === "partenaire") {
         return {
           interlocuteur: "Celui qui a facturé la prestation",
-          precision: `Selon les conditions de ${constat.domaine}, ce service est facturé par le partenaire qui le réalise. Regardez le nom et le SIREN écrits sur votre facture : c’est à lui d’écrire d’abord.`,
+          precision: `Selon les conditions de ${constat.domaine}, ce service est facturé par le partenaire qui le réalise. Le nom et le SIREN écrits sur la facture de ce service disent à qui écrire.`,
           source,
         };
       }
@@ -230,25 +269,36 @@ export function construireParcours(e: {
   offre: string | null;
   services: ServiceConstate[];
   canaux: Canal[];
+  /** Un liquidateur a pris la main. */
+  relais?: Relais | null;
+  /** L'entreprise n'existe plus. */
+  fermee?: boolean;
+  /** Plusieurs sociétés vendent sous ce nom : seule la facture dit laquelle. */
+  vendeurs?: number;
 }): MotifResolu[] {
+  if ((e.relais || e.fermee) && vendAuxParticuliers(e.famille)) return parcoursDeFin(e.relais ?? null);
   return modeles(e.famille, e.services).map((modele) => {
     const constat = e.services.find((s) => s.service === modele.service);
-    const qui = repondant(modele, e.nom, constat);
+    const seul = repondant(modele, e.nom, constat);
     // Le contact du vendeur ne doit pas être proposé pour un service qu'il ne facture pas.
-    const chezLui = qui.interlocuteur === e.nom;
+    const chezLui = seul.interlocuteur === e.nom;
+    const partage = chezLui && (e.vendeurs ?? 1) > 1;
+    const qui = partage ? { ...seul, interlocuteur: "La société écrite sur votre facture", precision: `${e.vendeurs} sociétés vendent sous le nom ${e.nom}. Seule celle qui vous a facturé doit répondre : rappelez son nom et son SIREN dans votre message.` } : seul;
+    const aQui = partage ? e.nom : qui.interlocuteur;
     const [canal, ...autres] = chezLui ? canauxPour(modele, e.canaux) : [];
     const { repond: _repond, demander, ...reste } = modele;
     return {
       ...reste,
       libelle: nommer(modele.libelle, e.offre),
       ...qui,
-      reunir: canal?.justificatifs.length ? canal.justificatifs : modele.reunir,
+      exige: canal?.justificatifs ?? [],
+      geste: chezLui ? "reclamer" : "facture",
       etapes: [
         `Réunissez ${modele.reunir.join(", ")}.`,
         canal?.type === "TELEPHONE"
-          ? `Appelez ${qui.interlocuteur}, puis confirmez par écrit : demandez ${demander}.`
+          ? `Appelez ${aQui}, puis confirmez par écrit : demandez ${demander}.`
           : canal
-            ? `Écrivez à ${qui.interlocuteur} par ${LIBELLES_CANAL[canal.type] ?? "le contact indiqué"} et demandez ${demander}.`
+            ? `Écrivez à ${aQui} par ${LIBELLES_CANAL[canal.type] ?? "le contact indiqué"} et demandez ${demander}.`
             : `Écrivez à ${chezLui ? e.nom : "ce professionnel"} et demandez ${demander}. Gardez une copie datée.`,
         "Sans réponse satisfaisante, envoyez un courrier recommandé, puis saisissez le médiateur que le professionnel a désigné.",
       ],

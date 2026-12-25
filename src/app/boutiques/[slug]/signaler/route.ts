@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { prisma } from "@/lib/db";
-import { nomAffiche } from "@/lib/boutiques";
+import { RATTACHEMENTS_PROUVES, boutiqueParSlug, nomAffiche } from "@/lib/boutiques";
+import { chargerEntreprise } from "@/lib/fiche";
 import { ecrireBrouillon } from "@/lib/brouillon";
 import { CIBLE_LIBRE } from "@/lib/tunnel";
 import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
@@ -19,9 +19,10 @@ import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
  *
  * — exploitant établi : le tunnel de la société, qui porte sa raison sociale,
  *   son SIREN et les familles de litige de son activité ;
- * — exploitant inconnu : le tunnel libre, avec le domaine posé d'avance dans
- *   le brouillon. C'est le cas le plus fréquent, et le plus utile : la
- *   personne connaît le site, pas la société.
+ * — exploitant inconnu, ou seulement supposé : le tunnel libre, avec le
+ *   domaine posé d'avance dans le brouillon. C'est le cas le plus fréquent, et
+ *   le plus utile : la personne connaît le site, pas la société. Une société
+ *   rapprochée par une base contributive n'est pas mise en cause pour autant.
  *
  * Un passage plutôt qu'un lien direct, parce que le brouillon vit dans un
  * témoin de connexion : seul un gestionnaire de route peut l'écrire.
@@ -36,13 +37,11 @@ export async function GET(
   // en `null`, mais le laisser passer dans l'URL invite à en inventer.
   const suffixe = motif && DEPUIS_MOTIF[motif] ? `?motif=${motif}` : "";
 
-  const boutique = await prisma.boutique.findUnique({
-    where: { slug },
-    select: { domaine: true, entreprise: { select: { slug: true } } },
-  });
+  const boutique = await boutiqueParSlug(slug);
   if (!boutique) redirect("/signaler");
 
-  if (boutique.entreprise) {
+  const prouvee = boutique.entreprise && RATTACHEMENTS_PROUVES.has(boutique.rattachementSource ?? "");
+  if (boutique.entreprise && prouvee && (await chargerEntreprise(boutique.entreprise.slug))) {
     // `via` garde la trace du site d'où l'on vient. Sans lui, le tunnel
     // n'affiche que la raison sociale, et la déclaration se rattache à la
     // société seule : elle ne paraîtrait jamais sur la fiche de la boutique.

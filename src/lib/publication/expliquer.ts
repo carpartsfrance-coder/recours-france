@@ -2,9 +2,10 @@
 import { nomExercice } from "../analyse/finances";
 import { jourLong } from "../dates";
 import type { Client } from "../faits/retraits";
-import { construireParcours, LIBELLES_CANAL } from "../parcours/parcours";
+import { LIBELLES_CANAL } from "../parcours/parcours";
 import { LIBELLES_SERVICE, libelleMotif } from "./decider";
 import { lireFiche, type Lecture } from "./lire";
+import { parcoursDe } from "./parcours";
 import type { ContenuBoutique, ContenuEntreprise, Preuve } from "./types";
 
 export type LigneExpliquee = { bloc: string; valeur: string; source: string; preuve: string | null; url: string | null; le: string | null };
@@ -15,7 +16,7 @@ export function lignesDe(c: ContenuEntreprise | ContenuBoutique): LigneExpliquee
   const l: LigneExpliquee[] = [];
   for (const r of c.reponse) l.push(ligne("Réponse immédiate", r.texte, r.preuve));
   if (c.evenement) l.push(ligne("Événement important", `${c.evenement.titre} — ${c.evenement.consequence}`, c.evenement.preuve));
-  for (const m of construireParcours({ nom: c.nom, famille: c.famille, offre: c.offre, services: c.services, canaux: c.contacts })) {
+  for (const m of parcoursDe(c)) {
     l.push({ bloc: `Comment agir · ${m.libelle}`, valeur: `${m.interlocuteur}${m.canal ? ` · ${m.canal.valeur}` : " · aucun contact vérifié"}`, source: m.source || m.canal ? "Site du professionnel" : "Règle générale", preuve: m.source?.texte ?? m.canal?.preuve ?? null, url: m.source?.url ?? m.canal?.urlSource ?? null, le: m.canal ? jourLong(m.canal.verifieLe) : null });
   }
   for (const x of c.contacts) l.push({ bloc: "Contact", valeur: `${LIBELLES_CANAL[x.type] ?? x.type} : ${x.valeur}`, source: x.domaine, preuve: x.preuve, url: x.urlSource, le: jourLong(x.verifieLe) });

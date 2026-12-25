@@ -9,7 +9,7 @@
 import type { ProcedureCollective } from "@prisma/client";
 import { LIBELLES_PHASE, estTerminee, suiteAttendue, type EtapeProcedure, type Phase, type Procedure, type Professionnel } from "../connecteurs/procedures";
 import { ajouterJours, ecartJours, jourLong, versJour, type Jour } from "../dates";
-import type { EvenementImportant, Preuve, ProcedurePublique, RappelPublic, Societe } from "./types";
+import type { EvenementImportant, Preuve, ProcedurePublique, RappelPublic, RelaisPublic, Societe } from "./types";
 import { nommer } from "./commun";
 
 /** Au-delà, une procédure close ou une cession n'oriente plus grand monde. */
@@ -78,6 +78,14 @@ function duProcedure(p: ProcedurePublique, aujourdhui: Jour): EvenementImportant
     default:
       return null;
   }
+}
+
+/** Pendant une liquidation, le liquidateur répond à la place de l'entreprise. Une procédure sans nouvelle ne dit plus rien. */
+export function relaisDe(procedures: ProcedurePublique[]): RelaisPublic | null {
+  const p = procedures.find((x) => x.phase === "LIQUIDATION" && x.enCours && !x.sansNouvelle);
+  if (!p) return null;
+  const nom = p.professionnels.find((x) => /liquidateur/.test(x.role))?.nom;
+  return { qui: nom ? `Le liquidateur, ${nom}` : "Le liquidateur nommé dans l’annonce", precision: "Depuis le jugement, il reçoit les demandes à la place de l’entreprise. Son adresse figure dans l’annonce officielle.", preuve: p.preuve };
 }
 
 export type PourEvenement = {

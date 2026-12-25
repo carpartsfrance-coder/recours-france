@@ -70,7 +70,7 @@ export type Visite = {
 export const identiteRobot = (): string => {
   const site = (process.env.APP_URL?.startsWith("https://") ? process.env.APP_URL : "https://recours-france.fr").replace(/\/$/, "");
   const contact = process.env.ROBOT_CONTACT?.trim() || "contact@recours-france.fr";
-  return `Mozilla/5.0 (compatible; ${AGENT}/1.0; +${site}/methode#robot; ${contact})`;
+  return `Mozilla/5.0 (compatible; ${AGENT}/1.0; +${site}/methodologie#robot; ${contact})`;
 };
 
 /** Mots d'une adresse ou d'un lien, sans accents ni ponctuation. */

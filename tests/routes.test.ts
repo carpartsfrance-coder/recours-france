@@ -47,3 +47,31 @@ describe("plan de site", () => {
     assert.equal((await demander("inconnu")).status, 404);
   });
 });
+
+describe("une société retirée", () => {
+  const creer = (n: number) => base.prisma.entreprise.create({ data: { siren: siren(n), slug: `maison-${n}-${siren(n)}`, denomination: `MAISON ${n}`, etatAdministratif: "ACTIVE", categorieJuridique: "5710", naf: "47.91B", secteur: "vente-distance", commune: "LYON", departement: "69" } });
+
+  test("disparaît aussi de l’API et du PDF ; ce qui reste ne porte aucune note", async () => {
+    const api = (await import("../src/app/api/entreprises/[siren]/route")).GET;
+    const pdf = (await import("../src/app/entreprises/[slug]/fiche.pdf/route")).GET;
+    const { retirer } = await import("../src/lib/faits/retraits");
+    const [a, b] = [await creer(1), await creer(2)];
+    const demander = (x: { siren: string; slug: string }) => Promise.all([
+      api(new Request("http://essai.local/"), { params: Promise.resolve({ siren: x.siren }) }),
+      pdf(new Request("http://essai.local/"), { params: Promise.resolve({ slug: x.slug }) }),
+    ]);
+
+    const [json, fichier] = await demander(a);
+    assert.deepEqual([json.status, fichier.status, json.headers.get("x-robots-tag")], [200, 200, "noindex"]);
+    const corps = await json.text();
+    assert.equal((JSON.parse(corps) as { entreprise: { siren: string } }).entreprise.siren, a.siren);
+    assert.doesNotMatch(corps, /indice|score|transparence/i);
+    const octets = Buffer.from(await fichier.arrayBuffer());
+    assert.equal(octets.subarray(0, 5).toString(), "%PDF-");
+    assert.doesNotMatch(octets.toString("latin1"), /\/ 100|[Ii]ndice de transparence|[Ss]core/);
+
+    await retirer(base.prisma, { type: "ENTREPRISE", cle: b.siren, origine: "OPPOSITION", motif: "essai" });
+    const [json2, fichier2] = await demander(b);
+    assert.deepEqual([json2.status, fichier2.status, json2.headers.get("cache-control")], [404, 404, "no-store"]);
+  });
+});

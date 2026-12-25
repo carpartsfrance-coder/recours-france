@@ -1,134 +1,51 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { statistiquesEntreprise, indicesEntreprise } from "@/lib/stats";
-import { qualiteDirigeant } from "@/lib/format";
-import { contactGeneral, contactsDe, mediateurDe } from "@/lib/contacts";
+import { lireFiche } from "@/lib/publication/lire";
 
 export const dynamic = "force-dynamic";
 
 /**
- * API publique en lecture : données brutes d'une fiche, avec la source et la
- * date de vérification de chaque donnée. Aucune donnée personnelle, aucun texte
- * libre de consommateur n'est exposé.
+ * API publique en lecture : le contenu d'une fiche, tel qu'il est publié.
+ *
+ * Elle lit la même version composée que la page. Elle relisait auparavant les
+ * tables brutes : une société retirée y restait lisible, un compte confidentiel
+ * pouvait y paraître, et une note sur cent y accompagnait chaque entreprise.
+ * Aucune donnée personnelle, aucun texte libre de client, aucune note.
  */
 export async function GET(_requete: Request, { params }: { params: Promise<{ siren: string }> }) {
-  const { siren: brut } = await params;
-  const siren = brut.replace(/\D/g, "");
+  const siren = (await params).siren.replace(/\D/g, "");
+  const f = /^\d{9}$/.test(siren) ? await lireFiche(prisma, "ENTREPRISE", siren) : null;
+  if (!f) return NextResponse.json({ erreur: "Fiche inconnue" }, { status: 404, headers: { "Cache-Control": "no-store" } });
 
-  const entreprise = await prisma.entreprise.findUnique({
-    where: { siren },
-    include: {
-      etablissements: true,
-      evenements: { orderBy: { date: "desc" }, take: 50 },
-      comptes: { orderBy: { exercice: "desc" } },
-      donnees: true,
-      mediateur: true,
-    },
-  });
-
-  if (!entreprise) {
-    return NextResponse.json({ erreur: "Fiche inconnue" }, { status: 404 });
-  }
-
-  const [stats, indices, contacts, mediateur] = await Promise.all([
-    statistiquesEntreprise(entreprise.id),
-    indicesEntreprise(entreprise.id),
-    contactsDe(prisma, { siren }),
-    mediateurDe(prisma, { siren }, entreprise),
-  ]);
-
+  const { contenu: c, decision } = f;
+  const i = c.identite;
+  const d = c.dossiers;
   return NextResponse.json(
     {
       entreprise: {
-        siren: entreprise.siren,
-        siretSiege: entreprise.siretSiege,
-        denomination: entreprise.denomination,
-        enseigne: entreprise.enseigne,
-        formeJuridique: entreprise.formeJuridique,
-        naf: entreprise.naf,
-        nafLibelle: entreprise.nafLibelle,
-        secteur: entreprise.secteur,
-        dateImmatriculation: entreprise.dateImmatriculation,
-        capital: entreprise.capital,
-        trancheEffectif: entreprise.trancheEffectif,
-        // Jamais le nom d'une personne physique : seule la fonction est publiée,
-        // comme sur la fiche HTML.
-        qualiteDirigeant: qualiteDirigeant(entreprise.representantLegal),
-        greffe: entreprise.greffe,
-        adresseSiege: entreprise.adresseSiege,
-        codePostal: entreprise.codePostal,
-        commune: entreprise.commune,
-        departement: entreprise.departement,
-        etatAdministratif: entreprise.etatAdministratif,
-        siteWeb: entreprise.siteWeb,
-        emailReclamation: contactGeneral(contacts, "EMAIL")?.valeur ?? null,
-        telephoneReclamation: contactGeneral(contacts, "TELEPHONE")?.valeur ?? null,
+        siren: i.siren, siretSiege: i.siretSiege, denomination: c.raisonSociale ?? c.nom, nomCourant: c.nom, autresNoms: c.autresNoms, formeJuridique: i.formeJuridique, naf: i.naf, nafNomenclature: i.nomenclature, naf2025: i.naf25,
+        nafLibelle: i.activite, secteur: c.secteur, dateImmatriculation: i.creeeLe, dateCessation: i.cesseeLe, capital: i.capital, trancheEffectif: i.effectif, greffe: i.greffe,
+        adresseSiege: i.adresse, codePostal: i.codePostal, commune: i.commune, departement: i.departement, etatAdministratif: i.active ? "ACTIVE" : "CESSEE",
       },
-      indices: {
-        transparence: indices?.transparence.score ?? null,
-        experience: indices?.experience.publie ? indices.experience.score : null,
-        experiencePubliee: indices?.experience.publie ?? false,
-        calculeLe: entreprise.indicesCalculeLe,
+      sites: c.sites.map((s) => ({ domaine: s.domaine, role: s.role, confirme: s.prouve, du: s.du, au: s.au, source: s.preuve?.source ?? null })),
+      contacts: c.contacts.map(({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe }) => ({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe })),
+      // Déclaré par l'entreprise elle-même. Jamais déduit de son métier.
+      mediateur: c.mediateur ? { nom: c.mediateur.nom, siteWeb: c.mediateur.siteWeb, urlSource: c.mediateur.urlSource, verifieLe: c.mediateur.verifieLe } : null,
+      dossiers: {
+        total: d.total, douzeMois: d.douzeMois, trenteJours: d.trenteJours, resolus: d.resolus, reponseEnTrenteJours: d.reponse30j, solutions: d.solutions, delaiReponse: d.delaiReponse, delaiSolution: d.delaiSolution, motifs: d.motifs,
+        avertissement: "Dossiers déclarés par des clients, sous leur responsabilité. Un taux ou un délai absent signifie que l’effectif est insuffisant.",
       },
-      statistiques: {
-        fenetre: "12 mois glissants",
-        total: stats.total12Mois,
-        verifies: stats.verifies,
-        nonVerifies: stats.nonVerifies,
-        tauxReponseDeclare: stats.tauxReponse,
-        tauxResolutionConfirmee: stats.tauxResolution,
-        delaiMedianJours: stats.delaiMedian,
-        motifs: stats.motifs,
-        avertissement:
-          "Statistiques calculées sur les seuls signalements avec justificatif, à partir de déclarations de consommateurs. Recours France ne transmet pas les réclamations aux professionnels et ne recueille pas leurs réponses.",
-      },
-      etablissements: entreprise.etablissements.map((e) => ({
-        siret: e.siret,
-        estSiege: e.estSiege,
-        commune: e.commune,
-        codePostal: e.codePostal,
-        actif: e.actif,
-        source: e.source,
-        verifieLe: e.verifieLe,
-      })),
-      evenements: entreprise.evenements.map((e) => ({
-        date: e.date,
-        source: e.source,
-        titre: e.titre,
-        detail: e.detail,
-        reference: e.reference,
-        urlSource: e.urlSource,
-        procedureCollective: e.procedureCollective,
-      })),
-      comptesAnnuels: entreprise.comptes.map((c) => ({
-        exercice: c.exercice,
-        dateDepot: c.dateDepot,
-        confidentiel: c.confidentiel,
-        chiffreAffaires: c.chiffreAffaires,
-        source: c.source,
-      })),
-      contacts: contacts.map(({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe }) => ({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe })),
-      // Même règle que sur la fiche : un médiateur déduit du secteur n'est
-      // jamais communiqué, y compris par l'API.
-      mediateur: mediateur
-        ? { nom: mediateur.nom, siteWeb: mediateur.siteWeb, rattachement: "Déclaré par l’entreprise dans ses conditions générales", urlSource: mediateur.urlSource, verifieLe: mediateur.verifieLe }
-        : null,
-      provenance: entreprise.donnees.map((d) => ({
-        champ: d.champ,
-        source: d.source,
-        urlSource: d.urlSource,
-        verifieLe: d.verifieLe,
-      })),
-      synchronisation: {
-        sirene: entreprise.syncSirene,
-        rne: entreprise.syncRne,
-        bodacc: entreprise.syncBodacc,
-        mediateurs: entreprise.syncMediateurs,
-        siteOfficiel: entreprise.syncSiteOfficiel,
-      },
-      licence:
-        "Données publiques réutilisées depuis Sirene (Insee), le RNE (INPI) et le BODACC (DILA). Recours France est un service privé indépendant, sans mission de service public.",
+      comptesAnnuels: c.finances?.exercices ?? [],
+      procedures: c.procedures,
+      evenements: c.chronologie.map((e) => ({ date: e.le, titre: e.titre, detail: e.texte, source: e.preuve.source, urlSource: e.preuve.url })),
+      etablissements: c.etablissements,
+      qualifications: c.qualifications,
+      sources: c.sources,
+      modifieeLe: decision.modifieeLe,
+      fiche: c.chemin,
+      licence: "Données publiques réutilisées depuis Sirene (Insee), l’INPI et le BODACC (DILA). Recours France est un service privé et indépendant, sans mission de service public.",
     },
-    { headers: { "Cache-Control": "public, max-age=300" } },
+    // La page HTML est la seule version à proposer dans une recherche.
+    { headers: { "Cache-Control": "public, max-age=300", "X-Robots-Tag": "noindex" } },
   );
 }

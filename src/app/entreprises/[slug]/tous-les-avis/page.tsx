@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { AVIS_ACTIFS } from "@/lib/config";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
 
@@ -12,7 +13,7 @@ const PAR_PAGE = 20;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Avis des consommateurs — ${entreprise.denomination}` : "Avis des consommateurs",
     description: entreprise
@@ -34,7 +35,7 @@ export default async function TousLesAvis({
   const query = await searchParams;
   const page = Math.max(1, Number(query.page ?? 1) || 1);
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   const [verifies, totalVerifies, nonVerifies, notes] = await Promise.all([
