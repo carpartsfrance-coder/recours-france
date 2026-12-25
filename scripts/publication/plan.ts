@@ -27,11 +27,14 @@ async function controler(adresse: string, echantillon: number): Promise<number> 
   const { r, corps } = await lire(`${adresse}/sitemap-index.xml`);
   if (r.status !== 200) throw new Error(`L’index répond ${r.status}.`);
   const fichiers = locaux(corps);
+  if (!fichiers.length) signaler("l’index ne cite aucun fichier");
   const vues = new Map<string, string>();
   for (const f of fichiers) {
     const { r: rf, corps: xml } = await lire(adresse + f);
     const liste = locaux(xml);
     if (rf.status !== 200) signaler(`${f} répond ${rf.status}`);
+    if (!xml.startsWith("<?xml") || !xml.trimEnd().endsWith("</urlset>")) signaler(`${f} n’est pas un fichier XML lisible`);
+    else if (!liste.length) signaler(`${f} est vide`);
     if (liste.length > ADRESSES_MAX || Buffer.byteLength(xml) > OCTETS_MAX) signaler(`${f} dépasse les limites du protocole`);
     for (const c of liste) { if (vues.has(c)) signaler(`${c} est dans ${vues.get(c)} et dans ${f}`); vues.set(c, f); }
     console.log(`  ${f} : ${nombre(liste.length)} adresses, ${nombre(Math.round(Buffer.byteLength(xml) / 1024))} Ko`);
