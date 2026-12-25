@@ -91,6 +91,54 @@ function Tableau({ lignes, titre, colonnes }: { lignes: Exercice[]; titre: strin
   );
 }
 
+/** Les postes qu'un client ne cherche pas, mais qu'il a le droit de lire : tous publiés, tous dits en clair. */
+const DETAIL: [Poste, string, string | null][] = [
+  ["margeBrute", "Marge brute", "les ventes, moins l’achat de ce qui est vendu"],
+  ["ebe", "Excédent brut d’exploitation", "ce que l’activité rapporte avant intérêts, impôts et amortissements"],
+  ["resultatExploitation", "Résultat d’exploitation", "ce que l’activité rapporte avant intérêts et impôts"],
+  ["caf", "Capacité d’autofinancement", "l’argent dégagé dans l’année"],
+  ["totalBilan", "Total du bilan", "tout ce que possède la société"],
+  ["stocks", "Stocks", null],
+  ["creancesClients", "Créances clients", "ce que ses clients lui doivent"],
+  ["dettesFournisseurs", "Dettes fournisseurs", "ce qu’elle doit à ses fournisseurs"],
+  ["bfr", "Besoin en fonds de roulement", "l’argent immobilisé par l’activité"],
+];
+const DELAIS: [string, string][] = [["creditFournisseursJours", "Délai pour payer ses fournisseurs"], ["creditClientsJours", "Délai pour être payée par ses clients"]];
+/** Au-delà de deux ans, ou en dessous de zéro, c'est une erreur de calcul de la source, pas un délai. */
+const jours = (e: Exercice, cle: string): number | null => { const v = e.ratios?.[cle]; return typeof v === "number" && v >= 0 && v <= 730 ? Math.round(v) : null; };
+
+function Detail({ exercices }: { exercices: Exercice[] }) {
+  const l = exercices.filter((e) => aDesMontants(e) || DELAIS.some(([d]) => jours(e, d) !== null)).slice(0, 5);
+  const postes = DETAIL.filter(([p]) => l.some((e) => typeof e.valeurs[p] === "number"));
+  const delais = DELAIS.filter(([d]) => l.some((e) => jours(e, d) !== null));
+  if (!postes.length && !delais.length) return null;
+  const titre = "Tous les montants publiés";
+  return (
+    <Repli titre={`Voir ${postes.length + delais.length > 1 ? "les autres montants publiés" : "l’autre montant publié"}`}>
+      <div className="rff-tableau rff-tableau--chiffres rff-tableau--postes" tabIndex={0} role="region" aria-label={typo(titre)}>
+        <table>
+          <caption>{typo(titre)}</caption>
+          <thead><tr><th scope="col">Poste</th>{l.map((e) => <th key={e.cloture} scope="col">{nomExercice(e)}</th>)}</tr></thead>
+          <tbody>
+            {postes.map(([p, nom, aide]) => (
+              <tr key={p}>
+                <th scope="row">{typo(nom)}{aide ? <span className="rff-petit">{typo(aide)}</span> : null}</th>
+                {l.map((e) => <td key={e.cloture} className={typeof e.valeurs[p] === "number" ? undefined : "rff-manque"}>{typo(montant(e, p))}</td>)}
+              </tr>
+            ))}
+            {delais.map(([d, nom]) => (
+              <tr key={d}>
+                <th scope="row">{typo(nom)}</th>
+                {l.map((e) => { const n = jours(e, d); return <td key={e.cloture} className={n === null ? "rff-manque" : undefined}>{typo(n === null ? "non publié" : pluriel(n, "jour"))}</td>; })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Repli>
+  );
+}
+
 const SUIVIS: [Poste, string][] = [["chiffreAffaires", "Ventes"], ["resultatNet", "Résultat net"], ["tresorerie", "Trésorerie"], ["dettesFinancieres", "Emprunts"], ["capitauxPropres", "Fonds propres"]];
 /** Un pourcentage entre deux montants positifs ; sinon l'écart en euros, qui garde un sens. */
 const varie = (e: Evolution | undefined): string => (!e ? "—" : e.pourcent !== null ? pourcent(e.pourcent) : `${e.ecart > 0 ? "+" : ""}${eurosCourts(e.ecart)}`);
@@ -184,6 +232,7 @@ export function Comptes({ f, nom }: { f: SyntheseFinances; nom: string }) {
           <Tableau lignes={f.exercices.slice(5)} titre={`Exercices de ${annee(f.exercices.at(-1)!.cloture)} à ${annee(f.exercices[5].cloture)}`} colonnes={colonnes} />
         </Repli>
       ) : null}
+      <Detail exercices={f.exercices} />
       {m !== null && f.marge?.points ? <p className="rff-mt">{typo(`Marge nette : ${taux(m)}, soit ${points(f.marge.points)} en un an.`)}</p> : null}
       <Evolutions f={f} />
       <Positions liste={f.positions} nom={nom} />
@@ -199,14 +248,21 @@ export function Comptes({ f, nom }: { f: SyntheseFinances; nom: string }) {
 }
 
 function Depots({ f }: { f: SyntheseFinances }) {
-  const l = f.exercices.filter((e) => e.depotUrl && e.publicationLe).slice(0, 3);
+  const l = f.exercices.filter((e) => e.depotLe || (e.depotUrl && e.publicationLe)).slice(0, 3);
   const vu = f.dernierChiffre?.montantsLe;
   if (!l.length && !vu) return null;
   return (
     <p className="rff-source">
       {vu ? typo(`Montants : comptes déposés à l’INPI, lus le ${jourLong(vu)}. `) : null}
-      {l.length ? typo("Annonces de dépôt au BODACC : ") : null}
-      {l.map((e, i) => <span key={e.cloture}>{i ? ", " : ""}<LienSortant href={e.depotUrl!}>{typo(`exercice ${nomExercice(e)}, parue le ${jourLong(e.publicationLe)}`)}</LienSortant></span>)}
+      {l.length ? typo("Dépôts : ") : null}
+      {/* Le dépôt au registre et l'annonce au BODACC sont deux dates : on dit laquelle est laquelle. */}
+      {l.map((e, i) => (
+        <span key={e.cloture}>
+          {i ? " ; " : ""}
+          {typo(`exercice ${nomExercice(e)}${e.depotLe ? `, déposé le ${jourLong(e.depotLe)}` : ""}`)}
+          {e.depotUrl && e.publicationLe ? <>{", "}<LienSortant href={e.depotUrl}>{typo(`annonce parue au BODACC le ${jourLong(e.publicationLe)}`)}</LienSortant></> : null}
+        </span>
+      ))}
       {l.length ? "." : null}
     </p>
   );

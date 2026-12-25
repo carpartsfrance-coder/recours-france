@@ -1495,7 +1495,8 @@ button {
 }
 .rf-pied__colonnes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  /* Cinq colonnes sur un écran d'ordinateur : à 220 px, la dernière passait seule à la ligne. */
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
   gap: 40px;
   padding-top: 40px;
   padding-bottom: 28px;
@@ -1524,6 +1525,9 @@ button {
 .rf-pied__texte {
   font-size: 13px;
   line-height: 1.7;
+}
+.rf-pied .rf-logo + .rf-pied__texte {
+  margin-top: 14px;
 }
 .rf-pied__barre {
   border-top: 1px solid var(--rf-filet-nuit);
@@ -5991,6 +5995,8 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-tableau--chiffres :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rff-tableau--chiffres td[colspan] { text-align: left !important; white-space: normal !important; }
 .rff-tableau--chiffres tbody th { white-space: nowrap; }
+/* Un intitulé suivi de son explication : la première colonne revient à la ligne. */
+.rff-tableau--postes tbody th { min-width: 150px; max-width: 320px; white-space: normal; }
 .rff-tableau--chiffres + .rff-source { margin-top: 8px; }
 .rff-tableau .rff-manque { color: var(--f-second); }
 /* La phrase reste lisible quand le tableau défile sur un écran étroit. */

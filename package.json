@@ -52,6 +52,7 @@
     "essai:faits": "tsx scripts/essais/faits.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
     "demo": "tsx scripts/essais/demonstration.ts",
+    "mesure:champs": "tsx scripts/mesure/champs.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
     "mesure:graphe": "tsx scripts/mesure/graphe.ts",

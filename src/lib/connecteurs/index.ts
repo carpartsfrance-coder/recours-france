@@ -141,12 +141,12 @@ export const SOURCES: Record<string, Source> = {
   "sirene-historique": {
     connecteur: anciensNoms as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "trimestrielle", toleranceJours: 120,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
-    obtenir: stockSirene("historique", "sirene-historique", /stock-?unite-?legale-?historique/i, 85),
+    aConfirmer: "noms des colonnes, repris de la description officielle", obtenir: stockSirene("historique", "sirene-historique", /stock-?unite-?legale-?historique/i, 85),
   },
   "sirene-doublons": {
     connecteur: numerosDoubles as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
-    obtenir: stockSirene("doublons", "sirene-doublons", /stock-?doublon/i),
+    aConfirmer: "noms des colonnes, repris de la description officielle", obtenir: stockSirene("doublons", "sirene-doublons", /stock-?doublon/i),
   },
   "sirene-unites-jour": {
     connecteur: uniteLegalesJour as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "quotidienne", toleranceJours: 3,
@@ -201,7 +201,7 @@ export const SOURCES: Record<string, Source> = {
   },
   "mediateurs-cecmc": {
     connecteur: mediateursOfficiels as never, editeur: "CECMC, ministère de l’Économie", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
-    page: "https://data.economie.gouv.fr/explore/dataset/mediation-consommation-annuaire-des-mediateurs/",
+    page: "https://data.economie.gouv.fr/explore/dataset/mediation-consommation-annuaire-des-mediateurs/", aConfirmer: "noms des colonnes",
     obtenir: jeuEntier("mediateurs-cecmc", () => variable("MEDIATEURS_DATASET_URL", baseEconomie("mediation-consommation-annuaire-des-mediateurs"))),
   },
   rne: {
