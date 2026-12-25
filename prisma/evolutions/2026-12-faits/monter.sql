@@ -222,6 +222,7 @@ CREATE TABLE "Fait" (
     "controleLe" TIMESTAMP(3),
     "controlePar" TEXT,
     "motif" TEXT,
+    "avant" JSONB,
     "lotId" TEXT,
     "remplaceLe" TIMESTAMP(3),
 
@@ -777,6 +778,7 @@ CREATE TABLE "Verification" (
     "etat" "EtatVerification" NOT NULL DEFAULT 'OUVERTE',
     "priorite" INTEGER NOT NULL DEFAULT 50,
     "reexamenLe" TIMESTAMP(3),
+    "reporteeJusquau" TIMESTAMP(3),
     "decision" TEXT,
     "traiteLe" TIMESTAMP(3),
     "traitePar" TEXT,

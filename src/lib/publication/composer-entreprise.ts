@@ -13,7 +13,8 @@ import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
 import { reconstituer, type AnnonceJugement } from "../connecteurs/procedures";
 import { ajouterJours, annee, ecartJours, jourLong, versJour, type Jour } from "../dates";
-import { champMasque, canauxMontrables, corriger, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, resumerDossiers, servicesDe, societe } from "./commun";
+import { champMasque, canauxMontrables, corriger, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
+import { masqueDuContact } from "../faits/retraits";
 import { adressePostale, communeEnTitre, formatSiren, libelleEffectif } from "../format";
 import { mediateurPublie } from "../mediation";
 import { familleActeur, vendAuxParticuliers } from "../referentiels/familles";
@@ -83,7 +84,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
 
   // ── Sites ──────────────────────────────────────────────────────────────────
   const sites = composerSites(d, relationsSites);
-  const contacts = active ? canauxMontrables(d.canaux, maintenant).filter((c) => !masque(c.type === "EMAIL" ? "email" : c.type === "TELEPHONE" ? "telephone" : "contact")) : [];
+  const contacts = active ? canauxMontrables(d.canaux, maintenant).filter((c) => !masque(masqueDuContact(c.type))) : [];
   const services = servicesDe(d.faitsDesSites.filter((f) => sites.some((s) => s.domaine === f.sujetCle && s.prouve && !s.au)));
   const offre = offreDe(d.faitsDesSites);
   const avecContact = new Set(contacts.map((c) => c.domaine));
@@ -176,7 +177,7 @@ function repliMediateur(d: DonneesEntreprise) {
 
 function composerSites(d: DonneesEntreprise, relations: RelationActeur[]): SiteLie[] {
   const parDomaine = new Map<string, SiteLie>();
-  const preuve = (r: RelationActeur): Preuve => ({ source: r.source === "SITE" ? `Mentions du site ${r.deCle}` : r.source, texte: r.preuve, url: r.urlSource, le: null, vuLe: versJour(r.verifieLe ?? r.collecteLe) });
+  const preuve = (r: RelationActeur): Preuve => ({ source: sourceDuLien(r.source, `Mentions du site ${r.deCle}`), texte: r.preuve, url: r.urlSource, le: null, vuLe: versJour(r.verifieLe ?? r.collecteLe) });
   const rang = (r: RelationActeur) => Number(Boolean(r.au)) * 10 + Number(r.etat !== "CONFIRMEE") * 5 + ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"].indexOf(r.role);
   for (const r of [...relations].sort((a, b) => rang(a) - rang(b) || a.deCle.localeCompare(b.deCle))) {
     if (parDomaine.has(r.deCle) || r.etat === "CONTRADICTOIRE") continue;

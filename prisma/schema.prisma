@@ -1172,6 +1172,9 @@ model Fait {
   controleLe  DateTime?
   controlePar String?
   motif       String?
+  /// Correction humaine : ce que disait la source ce jour-là. Quand elle dit
+  /// autre chose, la correction se relit au lieu d'être gardée pour toujours.
+  avant       Json?
 
   lotId      String?
   /// Vide tant que l'observation est celle qui vaut pour cette source.
@@ -2007,13 +2010,15 @@ model Verification {
   cible          String?
   cibleId        String?
 
-  etat       EtatVerification @default(OUVERTE)
-  priorite   Int              @default(50)
-  reexamenLe DateTime?
-  decision   String?
-  traiteLe   DateTime?
-  traitePar  String?
-  creeLe     DateTime         @default(now())
+  etat            EtatVerification @default(OUVERTE)
+  priorite        Int              @default(50)
+  reexamenLe      DateTime?
+  /// Mise de côté par une personne : la question ne revient pas avant.
+  reporteeJusquau DateTime?
+  decision        String?
+  traiteLe        DateTime?
+  traitePar       String?
+  creeLe          DateTime         @default(now())
 
   @@unique([type, sujetType, sujetCle, champ, cibleId])
   @@index([etat, priorite, creeLe])

@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/db";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { modeleRelance, type Categorie } from "@/lib/demarches";
-import { adressePostale, formatMontant } from "@/lib/format";
+import { adresseMontrable } from "@/lib/faits/retraits";
+import { formatMontant } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -24,7 +25,7 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ jet
   const texte = modeleRelance({
     reference: signalement.reference,
     entreprise: entreprise?.denomination ?? signalement.entrepriseLibreNom ?? "L’entreprise concernée",
-    adresseEntreprise: entreprise ? adressePostale(entreprise) : null,
+    adresseEntreprise: await adresseMontrable(prisma, entreprise),
     categorie: signalement.categorie as Categorie,
     montant: signalement.montant ? formatMontant(Number(signalement.montant)) : null,
     dateFaits: signalement.dateFaits,

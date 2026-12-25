@@ -5,13 +5,21 @@
  * changé. Si la source dit autre chose qu'au moment de la décision, elle se
  * rouvre, avec la réponse d'avant sous les yeux.
  */
-import type { Prisma, TypeSujet } from "@prisma/client";
+import type { Prisma, RoleRelation, TypeSujet } from "@prisma/client";
 import type { Client } from "./retraits";
 
-export type SourceComparee = { source: string; valeur: string; url?: string | null; date?: string | null; preuve?: string | null };
+/** Marque, dans la base, de ce qu'une personne a décidé : la machine n'y revient pas. */
+export const HUMAIN = "personne";
+
+export type SourceComparee = { source: string; valeur: string; url?: string | null; date?: string | null; preuve?: string | null; /** Rôle de la société citée, pour les questions sur un site. */ role?: RoleRelation };
+
+/** Chaque type a sa réponse prévue dans `decisions.ts` : le compilateur y veille. */
+export type TypeDeQuestion =
+  | "CHANGEMENT_EXPLOITANT" | "RATTACHEMENT_SITE" | "MEDIATEUR_INCONNU" | "MEDIATEUR_CONTRADICTOIRE" | "DECISION_ADMINISTRATIVE"
+  | "ENSEIGNE_SANS_SOCIETE" | "COMPTES_INCOHERENTS" | "CORRECTION_A_REVOIR" | "CONTACT_A_REVOIR";
 
 export type Question = {
-  type: string;
+  type: TypeDeQuestion;
   sujetType: TypeSujet;
   sujetCle: string;
   champ?: string;
@@ -37,13 +45,15 @@ export async function ouvrirVerification(client: Client, q: Question): Promise<b
     await client.verification.create({ data: { ...cle, ...contenu } });
     return true;
   }
+  const pareille = JSON.stringify(deja.valeurProposee ?? null) === JSON.stringify(JSON.parse(JSON.stringify(q.proposee ?? null)));
   if (deja.etat === "OUVERTE") {
-    await client.verification.update({ where: { id: deja.id }, data: contenu });
+    // Mise de côté : elle le reste, sauf si la source propose maintenant autre chose.
+    await client.verification.update({ where: { id: deja.id }, data: { ...contenu, ...(pareille ? {} : { reporteeJusquau: null }) } });
     return false;
   }
   // Fermée par la machine parce que la source s'était tue : personne n'a tranché.
   const sansReponse = deja.etat === "EXPIREE" && !deja.traitePar;
-  if (!sansReponse && JSON.stringify(deja.valeurProposee ?? null) === JSON.stringify(JSON.parse(JSON.stringify(q.proposee ?? null)))) return false;
-  await client.verification.update({ where: { id: deja.id }, data: { ...contenu, etat: "OUVERTE", traiteLe: null, traitePar: null } });
+  if (!sansReponse && pareille) return false;
+  await client.verification.update({ where: { id: deja.id }, data: { ...contenu, etat: "OUVERTE", traiteLe: null, traitePar: null, reporteeJusquau: null } });
   return true;
 }

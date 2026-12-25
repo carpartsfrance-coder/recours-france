@@ -9,7 +9,7 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
 import { nomDepuisDomaine } from "../boutiques";
 import { versDate, versJour } from "../dates";
-import { ouvrirVerification } from "../faits/verifications";
+import { HUMAIN, ouvrirVerification } from "../faits/verifications";
 import { toucherPlusieurs, type Tx } from "../collecte/fusion";
 import { jugerDesignations, reconnaitre } from "../mediateurs";
 import { EXTRACTEUR, type Extraction, type Identite, type Role } from "./extraire";
@@ -72,8 +72,10 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
       delaiAnnonce: c.delaiAnnonce, documentId: pages.ids.get(c.preuve.url) ?? null, urlSource: c.preuve.url, preuve: `${c.preuve.repere} : ${c.preuve.texte}`.slice(0, 400),
       versionDu: c.versionDu ? versDate(c.versionDu) : null, extracteur: EXTRACTEUR, lotId,
     };
-    // Un contact refusé ou corrigé par une personne garde sa décision.
-    if (deja && (deja.controle === "REFUSE" || deja.controle === "VALIDE")) await tx.canalContact.update({ where: { id: deja.id }, data: revu });
+    // Un contact refusé ou vérifié par une personne garde sa décision, et l'échéance la plus lointaine.
+    if (deja && (deja.controle === "REFUSE" || deja.controle === "VALIDE")) {
+      await tx.canalContact.update({ where: { id: deja.id }, data: { ...revu, echeanceLe: deja.echeanceLe > revu.echeanceLe ? deja.echeanceLe : revu.echeanceLe, siren: exploitant ?? deja.siren } });
+    }
     else await tx.canalContact.upsert({ where: { domaine_service_destinataires_type_valeur: cle }, create: { ...cle, ...donnees, collecteLe: maintenant }, update: { ...donnees, remplaceLe: null, etat: "CONNU" } });
     bilan.canaux++;
   }
@@ -114,16 +116,14 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
   await tx.fait.updateMany({ where: { ...autres, urlSource: { in: pages.inchangees } }, data: { verifieLe: maintenant, prochaineVerificationLe: dans(VALIDITE.conditions) } });
 
   // ── La boutique et les fiches à recomposer ─────────────────────────────────
-  // Un site qui ne publie aucune condition de vente n'est pas une boutique :
-  // une commune ou un lycée ont aussi un nom de domaine.
-  const vend = v.documents.some((d) => d.type === "CGV");
+  const vend = await vendEnLigne(tx, v.domaine);
   if (exploitant && r?.etat === "CONFIRMEE") {
     const societe = await tx.entreprise.findUnique({ where: { siren: exploitant }, select: { id: true } });
     const lien = { entrepriseId: societe?.id ?? null, rattachementSource: r.changement?.du ? "bodacc" : "mentions-legales", rattachementLe: maintenant };
     // Même société, mais jusqu'ici sur la foi d'une base contributive : le site
     // vient de le prouver, et un prochain changement devra être daté.
     if (boutique && (boutique.entreprise?.siren !== exploitant || PISTES.has(boutique.rattachementSource ?? "import"))) await tx.boutique.update({ where: { id: boutique.id }, data: lien });
-    else if (!boutique && vend && societe) await tx.boutique.create({ data: { domaine: v.domaine, nom: nomDepuisDomaine(v.domaine), slug: v.domaine.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), ...lien } });
+    else if (!boutique && societe) await creerBoutique(tx, v.domaine, lien);
     await tx.domaineWeb.update({ where: { domaine: v.domaine }, data: { verifie: true } });
   }
   // Sans changement, la fiche garde sa date de modification : seules ses dates
@@ -186,7 +186,11 @@ async function enregistrerRelations(
   tx: Tx, domaine: string, boutique: { rattachementSource: string | null; entreprise: { siren: string } | null } | null, extraites: Identite[], pages: Pages, maintenant: Date, lotId: string | null, bilan: BilanVisite,
 ): Promise<{ r: Rattachement | null; actuel: RattachementActuel | null }> {
   const connues = await tx.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: domaine, source: "SITE" } });
-  const enCours = connues.filter((x) => !x.au);
+  // Ce qu'une personne a tranché : une société refusée ne se propose plus, une
+  // société retenue garde son état, quoi que les mentions du site laissent croire.
+  const tranchees = new Map(connues.filter((x) => x.extracteur === HUMAIN).map((x) => [`${x.role}|${x.versCle}`, x]));
+  const refusee = (i: Pick<Identite, "role" | "siren">) => tranchees.get(`${i.role}|${i.siren}`)?.etat === "REFUSEE";
+  const enCours = connues.filter((x) => !x.au && x.etat !== "REFUSEE");
   const confirmee = enCours.filter((x) => ["VENDEUR", "EDITEUR", "EXPLOITANT"].includes(x.role) && x.etat === "CONFIRMEE").sort((a, b) => Number(b.role === "VENDEUR") - Number(a.role === "VENDEUR"))[0];
   const actuel: RattachementActuel | null = boutique?.entreprise ? { siren: boutique.entreprise.siren, source: boutique.rattachementSource } : confirmee ? { siren: confirmee.versCle, source: "mentions-legales" } : null;
   // Une page inchangée prouve toujours ce qu'elle prouvait : sans elle, changer
@@ -195,7 +199,7 @@ async function enregistrerRelations(
     ...extraites,
     ...enCours.filter((x) => x.urlSource && pages.inchangees.includes(x.urlSource) && !extraites.some((i) => i.siren === x.versCle && i.role === x.role))
       .map((x) => ({ siren: x.versCle, siret: null, role: x.role as Role, denomination: null, preuve: { texte: (x.preuve ?? "").split(" : ").slice(1).join(" : "), repere: (x.preuve ?? "").split(" : ")[0], url: x.urlSource! } })),
-  ];
+  ].filter((i) => !refusee(i));
   const sirens = [...new Set(identites.map((i) => i.siren))];
   if (sirens.length === 0) return { r: null, actuel };
 
@@ -213,6 +217,10 @@ async function enregistrerRelations(
   for (const x of r.relations) {
     const cle = { deType: "DOMAINE" as const, deCle: domaine, role: x.role, versType: "ENTREPRISE" as const, versCle: x.siren, perimetre: "", source: "SITE", sourceRef: domaine };
     relevees.add(`${x.role}|${x.siren}`);
+    if (tranchees.has(`${x.role}|${x.siren}`)) {
+      await tx.relationActeur.update({ where: { deType_deCle_role_versType_versCle_perimetre_source_sourceRef: cle }, data: { verifieLe: maintenant, au: null } });
+      continue;
+    }
     const donnees = {
       etat: changement?.vers === x.siren && !changement.confirme ? ("PROBABLE" as const) : x.etat, urlSource: x.preuve.url, preuve: `${x.preuve.repere} : ${x.preuve.texte}`.slice(0, 400), extracteur: EXTRACTEUR, verifieLe: maintenant, au: null, lotId,
       ...(changement?.vers === x.siren && changement.du ? { du: versDate(changement.du) } : {}),
@@ -223,13 +231,13 @@ async function enregistrerRelations(
   // disparaît pas. Celui qui a acheté l'an dernier en a encore besoin. La fin
   // retenue est le dernier jour où on l'a vue, pas celui où l'on s'en aperçoit.
   for (const a of enCours) {
-    if (relevees.has(`${a.role}|${a.versCle}`) || !a.urlSource || !pages.relues.has(a.urlSource)) continue;
+    if (relevees.has(`${a.role}|${a.versCle}`) || a.extracteur === HUMAIN || !a.urlSource || !pages.relues.has(a.urlSource)) continue;
     await tx.relationActeur.update({ where: { id: a.id }, data: { au: changement?.confirme && changement.du ? versDate(changement.du) : (a.verifieLe ?? a.collecteLe) } });
   }
   if ((changement && !changement.confirme) || r.etat === "A_CONTROLER" || r.etat === "CONTRADICTOIRE") {
     const ouverte = await ouvrirVerification(tx, {
       type: changement ? "CHANGEMENT_EXPLOITANT" : "RATTACHEMENT_SITE", sujetType: "DOMAINE", sujetCle: domaine, champ: "exploitant", cause: r.raison, priorite: changement ? 10 : 40,
-      sources: r.relations.map((x) => ({ source: `Site ${domaine}, ${x.role.toLowerCase()}`, valeur: x.siren, url: x.preuve.url, date: versJour(maintenant), preuve: x.preuve.texte })),
+      sources: r.relations.map((x) => ({ source: `Site ${domaine}`, role: x.role, valeur: x.siren, url: x.preuve.url, date: versJour(maintenant), preuve: x.preuve.texte })),
       actuelle: actuel?.siren ?? null, proposee: changement?.vers ?? r.choix,
     });
     if (ouverte) bilan.verifications++;
@@ -240,14 +248,41 @@ async function enregistrerRelations(
   return { r, actuel };
 }
 
+/**
+ * Un site qui ne publie aucune condition de vente n'est pas une boutique : une
+ * commune ou un lycée ont aussi un nom de domaine.
+ */
+const vendEnLigne = async (tx: Tx, domaine: string): Promise<boolean> => (await tx.documentPublic.count({ where: { domaine, type: "CGV", remplaceLe: null } })) > 0;
+
+export async function creerBoutique(tx: Tx, domaine: string, lien: { entrepriseId?: string | null; rattachementSource?: string; rattachementLe?: Date }): Promise<void> {
+  if ((await tx.boutique.count({ where: { domaine } })) || !(await vendEnLigne(tx, domaine))) return;
+  await tx.boutique.create({ data: { domaine, nom: nomDepuisDomaine(domaine), slug: domaine.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), ...lien } });
+}
+
+/**
+ * Une personne a jugé ce que ce site écrit d'un médiateur. Le site change de
+ * mains, son texte reste : la décision suit le site, pas la société.
+ */
+export async function suivreLeSite(tx: Tx, domaine: string, siren: string, { toutes = false } = {}): Promise<void> {
+  const citees = await tx.designationMediateur.findMany({ where: { domaine, remplaceLe: null, siren: { not: siren }, ...(toutes ? {} : { extracteur: HUMAIN }) } });
+  for (const { id, destinataires, nomCite } of citees) {
+    await tx.designationMediateur.deleteMany({ where: { domaine, siren, destinataires, nomCite } });
+    await tx.designationMediateur.update({ where: { id }, data: { siren } });
+  }
+}
+
 /** Les médiateurs cités par les pages lues, comparés à la liste officielle. */
 async function enregistrerMediateurs(tx: Tx, domaine: string, siren: string | null, e: Extraction, pages: Pages, maintenant: Date, lotId: string | null): Promise<number> {
   const reference = e.mediateurs.length ? await tx.mediateur.findMany({ where: { retireLe: null } }) : [];
   const revus = new Set<string>();
+  await suivreLeSite(tx, domaine, siren ?? "");
   for (const c of e.mediateurs) {
     const trouve = reconnaitre(reference, c);
     const cle = { domaine, siren: siren ?? "", destinataires: c.destinataires === "INCONNU" ? ("PARTICULIERS" as const) : c.destinataires, nomCite: c.nom.slice(0, 160) };
     const deja = await tx.designationMediateur.findUnique({ where: { domaine_siren_destinataires_nomCite: cle } });
+    // Rapproché à la main : le choix tient tant que ce médiateur reste sur la liste.
+    const choisi = deja?.extracteur === HUMAIN ? reference.find((m) => m.id === deja.mediateurId) : undefined;
+    if (choisi) { await tx.designationMediateur.update({ where: { id: deja!.id }, data: { verifieLe: maintenant, remplaceLe: null, lotId } }); revus.add(deja!.id); continue; }
     // Une décision humaine reste.
     if (deja?.etat === "REFUSEE") { await tx.designationMediateur.update({ where: { id: deja.id }, data: { verifieLe: maintenant } }); revus.add(deja.id); continue; }
     const donnees = {

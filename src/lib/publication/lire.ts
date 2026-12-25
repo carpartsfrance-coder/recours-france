@@ -41,9 +41,9 @@ async function lireVersion(client: Client, type: TypeSuivi, cle: string): Promis
 /** La version publiée est-elle encore montrable telle quelle ? */
 function valable(l: Enregistree, cle: string): boolean {
   if (!l.contenu || l.contenu.forme !== FORME) return false;
+  // La sienne, ou celle d'une société qu'elle cite : une adresse masquée chez la voisine ne change rien ici.
+  if (l.retraits.some((r) => r.portee === "FICHE")) return false;
   const siens = l.retraits.filter((r) => r.cle === cle);
-  if (siens.length !== l.retraits.length) return false; // une société citée s'est retirée
-  if (siens.some((r) => r.portee === "FICHE")) return false;
   const masques = masquesDe({ adresse: siens.some((r) => r.portee === "ADRESSE"), champs: new Set(siens.filter((r) => r.portee === "CHAMP").map((r) => r.champ)) });
   return masques.join() === (l.contenu.masques ?? []).join();
 }

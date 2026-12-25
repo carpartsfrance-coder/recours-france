@@ -9,7 +9,9 @@
  * Il ne garde que le numéro concerné et le motif : ni nom, ni adresse.
  */
 import type { OrigineRetrait, PorteeRetrait, Prisma, PrismaClient, TypeSujet } from "@prisma/client";
+import { adressePostale } from "../format";
 import { citantes } from "../publication/anneau";
+import { noterPurge } from "../publication/versions";
 
 export type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -26,8 +28,28 @@ export type DemandeRetrait = {
   effetLe?: Date;
 };
 
-/** Applique un retrait et rend les adresses à purger du cache. */
+/** Un retrait venu de Sirene ne se pose ni ne se lève à la main. */
+export const ORIGINES_A_LA_MAIN = ["OPPOSITION", "RECTIFICATION", "MODERATION"] as const satisfies OrigineRetrait[];
+/** Ce qui peut disparaître seul d'une fiche, le reste restant en ligne. */
+export const CHAMPS_MASQUABLES = [
+  { champ: "email", libelle: "Les adresses e-mail" }, { champ: "telephone", libelle: "Les numéros de téléphone" }, { champ: "contact", libelle: "Les autres contacts" },
+  { champ: "enseigne", libelle: "Les noms commerciaux" }, { champ: "denomination", libelle: "Les anciens noms" }, { champ: "activite", libelle: "L’activité déclarée" }, { champ: "effectif", libelle: "L’effectif" }, { champ: "capital", libelle: "Le capital" },
+  { champ: "comptes", libelle: "Les comptes" }, { champ: "conditions", libelle: "Les conditions de vente" },
+] as const;
+
+/**
+ * Applique un retrait, note les pages à effacer du cache et rend leurs adresses.
+ *
+ * La plupart des retraits viennent d'un import de nuit, que personne ne regarde :
+ * la demande d'effacement part donc d'ici, pas de celui qui appelle.
+ */
 export async function retirer(client: Client, d: DemandeRetrait): Promise<string[]> {
+  const chemins = await appliquerRetrait(client, d);
+  await noterPurge(client, chemins);
+  return chemins;
+}
+
+async function appliquerRetrait(client: Client, d: DemandeRetrait): Promise<string[]> {
   const portee = d.portee ?? "FICHE";
   const champ = d.champ ?? "";
   const cles = { sujetType: d.type, sujetCle: d.cle, portee, champ, origine: d.origine };
@@ -39,27 +61,14 @@ export async function retirer(client: Client, d: DemandeRetrait): Promise<string
   });
   const chemins = await cheminsDe(client, d.type, d.cle);
   if (portee !== "FICHE") {
-    await toucher(client, d.type === "BOUTIQUE" ? "BOUTIQUE" : "ENTREPRISE", d.type === "ETABLISSEMENT" ? d.cle.slice(0, 9) : d.cle, "retrait", 0);
+    for (const f of d.type === "ETABLISSEMENT" ? [{ type: "ENTREPRISE" as const, cle: d.cle.slice(0, 9) }] : await fichesLiees(client, d.type, d.cle)) await toucher(client, f.type, f.cle, "retrait", 0);
     return chemins;
   }
   // Les fiches voisines qui la proposaient en lien, tant que sa place est connue.
   if (d.type !== "ETABLISSEMENT") chemins.push(...(await citantes(client, d.type, d.cle)));
   if (d.type === "ENTREPRISE") {
     await effacerPublication(client, "ENTREPRISE", d.cle);
-    // Les fiches qui la nomment se recomposent aussitôt : ses boutiques, et les
-    // sociétés qui lui ont vendu ou acheté une activité.
-    const [boutiques, relations] = await Promise.all([
-      client.boutique.findMany({ where: { entreprise: { siren: d.cle } }, select: { domaine: true } }),
-      client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: d.cle }, { deType: "ENTREPRISE", deCle: d.cle }] }, select: { deType: true, deCle: true, versCle: true } }),
-    ]);
-    const domaines = new Set([...boutiques.map((b) => b.domaine), ...relations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
-    const liees = await client.boutique.findMany({ where: { domaine: { in: [...domaines] } }, select: { domaine: true, slug: true } });
-    for (const b of liees) await toucher(client, "BOUTIQUE", b.domaine, "retrait de la société", 0);
-    const sirens = new Set(relations.flatMap((r) => (r.deType === "ENTREPRISE" ? [r.deCle, r.versCle] : [])));
-    sirens.delete(d.cle);
-    const societes = await client.entreprise.findMany({ where: { siren: { in: [...sirens] } }, select: { siren: true, slug: true } });
-    for (const s of societes) await toucher(client, "ENTREPRISE", s.siren, "retrait d’une société citée", 0);
-    chemins.push(...liees.map((b) => `/boutiques/${b.slug}`), ...societes.map((s) => `/entreprises/${s.slug}`));
+    chemins.push(...(await toucherCitantes(client, d.cle, "retrait d’une société citée")));
     // Droit d'opposition : la ligne elle-même disparaît. Les dossiers des
     // consommateurs survivent, leur lien vers la fiche est simplement coupé.
     if (d.origine === "SIRENE" || d.origine === "OPPOSITION") await client.entreprise.deleteMany({ where: { siren: d.cle } });
@@ -92,21 +101,65 @@ async function cheminsDe(client: Client, type: DemandeRetrait["type"], cle: stri
   return e ? [`/entreprises/${e.slug}`, ...e.boutiques.map((b) => `/boutiques/${b.slug}`)] : [];
 }
 
+/** La société et ses sites : ils montrent les mêmes contacts, un masque posé sur l'un vaut pour les autres. */
+export async function fichesLiees(client: Client, type: "ENTREPRISE" | "BOUTIQUE", cle: string): Promise<{ type: "ENTREPRISE" | "BOUTIQUE"; cle: string }[]> {
+  const [relations, boutiques] = await Promise.all([
+    client.relationActeur.findMany({ where: { deType: "DOMAINE", versType: "ENTREPRISE", etat: "CONFIRMEE", au: null, role: { notIn: ["HEBERGEUR", "PAIEMENT", "PRESTATAIRE"] }, ...(type === "BOUTIQUE" ? { deCle: cle } : { versCle: cle }) }, select: { deCle: true, versCle: true } }),
+    client.boutique.findMany({ where: type === "BOUTIQUE" ? { domaine: cle } : { entreprise: { siren: cle } }, select: { domaine: true, entreprise: { select: { siren: true } } } }),
+  ]);
+  const autres = type === "BOUTIQUE" ? [...relations.map((r) => r.versCle), ...boutiques.flatMap((b) => (b.entreprise ? [b.entreprise.siren] : []))] : [...relations.map((r) => r.deCle), ...boutiques.map((b) => b.domaine)];
+  const autre = type === "BOUTIQUE" ? ("ENTREPRISE" as const) : ("BOUTIQUE" as const);
+  return [{ type, cle }, ...[...new Set(autres)].map((c) => ({ type: autre, cle: c }))];
+}
+
+/** Le masque qui cache un contact de ce type. */
+export const masqueDuContact = (type: string): string => (type === "EMAIL" ? "email" : type === "TELEPHONE" ? "telephone" : "contact");
+
+/**
+ * Les fiches qui nomment une société : ses boutiques, celles qui lui ont vendu
+ * ou acheté une activité, ses homonymes, son second numéro. Elles passent en
+ * tête de file ; rend leurs adresses.
+ */
+async function toucherCitantes(client: Client, siren: string, raison: string): Promise<string[]> {
+  const [boutiques, relations, homonymes, doubles] = await Promise.all([
+    client.boutique.findMany({ where: { entreprise: { siren } }, select: { domaine: true } }),
+    client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: siren }, { deType: "ENTREPRISE", deCle: siren }] }, select: { deType: true, deCle: true, versCle: true } }),
+    client.$queryRawUnsafe<{ siren: string }[]>(
+      `SELECT h.siren FROM "Entreprise" e JOIN "Entreprise" h ON h.denomination = e.denomination AND h.siren <> e.siren LEFT JOIN "FichePublique" f ON f.type = 'ENTREPRISE' AND f.cle = h.siren WHERE e.siren = $1 ORDER BY f.cle IS NULL, h.siren LIMIT 200`, siren),
+    client.fait.findMany({ where: { champ: "numero_double", sourceRef: siren, remplaceLe: null }, select: { sujetCle: true } }),
+  ]);
+  const domaines = new Set([...boutiques.map((b) => b.domaine), ...relations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
+  const sirens = new Set([...relations.flatMap((r) => (r.deType === "ENTREPRISE" ? [r.deCle, r.versCle] : [])), ...homonymes.map((h) => h.siren), ...doubles.map((x) => x.sujetCle)]);
+  sirens.delete(siren);
+  const [liees, societes] = await Promise.all([
+    client.boutique.findMany({ where: { domaine: { in: [...domaines] } }, select: { domaine: true, slug: true } }),
+    client.entreprise.findMany({ where: { siren: { in: [...sirens] } }, select: { siren: true, slug: true } }),
+  ]);
+  for (const b of liees) await toucher(client, "BOUTIQUE", b.domaine, raison, 0);
+  for (const s of societes) await toucher(client, "ENTREPRISE", s.siren, raison, 0);
+  return [...liees.map((b) => `/boutiques/${b.slug}`), ...societes.map((s) => `/entreprises/${s.slug}`)];
+}
+
 /** Lève un retrait. L'origine doit être celle qui l'a posé : on ne lève pas une opposition parce que Sirene a changé d'avis. */
 export async function lever(client: Client, d: Pick<DemandeRetrait, "type" | "cle" | "origine" | "portee" | "champ">, motif: string): Promise<boolean> {
   const { count } = await client.retraitDiffusion.updateMany({
     where: { sujetType: d.type, sujetCle: d.cle, origine: d.origine, portee: d.portee ?? "FICHE", champ: d.champ ?? "", leveLe: null },
     data: { leveLe: new Date(), leveMotif: motif },
   });
-  if (count && d.type !== "ETABLISSEMENT") await toucher(client, d.type, d.cle, "retrait levé", 10);
-  return count > 0;
+  if (count === 0) return false;
+  const chemins = await cheminsDe(client, d.type, d.cle);
+  if (d.type !== "ETABLISSEMENT") for (const f of await fichesLiees(client, d.type, d.cle)) await toucher(client, f.type, f.cle, "retrait levé", 10);
+  // Les pages qui avaient cessé de la nommer peuvent la nommer de nouveau, et la sienne répondait « introuvable ».
+  if (d.type === "ENTREPRISE" && (d.portee ?? "FICHE") === "FICHE") chemins.push(...(await toucherCitantes(client, d.cle, "retrait levé")));
+  await noterPurge(client, chemins);
+  return true;
 }
 
 export type Restrictions = { fiche: boolean; adresse: boolean; champs: Set<string>; origines: Set<OrigineRetrait> };
 export const LIBRE: Restrictions = { fiche: false, adresse: false, champs: new Set(), origines: new Set() };
 
 /** Retraits actifs d'un ensemble de sujets, en une requête. */
-export async function restrictions(client: Client, type: TypeSujet, cles: string[]): Promise<Map<string, Restrictions>> {
+export async function restrictions(client: Pick<PrismaClient, "retraitDiffusion">, type: TypeSujet, cles: string[]): Promise<Map<string, Restrictions>> {
   const carte = new Map<string, Restrictions>();
   if (cles.length === 0) return carte;
   const lignes = await client.retraitDiffusion.findMany({
@@ -122,6 +175,22 @@ export async function restrictions(client: Client, type: TypeSujet, cles: string
     carte.set(l.sujetCle, r);
   }
   return carte;
+}
+
+/**
+ * Une ligne de la base, telle qu'on a le droit de la montrer hors de sa fiche :
+ * dans la recherche, les suggestions, un courrier. Rien si elle s'est retirée.
+ */
+export function masquer<T extends { enseigne?: string | null; adresseSiege?: string | null; codePostal?: string | null }>(ligne: T, r: Restrictions | undefined): T | null {
+  if (!r) return ligne;
+  if (r.fiche) return null;
+  return { ...ligne, ...(r.champs.has("enseigne") ? { enseigne: null } : {}), ...(r.adresse ? { adresseSiege: null, codePostal: null } : {}) };
+}
+
+/** L'adresse à écrire sur un courrier, sauf si la société a obtenu qu'on ne la montre plus. */
+export async function adresseMontrable(client: Client, e: { siren: string; adresseSiege: string | null; codePostal: string | null; commune: string | null } | null): Promise<string | null> {
+  if (!e) return null;
+  return (await restrictions(client, "ENTREPRISE", [e.siren])).get(e.siren)?.adresse ? null : adressePostale(e);
 }
 
 /** Une fiche retirée ne reparaît pas, même si un import a recréé la ligne. */

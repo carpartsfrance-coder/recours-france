@@ -11,6 +11,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { avecVerrou } from "../collecte/verrou";
+import { ANCIEN_NOM_UTILE_ANS } from "../connecteurs/sirene-historique";
 import type { Client } from "../faits/retraits";
 import { chargerBoutiques, chargerEntreprises, type DonneesBoutique, type DonneesEntreprise } from "./charger";
 import { composerBoutique } from "./composer-boutique";
@@ -290,6 +291,7 @@ export const SOCIETES_AVEC_FAITS = `
   SELECT p.siren FROM "PartieAnnonce" p UNION SELECT siren FROM "ExerciceComptable" UNION SELECT siren FROM "ProcedureCollective" UNION SELECT siren FROM "Qualification"
   UNION SELECT siren FROM "CanalContact" WHERE siren IS NOT NULL UNION SELECT "sujetCle" FROM "RappelLien" WHERE "sujetType" = 'ENTREPRISE' UNION SELECT siren FROM "DecisionAdministrative" WHERE siren IS NOT NULL
   UNION SELECT "versCle" FROM "RelationActeur" WHERE "versType" = 'ENTREPRISE' UNION SELECT "deCle" FROM "RelationActeur" WHERE "deType" = 'ENTREPRISE'
+  UNION SELECT "sujetCle" FROM "Fait" WHERE champ = 'ancien_nom' AND "sujetType" = 'ENTREPRISE' AND "remplaceLe" IS NULL AND "effetAu" > now() - interval '${ANCIEN_NOM_UTILE_ANS} years'
   UNION SELECT e.siren FROM "Entreprise" e WHERE e.id IN (
     SELECT "entrepriseId" FROM "Signalement" WHERE "entrepriseId" IS NOT NULL UNION SELECT "entrepriseId" FROM "DecisionJustice" UNION SELECT "entrepriseId" FROM "CompteAnnuel" UNION SELECT "entrepriseId" FROM "Evenement"
     UNION SELECT "entrepriseId" FROM "Boutique" WHERE "entrepriseId" IS NOT NULL)`;

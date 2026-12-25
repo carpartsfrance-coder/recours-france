@@ -6,7 +6,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { RATTACHEMENTS_PROUVES, normaliserDomaine } from "./boutiques";
 import { versJour } from "./dates";
-import { restrictions } from "./faits/retraits";
+import { masquer, restrictions } from "./faits/retraits";
 import { cleNom } from "./publication/commun";
 import { estCommerce, familleActeur } from "./referentiels/familles";
 
@@ -72,15 +72,19 @@ const ou = (saisie: string, anciens: Map<string, AncienNom>, filtre: Filtre): Pr
   ...(filtre.secteur ? { secteur: filtre.secteur } : {}), ...(filtre.departement ? { departement: filtre.departement } : {}),
 });
 
-/** Les SIREN retirés sont écartés après lecture : ils sont rares, et la requête reste servie par l'index. */
-async function sansRetraits<T extends { siren: string }>(lignes: T[]): Promise<T[]> {
-  if (lignes.length === 0) return lignes;
-  const retraits = await prisma.retraitDiffusion.findMany({
-    where: { sujetType: "ENTREPRISE", portee: "FICHE", leveLe: null, sujetCle: { in: lignes.map((l) => l.siren) } },
-    select: { sujetCle: true },
+/**
+ * Les retraits et les masques s'appliquent après lecture : ils sont rares, et la
+ * requête reste servie par l'index. Un nom qu'on ne montre plus ne sert pas non
+ * plus à retrouver la société.
+ */
+async function sansRetraits(lignes: ResultatRecherche[], cherche: string): Promise<ResultatRecherche[]> {
+  const limites = await restrictions(prisma, "ENTREPRISE", lignes.map((l) => l.siren));
+  return lignes.flatMap((l) => {
+    const m = masquer(l, limites.get(l.siren));
+    if (!m) return [];
+    const parEnseigneSeule = m.enseigne !== l.enseigne && !l.ancienNom && l.enseigne!.toLocaleLowerCase("fr").includes(cherche) && !l.denomination.toLocaleLowerCase("fr").includes(cherche);
+    return parEnseigneSeule ? [] : [m];
   });
-  const interdits = new Set(retraits.map((r) => r.sujetCle));
-  return interdits.size ? lignes.filter((l) => !interdits.has(l.siren)) : lignes;
 }
 
 /**
@@ -107,7 +111,7 @@ export async function chercherEntreprises(
     const nom = e.denomination.toLocaleLowerCase("fr");
     return nom === cherche ? 0 : e.ancienNom ? 1 : nom.startsWith(cherche) ? 2 : 3;
   };
-  return (await sansRetraits(toutes)).sort((a, b) => rang(a) - rang(b) || a.denomination.localeCompare(b.denomination, "fr") || a.siren.localeCompare(b.siren)).slice(0, limite);
+  return (await sansRetraits(toutes, cherche)).sort((a, b) => rang(a) - rang(b) || a.denomination.localeCompare(b.denomination, "fr") || a.siren.localeCompare(b.siren)).slice(0, limite);
 }
 
 /** Plafonné : compter exactement les 12 892 « boulangerie » relit autant de pages que la recherche elle-même. */

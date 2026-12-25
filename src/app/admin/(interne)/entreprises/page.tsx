@@ -3,7 +3,6 @@ import { prisma } from "@/lib/db";
 import { FormulaireAdmin } from "@/components/admin/formulaire-admin";
 import { definirSiteOfficiel, resynchroniserFiche } from "../../actions";
 import { compteursAnnuaire } from "@/lib/stats";
-import { couleurScore } from "@/lib/scoring";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +34,7 @@ export default async function Entreprises({
       <h1 className="rf-h1 rf-h1--petit">Fiches entreprises</h1>
       <p className="rf-texte rf-mt-8" style={{ maxWidth: 820 }}>
         La resynchronisation relit Sirene, le RNE, le BODACC, l’annuaire des médiateurs et, si un site officiel
-        est renseigné, les coordonnées du service consommateurs. Les indices sont recalculés dans la foulée.
+        est renseigné, les coordonnées du service consommateurs. Pour corriger, cacher ou retirer, ouvrez l’atelier de la fiche.
       </p>
 
       <div className="rf-carte rf-mt-20" style={{ padding: "16px 20px" }}>
@@ -100,19 +99,7 @@ export default async function Entreprises({
                     {formatNombre(c.total)} signalement(s), dont {c.verifies} avec justificatif · {formatNombre(e.vues)}{" "}
                     consultation(s)
                   </div>
-                </div>
-
-                <div className="rf-flexnone" style={{ textAlign: "center", minWidth: 100 }}>
-                  <div className="rf-etiquette">Indice</div>
-                  <div
-                    className="rf-nombres"
-                    style={{ fontSize: 26, fontWeight: 700, color: couleurScore(e.indiceTransparence) }}
-                  >
-                    {e.indiceTransparence ?? "—"}
-                  </div>
-                  <div className="rf-micro">
-                    {e.indiceExperience !== null ? `expérience ${e.indiceExperience}/100` : "expérience non publiée"}
-                  </div>
+                  <p className="rf-mt-8" style={{ fontSize: 13 }}><Link href={`/admin/fiches?q=${e.siren}`}>Ouvrir l’atelier de la fiche</Link></p>
                 </div>
 
                 <div className="rf-flexnone" style={{ width: 280 }}>

@@ -6,6 +6,7 @@ import type { CanalContact, Fait, RappelProduit } from "@prisma/client";
 import { mediateurRetenu, montrable, versCanal, type Designation, type MediateurProuve } from "../contacts";
 import { ajouterJours, ecartJours, versJour, type Jour } from "../dates";
 import type { Client, Restrictions } from "../faits/retraits";
+import type { TypeDeQuestion } from "../faits/verifications";
 import { avecJustificatif } from "../format";
 import type { Canal, ServiceConstate } from "../parcours/parcours";
 import type { DossierBrut, EnControle, SocieteCitee } from "./charger";
@@ -28,7 +29,7 @@ const DERNIERS_DOSSIERS = 6;
  */
 const VOLATILES = new Set(["vuLe", "vuAu", "vuDu", "verifieLe", "echeanceLe", "montantsLe", "etatVuLe", "trenteJours", "douzeMois", "evolution", "homonymes", "forme", "cites", "masques", "mediane", "q1", "q3", "comparables", "groupe"]);
 
-const stable = (v: unknown): unknown => {
+export const stable = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(stable);
   if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([k, x]) => !VOLATILES.has(k) && x !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]));
   return v;
@@ -92,11 +93,14 @@ export function mediateurDes(designations: Designation[], maintenant: Date, repl
   return r.mediateur || r.contradiction ? r : { mediateur: repli, contradiction: false };
 }
 
-const MESSAGES_CONTROLE: Record<string, string> = {
-  exploitant: "Le site déclare depuis peu une autre société. Nous vérifions avant de modifier cette fiche : fiez-vous au SIREN écrit sur votre facture.",
-  mediateur: "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.",
-};
-export const messagesEnControle = (questions: EnControle[]): string[] => [...new Set(questions.flatMap((q) => MESSAGES_CONTROLE[q.champ] ?? []))];
+const MEDIATEUR_INCERTAIN = "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.";
+/** Une question d'administration ne regarde pas le lecteur, sauf si elle change ce qu'il doit faire. */
+const MESSAGES_CONTROLE: Partial<Record<string, string>> = {
+  CHANGEMENT_EXPLOITANT: "Le site déclare depuis peu une autre société. Nous vérifions avant de modifier cette fiche : fiez-vous au SIREN écrit sur votre facture.",
+  RATTACHEMENT_SITE: "Nous vérifions quelle société vend sur ce site. D’ici là, fiez-vous au SIREN écrit sur votre facture.",
+  MEDIATEUR_INCONNU: MEDIATEUR_INCERTAIN, MEDIATEUR_CONTRADICTOIRE: MEDIATEUR_INCERTAIN,
+} satisfies Partial<Record<TypeDeQuestion, string>>;
+export const messagesEnControle = (questions: EnControle[]): string[] => [...new Set(questions.flatMap((q) => MESSAGES_CONTROLE[q.type] ?? []))];
 
 // ── Rappels de produits ──────────────────────────────────────────────────────
 
@@ -171,6 +175,9 @@ export const echeancesDossiers = (dossiers: DossierBrut[]): Jour[] => dossiers.f
 export const prochaine = (jours: (Jour | null | undefined)[], aujourdhui: Jour): Jour | null => jours.filter((j): j is Jour => Boolean(j) && j! > aujourdhui).sort()[0] ?? null;
 
 // ── Retraits ─────────────────────────────────────────────────────────────────
+
+/** Qui dit qu'une société tient un site. Une vérification à la main se nomme ; son motif reste dans l'administration. */
+export const sourceDuLien = (source: string, duSite: string): string => (source === "SITE" ? duSite : source === "RECOURS_FRANCE" ? "Vérifié par Recours France" : source);
 
 /** Corrections décidées par une personne : elles passent devant l'import. */
 export function corriger<T extends object>(ligne: T, corrections: Fait[], permis: readonly (keyof T & string)[]): T {

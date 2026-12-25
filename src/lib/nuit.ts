@@ -16,6 +16,7 @@ import { ImportRefuse, importer, rejouerErreurs } from "./collecte/import";
 import { avecVerrou, VerrouPris } from "./collecte/verrou";
 import { DOSSIER_COLLECTE, SOURCES, type Source } from "./connecteurs";
 import { versJour, type Jour } from "./dates";
+import { relireDecisions } from "./faits/corrections";
 import { robotActif, sourcesChoisies } from "./options";
 import { recalculerAnnuaire } from "./publication/annuaire";
 import { preparerPlan } from "./publication/plan";
@@ -82,6 +83,16 @@ export const ETAPES: Etape[] = [
       const b = await passer(c.client, { limite: entier("ROBOT_PAR_NUIT", 600, 20_000), parallele: entier("ROBOT_PARALLELE", 6, 40), dureeMaxMs: entier("ROBOT_DUREE_MINUTES", 90, 600) * 60_000 });
       c.dire(`    ${nf(b.visites)} sites, ${nf(b.lues)} lus, ${nf(b.canaux)} contacts, ${nf(b.verifications)} question(s) ; ${nf(ajoutes)} domaine(s) ajouté(s) à la file`);
       return { traites: b.visites, echecs: b.erreurs, detail: `${b.lues} lus, ${b.refusees} fermés aux robots, ${b.injoignables} injoignables` };
+    },
+  },
+  {
+    // Après les imports, avant les fiches : la source dit peut-être enfin la
+    // même chose que nous, ou autre chose encore.
+    nom: "decisions", quoi: "Relire les corrections faites à la main",
+    async faire(c) {
+      const b = await relireDecisions(c.client, c.maintenant);
+      c.dire(`    ${nf(b.relues)} corrections relues, ${nf(b.sansObjet)} devenues inutiles, ${nf(b.aRevoir)} question(s) posée(s)${b.expirees ? `, ${nf(b.expirees)} question(s) sans objet fermée(s)` : ""}`);
+      return { traites: b.relues, detail: `${b.sansObjet} inutiles, ${b.aRevoir} à revoir` };
     },
   },
   {

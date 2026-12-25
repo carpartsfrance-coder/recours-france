@@ -8,15 +8,15 @@ export const dynamic = "force-dynamic";
 
 export default async function Corrections() {
   const [entreprises, boutiques] = await Promise.all([
-    prisma.correction.findMany({ orderBy: [{ etat: "asc" }, { creeLe: "desc" }], take: 60, include: { entreprise: { select: { denomination: true, slug: true } } } }),
+    prisma.correction.findMany({ orderBy: [{ etat: "asc" }, { creeLe: "desc" }], take: 60, include: { entreprise: { select: { denomination: true, slug: true, siren: true } } } }),
     prisma.correctionBoutique.findMany({ orderBy: [{ etat: "asc" }, { creeLe: "desc" }], take: 60 }),
   ]);
   const slugs = new Map((await prisma.boutique.findMany({ where: { domaine: { in: boutiques.map((b) => b.domaine) } }, select: { domaine: true, slug: true } })).map((b) => [b.domaine, b.slug]));
   // Deux tables, une seule file : ce qui attend d'abord, le plus récent en tête.
   const RANG: Record<string, number> = { EN_ATTENTE: 0, EN_COURS: 1 };
   const demandes = [
-    ...entreprises.map(({ entreprise, entrepriseId: _e, ...d }) => ({ ...d, genre: "entreprise", sujet: entreprise.denomination, lien: `/entreprises/${entreprise.slug}` as string | null })),
-    ...boutiques.map(({ domaine, ...d }) => ({ ...d, genre: "boutique", sujet: domaine, lien: slugs.has(domaine) ? `/boutiques/${slugs.get(domaine)}` : null })),
+    ...entreprises.map(({ entreprise, entrepriseId: _e, ...d }) => ({ ...d, genre: "entreprise", sujet: entreprise.denomination, atelier: entreprise.siren, lien: `/entreprises/${entreprise.slug}` as string | null })),
+    ...boutiques.map(({ domaine, ...d }) => ({ ...d, genre: "boutique", sujet: domaine, atelier: domaine, lien: slugs.has(domaine) ? `/boutiques/${slugs.get(domaine)}` : null })),
   ].sort((a, b) => (RANG[a.etat] ?? 2) - (RANG[b.etat] ?? 2) || b.creeLe.getTime() - a.creeLe.getTime());
 
   return (
@@ -78,6 +78,7 @@ export default async function Corrections() {
                 <p className="rf-texte rf-mt-12" style={{ fontSize: 13.5 }}>
                   {d.explication}
                 </p>
+                <p className="rf-mt-8" style={{ fontSize: 13 }}><Link href={`/admin/fiches?q=${d.atelier}&demande=${d.id}`}>Vérifier et corriger dans l’atelier</Link></p>
                 {d.reponse ? (
                   <p className="rf-encart rf-encart--doux rf-mt-12">
                     Réponse envoyée le {formatDate(d.traiteLe)} par {d.traitePar ?? "—"} : {d.reponse}

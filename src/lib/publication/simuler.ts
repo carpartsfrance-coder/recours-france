@@ -120,7 +120,7 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
 }
 
 const SOURCES_SERVICE: Record<string, string[]> = {
-  parcours_verifie: ["SITE"], vendeur_distingue: ["SITE"], identite_historique: ["BODACC", "SITE"], qualification_verifiable: ["RGE"], chronologie_utile: ["BODACC"], analyse_financiere: ["INPI"],
+  parcours_verifie: ["SITE"], vendeur_distingue: ["SITE"], identite_historique: ["BODACC", "SITE", "SIRENE"], qualification_verifiable: ["RGE"], chronologie_utile: ["BODACC"], analyse_financiere: ["INPI"],
   dossier_public: ["RECOURS_FRANCE"], decisions_publiques: ["JUDILIBRE", "AUTORITE"], rappel_securite: ["RAPPELCONSO"],
 };
 

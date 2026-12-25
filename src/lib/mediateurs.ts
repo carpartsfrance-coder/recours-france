@@ -13,7 +13,7 @@
  */
 import type { Mediateur, Prisma } from "@prisma/client";
 import { versJour } from "./dates";
-import { ouvrirVerification } from "./faits/verifications";
+import { HUMAIN, ouvrirVerification } from "./faits/verifications";
 
 type Tx = Prisma.TransactionClient;
 export type MediateurOfficiel = Pick<Mediateur, "id" | "nom" | "organisme" | "alias" | "siteWeb" | "cecmcVerifieLe" | "verifieLe">;
@@ -65,8 +65,10 @@ export async function relireDesignations(tx: Tx, maintenant: Date, auteur: strin
   const changes = new Set<string>();
   for (const d of vivantes) {
     const trouve = reconnaitre(liste, { nom: d.nomCite, url: d.urlCitee });
-    // Un rapprochement fait à la main vaut tant que ce médiateur reste sur la liste.
-    const mediateurId = trouve?.id ?? (d.mediateurId && officiels.has(d.mediateurId) ? d.mediateurId : null);
+    // Un rapprochement déjà fait vaut tant que ce médiateur reste sur la liste ;
+    // fait par une personne, il passe aussi devant ce que la machine reconnaît.
+    const tenu = d.mediateurId && officiels.has(d.mediateurId) ? d.mediateurId : null;
+    const mediateurId = (d.extracteur === HUMAIN ? tenu : null) ?? trouve?.id ?? tenu;
     const officiel = liste.find((m) => m.id === mediateurId);
     if (mediateurId !== d.mediateurId) changes.add(d.domaine);
     const referenceLe = officiel ? (officiel.cecmcVerifieLe ?? officiel.verifieLe) : null;

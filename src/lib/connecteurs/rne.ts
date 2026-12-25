@@ -16,15 +16,16 @@ import { normaliserDomaine } from "../boutiques";
 import type { Brut } from "../collecte/fichiers";
 import { fusionner, NON_RETIREE, toucherPlusieurs, type Tx } from "../collecte/fusion";
 import type { Connecteur } from "../collecte/import";
-import { jourValide, type Jour } from "../dates";
+import { jourLong, jourValide, type Jour } from "../dates";
 import { ouvrirVerification } from "../faits/verifications";
+import { formatMontant } from "../format";
 import { resumerModification } from "./bodacc";
 import { TYPES_BILAN } from "./comptes";
 
 export type ActeRne = { id: string; le: Jour; nature: string };
 export type ComptesRne = {
   cloture: Jour; perimetre: "SOCIAL" | "CONSOLIDE"; typeBilan: string; dureeMois: number | null; devise: string; confidentialite: "PUBLIC" | "RESULTAT_CONFIDENTIEL" | "CONFIDENTIEL" | "INCONNUE";
-  depotLe: Jour | null; ref: string; valeurs: Partial<Record<Poste, number>> | null; incoherent: boolean;
+  depotLe: Jour | null; ref: string; valeurs: Partial<Record<Poste, number>> | null; incoherent: boolean; /** Actif et passif d'un bilan faux, pour la personne qui vérifie. */ totaux?: string | null;
 };
 export type SocieteRne = {
   siren: string;
@@ -192,6 +193,7 @@ function lireComptes(pieces: Objet): ComptesRne[] {
     const devise = chaine(i.codeDevise);
     garder({
       cloture, perimetre: type[0], typeBilan: type[1], dureeMois: mois !== null && mois > 0 && mois <= 24 ? mois : null, devise: devise && /^[A-Z]{3}$/.test(devise) ? devise : "EUR", confidentialite, incoherent,
+      totaux: incoherent && confidentialite === "PUBLIC" ? `Actif ${formatMontant(actif!)}, passif ${formatMontant(passif!)}` : null,
       depotLe: jour(i.dateDepot) ?? jour(s.dateDepot), ref: `RNE ${chaine(s.id) ?? ""}`.trim(), valeurs: incoherent ? null : valeurs,
     });
   }
@@ -253,7 +255,7 @@ async function ecrireFaits(tx: Tx, lignes: SocieteRne[], lotId: string | null): 
 async function ecrireComptes(tx: Tx, lignes: SocieteRne[], lotId: string | null): Promise<string[]> {
   const tous = lignes.flatMap((l) => l.comptes.map((c) => ({
     siren: l.siren, dateCloture: c.cloture, perimetre: c.perimetre, typeBilan: c.typeBilan, dureeMois: c.dureeMois, devise: c.devise, confidentialite: c.confidentialite, depotLe: c.depotLe,
-    ...Object.fromEntries(POSTES_LUS.map((p) => [p, c.valeurs?.[p] ?? null])), chiffres: c.valeurs !== null, incoherent: c.incoherent, montantsRef: c.ref, sourceMontants: "INPI", montantsLe: new Date().toISOString(), lotMontantsId: lotId,
+    ...Object.fromEntries(POSTES_LUS.map((p) => [p, c.valeurs?.[p] ?? null])), chiffres: c.valeurs !== null, incoherent: c.incoherent, totaux: c.totaux, montantsRef: c.ref, sourceMontants: "INPI", montantsLe: new Date().toISOString(), lotMontantsId: lotId,
   })));
   const commun = { siren: "text", dateCloture: "date", perimetre: '"PerimetreComptes"', typeBilan: '"TypeBilan"', confidentialite: '"ConfidentialiteComptes"', depotLe: "date" };
   const base = { table: "ExerciceComptable", cle: ["siren", "dateCloture", "perimetre"], garder: ["depotLe", "dureeMois"], calculees: { id: `'c' || md5('exercice:' || s.siren || s."dateCloture" || s.perimetre)` }, aChaqueFois: { verifieLe: "now()" }, retour: "siren" };
@@ -279,8 +281,8 @@ async function ecrireComptes(tx: Tx, lignes: SocieteRne[], lotId: string | null)
          AND NOT (x.siren || '|' || x."dateCloture" || '|' || x.perimetre::text = ANY($2::text[])) RETURNING x.siren`, sirens, tous.filter((x) => x.chiffres).map((x) => `${x.siren}|${x.dateCloture}|${x.perimetre}`))),
   ];
   for (const x of tous.filter((y) => y.incoherent)) await ouvrirVerification(tx, {
-    type: "COMPTES_INCOHERENTS", sujetType: "ENTREPRISE", sujetCle: x.siren, champ: `comptes:${x.dateCloture}`, cible: "ExerciceComptable", priorite: 70, cause: `Le bilan au ${x.dateCloture} n’est pas équilibré dans les données du registre : ses montants ne sont pas publiés.`,
-    sources: [{ source: "INPI", valeur: x.montantsRef, url: `https://data.inpi.fr/entreprises/${x.siren}`, date: x.depotLe }],
+    type: "COMPTES_INCOHERENTS", sujetType: "ENTREPRISE", sujetCle: x.siren, champ: `comptes:${x.dateCloture}`, cible: "ExerciceComptable", priorite: 70, cause: `Le bilan au ${jourLong(x.dateCloture)} n’est pas équilibré dans les données du registre : ses montants ne sont pas publiés.`,
+    sources: [{ source: "INPI", valeur: x.totaux ?? x.montantsRef, url: `https://data.inpi.fr/entreprises/${x.siren}`, date: x.depotLe }],
   });
   return [...depots.crees, ...depots.modifies, ...chiffres.crees, ...chiffres.modifies, ...effaces.map((x) => x.siren)];
 }

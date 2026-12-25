@@ -1688,6 +1688,58 @@ button {
   background: var(--rf-fond-leger);
 }
 
+/* Une question : les sources à gauche, la réponse à droite. */
+.rf-admin-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 20px;
+  align-items: start;
+}
+.rf-admin-preuve {
+  margin: 8px 0 6px;
+  padding-left: 10px;
+  border-left: 3px solid var(--rf-separateur);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--rf-texte-3);
+  overflow-wrap: anywhere;
+}
+/* Une preuve citée ne se lit pas sur une demi-largeur de téléphone. */
+@media (max-width: 700px) {
+  .rf-admin-sources > .rf-tuile { flex-basis: 100%; }
+  /* Une ligne de tableau y devient un petit bloc, boutons compris. */
+  .rf-admin-empile, .rf-admin-empile tbody, .rf-admin-empile tr, .rf-admin-empile td { display: block; min-width: 0; }
+  .rf-admin-empile thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .rf-admin-empile tr { padding: 10px 0; border-bottom: 1px solid var(--rf-ligne-carte); }
+  .rf-admin-empile td, .rf-admin-empile tr:last-child td { padding: 3px 0; border: 0; }
+  .rf-admin-empile td:first-child { font-weight: 700; }
+}
+.rf-admin-bloc > summary {
+  padding: 15px 20px;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--rf-encre);
+  cursor: pointer;
+}
+.rf-admin-bloc > div {
+  padding: 4px 20px 20px;
+}
+.rf-admin-difference {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 8px 12px;
+  background: var(--rf-erreur-fond);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.rf-admin-difference--plus {
+  background: var(--rf-succes-fond);
+}
+@media (max-width: 1100px) {
+  .rf-admin-question { grid-template-columns: minmax(0, 1fr); }
+}
+
 /* ── Utilitaires ────────────────────────────────────────────────────────── */
 
 .rf-mt-4 { margin-top: 4px; }

@@ -4,26 +4,19 @@
  *   npm run collecte:etat
  */
 import { prisma } from "../../src/lib/db";
-import { SOURCES } from "../../src/lib/connecteurs";
+import { etatDesSources } from "../../src/lib/collecte/etat";
 import { duree, nombre } from "./garde";
 
 async function main() {
-  const maintenant = Date.now();
-  for (const [nom, s] of Object.entries(SOURCES)) {
-    const [dernier, enCours, erreurs] = await Promise.all([
-      prisma.lot.findFirst({ where: { source: nom, etat: "APPLIQUE" }, orderBy: { finLe: "desc" } }),
-      prisma.lot.findFirst({ where: { source: nom, etat: { in: ["EN_COURS", "INTERROMPU", "REFUSE"] } }, orderBy: { debutLe: "desc" } }),
-      prisma.erreurCollecte.count({ where: { source: nom, resolueLe: null } }),
-    ]);
+  for (const { nom, source: s, dernier, arrete, etat, jours, misesDeCote } of await etatDesSources(prisma)) {
     console.log(`\n${s.connecteur.titre} (${nom})`);
     if (!dernier) console.log("  jamais importée");
     else {
-      const jours = Math.floor((maintenant - dernier.finLe!.getTime()) / 86_400_000);
-      console.log(`  dernier import : ${dernier.finLe!.toISOString().slice(0, 16).replace("T", " ")} UTC, millésime ${dernier.millesime ?? "inconnu"}, ${nombre(dernier.lues)} lignes en ${duree(dernier.dureeMs)}${jours > s.toleranceJours ? ` — EN RETARD (${jours} jours)` : ""}`);
+      console.log(`  dernier import : ${dernier.finLe!.toISOString().slice(0, 16).replace("T", " ")} UTC, millésime ${dernier.millesime ?? "inconnu"}, ${nombre(dernier.lues)} lignes en ${duree(dernier.dureeMs)}${etat === "en-retard" ? ` — EN RETARD (${jours} jours)` : ""}`);
       console.log(`  créées ${nombre(dernier.creees)} · modifiées ${nombre(dernier.modifiees)} · inchangées ${nombre(dernier.inchangees)} · rejetées ${nombre(dernier.rejetees)}`);
     }
-    if (enCours && (!dernier || enCours.debutLe > dernier.debutLe)) console.log(`  ${enCours.etat} à la ligne ${nombre(enCours.curseur)}${enCours.motif ? ` : ${enCours.motif}` : ""}`);
-    if (erreurs) console.log(`  ${nombre(erreurs)} ligne(s) mise(s) de côté`);
+    if (arrete) console.log(`  ${arrete.etat} à la ligne ${nombre(arrete.curseur)}${arrete.motif ? ` : ${arrete.motif}` : ""}`);
+    if (misesDeCote) console.log(`  ${nombre(misesDeCote)} ligne(s) mise(s) de côté`);
     if (s.aConfirmer && !dernier) console.log(`  à confirmer avant la première écriture : ${s.aConfirmer}`);
   }
   const file = await prisma.ficheTouchee.groupBy({ by: ["type"], _count: true });

@@ -42,13 +42,13 @@ test("de la source au plan de site, en une fois", async () => {
   const f = await fichier("jour.jsonl", [annonce(10, "collective", { n: 1, dateparution: "2026-12-18", jugement: JSON.stringify({ famille: "Jugement d'ouverture", nature: "Jugement d'ouverture de liquidation judiciaire", date: "2026-12-15" }) })]);
   const dites: string[] = [];
   const b = await nuit(base.prisma, { maintenant: LE, dossier, choisies: ["bodacc"], sources: { bodacc: source(async () => [{ chemin: f, millesime: "2026-12-20", url: null, attendues: 1, fenetre: null }]) }, dire: (t) => dites.push(t) });
-  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"]], dites.join("\n"));
+  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["decisions", "FAITE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"]], dites.join("\n"));
   assert.equal(await base.prisma.procedureCollective.count({ where: { siren: siren(1), enCours: true } }), 1);
   assert.equal((await base.prisma.fichePublique.findFirst({ where: { cle: siren(1) } }))?.etat, "INDEXABLE", "l’annonce du jour a fait naître la fiche");
   assert.ok((await base.prisma.jeuPlan.findFirst({ where: { etat: "ACTIF" }, include: { contenus: true } }))!.contenus.some((c) => c.nom.includes("entreprises") && c.adresses === 1), "et le plan de site la cite déjà");
   assert.equal(existsSync(f), false, "le fichier appliqué est effacé");
   const suivi = await base.prisma.executionTache.findMany({ orderBy: { debutLe: "asc" }, select: { nom: true, statut: true } });
-  assert.deepEqual(suivi.map((s) => `${s.nom} ${s.statut}`), ["collecte SUCCES", "fiches SUCCES", "compteurs SUCCES", "plan SUCCES"]);
+  assert.deepEqual(suivi.map((s) => `${s.nom} ${s.statut}`), ["collecte SUCCES", "decisions SUCCES", "fiches SUCCES", "compteurs SUCCES", "plan SUCCES"]);
 });
 
 test("une source en panne n’arrête ni les autres sources, ni les fiches", async () => {
@@ -72,7 +72,7 @@ test("une source en panne n’arrête ni les autres sources, ni les fiches", asy
   assert.equal(b.aSurveiller.length, 1);
   assert.ok(existsSync(tronque), "un fichier refusé reste là pour être examiné");
   assert.equal(await base.prisma.procedureCollective.count(), 1, "la source saine a été lue");
-  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "ETEINTE", "FAITE", "FAITE"]);
+  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "FAITE", "ETEINTE", "FAITE", "FAITE"]);
 });
 
 test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n’est pas une panne", async () => {
@@ -96,6 +96,6 @@ test("une seule exécution à la fois, et seulement les étapes demandées", asy
   assert.equal(await base.prisma.executionTache.count(), 0);
   await base.prisma.verrouTache.deleteMany();
   assert.deepEqual((await nuit(base.prisma, { dossier, seulement: ["compteurs", "plan"] })).etapes.map((e) => e.nom), ["compteurs", "plan"]);
-  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["fiches", "compteurs", "plan"]);
+  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["decisions", "fiches", "compteurs", "plan"]);
   await assert.rejects(nuit(base.prisma, { seulement: ["fiche"] }), /Étape inconnue : fiche/);
 });

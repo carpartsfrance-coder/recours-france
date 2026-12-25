@@ -7,10 +7,11 @@
  */
 import type { CanalContact, DesignationMediateur, Mediateur, PrismaClient } from "@prisma/client";
 import { versJour } from "./dates";
+import { masqueDuContact, restrictions } from "./faits/retraits";
 import { mediateurPublie } from "./mediation";
 import type { Canal } from "./parcours/parcours";
 
-type Client = Pick<PrismaClient, "canalContact">;
+type Client = Pick<PrismaClient, "canalContact" | "retraitDiffusion">;
 
 /** Adressé aux particuliers, vu récemment, ni remplacé, ni refusé. */
 export function montrable(c: Pick<CanalContact, "etat" | "controle" | "remplaceLe" | "echeanceLe" | "destinataires">, maintenant: Date): boolean {
@@ -29,7 +30,12 @@ export async function contactsDe(client: Client, sujet: { siren?: string | null;
   const ou = [sujet.domaine ? { domaine: sujet.domaine } : null, sujet.siren ? { siren: sujet.siren } : null].filter((x): x is NonNullable<typeof x> => x !== null);
   if (ou.length === 0) return [];
   const lignes = await client.canalContact.findMany({ where: { OR: ou, remplaceLe: null, etat: "CONNU" }, orderBy: [{ service: "asc" }, { type: "asc" }, { valeur: "asc" }], take: 60 });
-  return lignes.filter((l) => montrable(l, maintenant)).map(versCanal);
+  const visibles = lignes.filter((l) => montrable(l, maintenant));
+  if (visibles.length === 0) return [];
+  // Masqué sur la fiche de la société ou sur celle du site, il l'est aussi dans un courrier.
+  const [societes, sites] = await Promise.all([restrictions(client, "ENTREPRISE", [sujet.siren, ...visibles.map((l) => l.siren)].filter((x): x is string => Boolean(x))), restrictions(client, "BOUTIQUE", visibles.map((l) => l.domaine))]);
+  const masques = [...societes.values()];
+  return visibles.filter((l) => ![...masques, sites.get(l.domaine)].some((r) => r?.champs.has(masqueDuContact(l.type)))).map(versCanal);
 }
 
 /** Le contact général d'un type donné : celui qui vaut pour toute réclamation. */

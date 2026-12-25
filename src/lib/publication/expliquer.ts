@@ -17,10 +17,10 @@ export function lignesDe(c: ContenuEntreprise | ContenuBoutique): LigneExpliquee
   for (const r of c.reponse) l.push(ligne("Réponse immédiate", r.texte, r.preuve));
   if (c.evenement) l.push(ligne("Événement important", `${c.evenement.titre} — ${c.evenement.consequence}`, c.evenement.preuve));
   for (const m of parcoursDe(c)) {
-    l.push({ bloc: `Comment agir · ${m.libelle}`, valeur: `${m.interlocuteur}${m.canal ? ` · ${m.canal.valeur}` : " · aucun contact vérifié"}`, source: m.source || m.canal ? "Site du professionnel" : "Règle générale", preuve: m.source?.texte ?? m.canal?.preuve ?? null, url: m.source?.url ?? m.canal?.urlSource ?? null, le: m.canal ? jourLong(m.canal.verifieLe) : null });
+    l.push({ bloc: `Comment agir · ${m.libelle}`, valeur: `${m.interlocuteur}${m.canal ? ` · ${m.canal.valeur}` : " · aucun contact vérifié"}`, source: m.geste === "annonce" && m.source ? "Annonce légale" : m.source || m.canal ? "Site du professionnel" : "Règle générale", preuve: m.source?.texte ?? m.canal?.preuve ?? null, url: m.source?.url ?? m.canal?.urlSource ?? null, le: m.canal ? jourLong(m.canal.verifieLe) : null });
   }
   for (const x of c.contacts) l.push({ bloc: "Contact", valeur: `${LIBELLES_CANAL[x.type] ?? x.type} : ${x.valeur}`, source: x.domaine, preuve: x.preuve, url: x.urlSource, le: jourLong(x.verifieLe) });
-  if (c.mediateur) l.push({ bloc: "Médiateur", valeur: c.mediateur.nom, source: "Désignation relevée", preuve: null, url: c.mediateur.urlSource, le: c.mediateur.verifieLe });
+  if (c.mediateur) l.push({ bloc: "Médiateur", valeur: c.mediateur.nom, source: "Désignation relevée", preuve: null, url: c.mediateur.urlSource, le: c.mediateur.verifieLe ? jourLong(c.mediateur.verifieLe) : null });
   if (c.type === "BOUTIQUE") {
     for (const r of c.regles) l.push({ bloc: "Conditions de vente", valeur: `${r.libelle} : ${r.valeur}`, source: c.domaine, preuve: null, url: r.url, le: r.versionDu ? jourLong(r.versionDu) : null });
     for (const v of [c.vendeur, ...c.choix, ...c.precedents]) if (v) l.push(ligne(v === c.vendeur ? "Vendeur" : c.choix.includes(v) ? "Vendeur possible" : "Ancien exploitant", `${v.nom ?? "société non affichée"} (${v.siren})`, v.preuve));
@@ -36,10 +36,12 @@ export function lignesDe(c: ContenuEntreprise | ContenuBoutique): LigneExpliquee
 
 export function decisionEnClair(d: Lecture<unknown>["decision"]): string[] {
   const services = d.services.map((s) => LIBELLES_SERVICE[s] ?? s);
+  // Une fiche proposée l'est pour ses services : on ne les dit pas deux fois.
+  const raisons = d.motifs.filter((m) => !m.startsWith("service:")).map(libelleMotif);
   return [
     d.robots.index ? "Google : proposée" : d.etat === "INDEXABLE" ? "Google : proposée" : "Google : consultable, pas proposée",
-    `Pourquoi : ${d.motifs.map(libelleMotif).join(" ; ") || "—"}`,
     ...(services.length ? [`Services rendus : ${services.join(" ; ")}`] : []),
+    ...(raisons.length ? [`Pourquoi : ${raisons.join(" ; ")}`] : []),
     ...(d.sursisJusquau ? [`Maintenue jusqu’au ${jourLong(d.sursisJusquau.toISOString().slice(0, 10))}, le temps d’être complétée`] : []),
     `Version ${d.version}, dernier changement utile le ${jourLong(d.modifieeLe.toISOString().slice(0, 10))}`,
   ];

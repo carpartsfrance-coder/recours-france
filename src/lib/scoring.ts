@@ -307,14 +307,6 @@ function pointsEvolution(variation: number | null): number {
   return 0;
 }
 
-/** Couleur d'affichage d'un score, cohérente avec l'annuaire et la fiche. */
-export function couleurScore(score: number | null | undefined): string {
-  if (score === null || score === undefined) return "var(--rf-texte-desactive)";
-  if (score >= 80) return "var(--rf-succes)";
-  if (score >= 60) return "var(--rf-alerte)";
-  return "var(--rf-erreur)";
-}
-
 export function couleurTon(ton: CritereIndice["ton"]): string {
   switch (ton) {
     case "succes":

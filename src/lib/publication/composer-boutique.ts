@@ -10,10 +10,11 @@ import type { RelationActeur } from "@prisma/client";
 import { aCommune } from "../accords";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
 import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
+import { masqueDuContact } from "../faits/retraits";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
-import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
+import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
 import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, procedurePublique, relaisDe } from "./evenements";
@@ -47,7 +48,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   const metier = vendeur?.prouve && familleSociete && estCommerce(familleSociete) && !SANS_METIER.has(familleSociete) ? familleSociete : null;
   const famille: Famille = placeDeMarche ? "place-de-marche" : metier ?? (commerce ? "vente-en-ligne" : familleSociete!);
 
-  const contacts = canauxMontrables(d.canaux, maintenant).filter((c) => !masque(c.type === "EMAIL" ? "email" : c.type === "TELEPHONE" ? "telephone" : "contact"));
+  const contacts = canauxMontrables(d.canaux, maintenant).filter((c) => !masque(masqueDuContact(c.type)));
   const services = servicesDe(d.faits);
   const repli = exploitant ? mediateurPublie(exploitant) : null;
   const { mediateur, contradiction } = mediateurDes(d.designations, maintenant, repli ? { ...repli, adresse: null, urlSource: exploitant!.urlCgv, versionDu: null, verifieLe: null } : null);
@@ -82,7 +83,7 @@ function exploitants(d: DonneesBoutique): Pick<ContenuBoutique, "vendeur" | "cho
   const utiles = d.relations.filter((r) => ORDRE.includes(r.role) && !["REFUSEE", "RETIREE", "CONTRADICTOIRE"].includes(r.etat));
   const decrire = (r: RelationActeur): ExploitantBoutique => ({
     ...societe(r.versCle, d.societes), role: r.role, prouve: r.etat === "CONFIRMEE", source: r.source, du: versJour(r.du), au: versJour(r.au), vuDu: versJour(r.collecteLe), vuAu: versJour(r.verifieLe ?? r.collecteLe),
-    preuve: { source: r.source === "SITE" ? "Mentions du site" : r.source, texte: r.preuve, url: r.urlSource, le: null, vuLe: versJour(r.verifieLe ?? r.collecteLe) }, commune: communeDe(d, r.versCle),
+    preuve: { source: sourceDuLien(r.source, "Mentions du site"), texte: r.preuve, url: r.urlSource, le: null, vuLe: versJour(r.verifieLe ?? r.collecteLe) }, commune: communeDe(d, r.versCle),
   });
   const unique = (l: RelationActeur[]) => l.filter((r, i) => l.findIndex((x) => x.versCle === r.versCle) === i);
   const parRole = (a: RelationActeur, b: RelationActeur) => ORDRE.indexOf(a.role) - ORDRE.indexOf(b.role) || a.versCle.localeCompare(b.versCle);

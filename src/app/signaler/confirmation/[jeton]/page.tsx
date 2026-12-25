@@ -5,12 +5,12 @@ import { Page } from "@/components/chrome";
 import { Puce } from "@/components/ui";
 import { contactsDe, mediateurDe } from "@/lib/contacts";
 import { prisma } from "@/lib/db";
+import { adresseMontrable } from "@/lib/faits/retraits";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { construireGuide, modeleRelance, type Categorie, type ContactPrealable } from "@/lib/demarches";
 import { echeances } from "@/lib/relances";
 import { CopierTexte } from "./copier-texte";
 import {
-  adressePostale,
   formatDateLongue,
   formatMontant,
   LIBELLES_CATEGORIE,
@@ -58,7 +58,7 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
   const courrier = modeleRelance({
     reference: signalement.reference,
     entreprise: nomEntreprise,
-    adresseEntreprise: entreprise ? adressePostale(entreprise) : null,
+    adresseEntreprise: await adresseMontrable(prisma, entreprise),
     categorie: signalement.categorie as Categorie,
     montant: signalement.montant ? formatMontant(Number(signalement.montant)) : null,
     dateFaits: signalement.dateFaits,

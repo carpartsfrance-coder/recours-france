@@ -10,7 +10,7 @@ import { designationsDe, type Designation } from "../contacts";
 import { groupeDe, type GroupeCalcule, type Voisines } from "../analyse/comparaison";
 import type { Exercice, Poste } from "../analyse/finances";
 import { versJour } from "../dates";
-import { LIBRE, restrictions, type Client, type Restrictions } from "../faits/retraits";
+import { LIBRE, masqueDuContact, restrictions, type Client, type Restrictions } from "../faits/retraits";
 import type { Origine } from "./types";
 
 /** Établissements montrés sur une fiche ; les autres sont comptés. */
@@ -115,7 +115,7 @@ async function societesCitees(client: Client, sirens: Iterable<string>): Promise
     client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, categorieJuridique: true, sireneTraiteLe: true, syncSirene: true } }),
     restrictions(client, "ENTREPRISE", liste),
   ]);
-  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, vueLe: l.sireneTraiteLe ?? l.syncSirene, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: retraits.get(l.siren)?.champs.has("enseigne") ? null : l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, vueLe: l.sireneTraiteLe ?? l.syncSirene, retiree: retraits.get(l.siren)?.fiche ?? false }]));
   // Une opposition efface aussi la ligne : sans cette entrée, la société
   // passerait pour inconnue et son numéro resterait affiché chez les autres.
   for (const [siren, r] of retraits) if (r.fiche && !connues.has(siren)) connues.set(siren, { siren, denomination: "", enseigne: null, slug: "", commune: null, active: false, categorieJuridique: null, vueLe: null, retiree: true });
@@ -218,7 +218,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];
   if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
   const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren), ...corrections.flatMap((x) => (x.champ === "numero_double" ? [String(x.valeur)] : []))];
-  const [canaux, designations, conditions, faitsDesSites, boutiques, citees, groupes, sirets, enControle] = await Promise.all([
+  const [canaux, designations, conditions, faitsDesSites, boutiques, citees, groupes, sirets, enControle, limitesDesSites] = await Promise.all([
     client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
     designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
     domaines.length ? client.versionCgv.findMany({ where: { domaine: { in: domaines }, remplaceLe: null }, orderBy: [{ versionDu: "desc" }, { verifieLe: "desc" }] }) : [],
@@ -228,7 +228,10 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     groupesDe(client, lignes.map((l) => ({ naf: l.naf, exercices: exercices.filter((x) => x.siren === l.siren) }))),
     restrictions(client, "ETABLISSEMENT", etablissements.map((x) => x.siret)),
     questionsOuvertes(client, [{ sujetType: "ENTREPRISE", sujetCle: { in: cles } }, ...(domaines.length ? [{ sujetType: "DOMAINE" as const, sujetCle: { in: domaines } }] : [])]),
+    restrictions(client, "BOUTIQUE", domaines),
   ]);
+  // Un contact masqué sur la page du site l'est aussi sur celle de la société.
+  const contacts = canaux.filter((c) => !limitesDesSites.get(c.domaine)?.fiche && !limitesDesSites.get(c.domaine)?.champs.has(masqueDuContact(c.type)));
 
   const parEntreprise = <T extends { entrepriseId: string | null }>(l: T[]) => regrouper(l, (x) => x.entrepriseId ?? "");
   const parSiren = <T extends { siren: string | null }>(l: T[]) => regrouper(l, (x) => x.siren ?? "");
@@ -272,7 +275,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
       anciensEvenements: evenementsPar.get(e.id) ?? [],
       procedures: proceduresPar.get(e.siren) ?? [],
       relations: relationsPar.get(e.siren) ?? [],
-      canaux: canaux.filter((c) => (c.siren === e.siren && !quitte.has(`${e.siren}|${c.domaine}`)) || (c.siren === null && tenus.has(c.domaine))),
+      canaux: contacts.filter((c) => (c.siren === e.siren && !quitte.has(`${e.siren}|${c.domaine}`)) || (c.siren === null && tenus.has(c.domaine))),
       designations: designations.filter((d) => (d.siren === e.siren && !quitte.has(`${e.siren}|${d.domaine}`)) || (d.siren === "" && tenus.has(d.domaine))),
       conditions: conditions.filter((c) => tenus.has(c.domaine)),
       faitsDesSites: faitsDesSites.filter((f) => tenus.has(f.sujetCle)),
@@ -309,8 +312,9 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),
   ]);
   const sirens = [...new Set([...relations.map((r) => r.versCle), ...lignes.flatMap((l) => (l.entreprise ? [l.entreprise.siren] : []))])];
-  const [societes, procedures, rappels, dates] = await Promise.all([
+  const [societes, limitesDesSocietes, procedures, rappels, dates] = await Promise.all([
     societesCitees(client, sirens),
+    restrictions(client, "ENTREPRISE", sirens),
     sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
     rappelsDe(client, "DOMAINE", cles),
     sourcesLe(client),
@@ -326,13 +330,15 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
 
   return new Map(lignes.map((b) => {
     const siens = new Set([...(relationsPar.get(b.domaine) ?? []).map((r) => r.versCle), ...(b.entreprise ? [b.entreprise.siren] : [])]);
+    // Ce que la société qui tient le site a fait masquer ne reparaît pas ici.
+    const tenants = [...(relationsPar.get(b.domaine) ?? []).filter((r) => r.etat === "CONFIRMEE" && !r.au && !["HEBERGEUR", "PAIEMENT", "PRESTATAIRE"].includes(r.role)).map((r) => r.versCle), ...(b.entreprise ? [b.entreprise.siren] : [])];
     const sesFaits = faitsPar.get(b.domaine) ?? [];
     return [b.domaine, {
       b,
       restrictions: limites.get(b.domaine) ?? LIBRE,
       origine: { signalements: compte.get(b.id) ?? 0, decisions: 0, comptes: 0, evenements: 0, rattachee: b.entrepriseId !== null },
       relations: relationsPar.get(b.domaine) ?? [],
-      canaux: canauxPar.get(b.domaine) ?? [],
+      canaux: (canauxPar.get(b.domaine) ?? []).filter((c) => !tenants.some((s) => limitesDesSocietes.get(s)?.champs.has(masqueDuContact(c.type)))),
       designations: designationsPar.get(b.domaine) ?? [],
       conditions: conditionsPar.get(b.domaine) ?? [],
       faits: sesFaits.filter((f) => f.sujetType === "DOMAINE" && f.source === "SITE"),
