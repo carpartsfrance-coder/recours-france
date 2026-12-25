@@ -18,6 +18,8 @@ export type Fusion = {
   cle: string[];
   /** Une valeur absente de la source ne vide pas ce que l'on sait déjà. */
   garder?: string[];
+  /** Colonnes laissées telles quelles quand la ligne en place vient d'une source qui prime sur celle-ci. */
+  proteger?: { colonnes: string[]; si: string };
   /** Écrites avec la ligne, mais leur seul changement ne compte pas comme une modification. */
   suivi?: string[];
   /** Écrites à la création seulement. */
@@ -46,7 +48,9 @@ export async function fusionner<L extends Record<string, unknown>>(tx: Tx, f: Fu
   const suivi = new Set(f.suivi ?? []);
   const garder = new Set(f.garder ?? []);
   const comparees = recues.filter((c) => !creation.has(c) && !suivi.has(c));
-  const nouvelle = (c: string) => (garder.has(c) ? `coalesce(EXCLUDED.${q(c)}, ${q(f.table)}.${q(c)})` : `EXCLUDED.${q(c)}`);
+  const proteges = new Set(f.proteger?.colonnes ?? []);
+  const recue = (c: string) => (garder.has(c) ? `coalesce(EXCLUDED.${q(c)}, ${q(f.table)}.${q(c)})` : `EXCLUDED.${q(c)}`);
+  const nouvelle = (c: string) => (proteges.has(c) ? `CASE WHEN ${f.proteger!.si} THEN ${q(f.table)}.${q(c)} ELSE ${recue(c)} END` : recue(c));
   const toujours = Object.entries(f.aChaqueFois ?? {});
   const calculees = Object.entries(f.calculees ?? {});
   const affectations = [

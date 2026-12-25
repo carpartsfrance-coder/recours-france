@@ -11,7 +11,8 @@ import { familleJuridique } from "../referentiels/natures-juridiques";
 import * as recherche from "./recherche-entreprises";
 import * as bodacc from "./bodacc";
 import { depuisApi, enregistrer } from "../connecteurs/bodacc";
-import * as inpi from "./inpi";
+import { enregistrerUne } from "../connecteurs/rne";
+import { ouvrirRegistre, rneConfigure } from "../connecteurs/rne-api";
 import * as sirene from "./sirene";
 import { detecterSite } from "./detection-site";
 import { normaliserDomaine } from "../boutiques";
@@ -226,50 +227,18 @@ export async function synchroniserEntreprise(
     });
   }
 
-  // ── 4. RNE / INPI : capital, dirigeants, greffe, actes ───────────────────
-  if (inpi.inpiConfigure()) {
+  // ── 4. RNE / INPI : capital, activité déclarée, actes, comptes ───────────
+  // Deux appels de plus : on ne les fait pas pendant qu'un visiteur attend. La
+  // collecte de nuit lit le même registre, par les mêmes règles.
+  if (options.avecSite && rneConfigure()) {
     try {
-      const rne = await inpi.parSiren(siren);
-      if (rne) {
-        const misAJour = {
-          capital: rne.capital ?? undefined,
-          devise: rne.devise ?? undefined,
-          greffe: rne.greffe ?? undefined,
-          representantLegal: rne.representantLegal ?? undefined,
-          formeJuridique: rne.formeJuridique ?? undefined,
-          enseigne: rne.nomCommercial ?? undefined,
-          syncRne: maintenant,
-        };
-        await prisma.entreprise.update({ where: { id: entreprise.id }, data: misAJour });
-        await enregistrerDonnees(entreprise.id, "RNE", {
-          capital: rne.capital,
-          greffe: rne.greffe,
-          representantLegal: rne.representantLegal,
-          formeJuridique: rne.formeJuridique,
-          objetSocial: rne.objetSocial,
-        });
-      }
-
-      for (const acte of await inpi.actesParSiren(siren)) {
-        await prisma.evenement.upsert({
-          where: {
-            entrepriseId_source_reference: {
-              entrepriseId: entreprise.id,
-              source: "RNE",
-              reference: acte.reference,
-            },
-          },
-          create: { ...acte, entrepriseId: entreprise.id, source: "RNE", categorie: "depot" },
-          update: { titre: acte.titre, detail: acte.detail, date: acte.date },
-        });
-        nbEvenements++;
-      }
+      await enregistrerUne(prisma, await ouvrirRegistre().societe(siren));
       journal.push({ source: "inpi", statut: "ok" });
     } catch (e) {
       journal.push({ source: "inpi", statut: "erreur", message: String(e) });
     }
   } else {
-    journal.push({ source: "inpi", statut: "inactif", message: "identifiants INPI absents" });
+    journal.push({ source: "inpi", statut: "inactif", message: rneConfigure() ? "lu par la collecte de nuit" : "identifiants INPI absents" });
   }
 
   // Le médiateur n'est pas déduit du secteur : c'est au professionnel de le

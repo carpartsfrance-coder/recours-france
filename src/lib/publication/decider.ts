@@ -158,7 +158,8 @@ export function servicesRendus(c: ContenuEntreprise | ContenuBoutique, aujourdhu
   if (valide) rendre("qualification_verifiable", `${valide.domaine}, jusqu’au ${jourLong(valide.au)}`, "RGE");
 
   const procedure = c.procedures.find((p) => !p.sansNouvelle && (p.enCours || ecartJours(p.derniereEtapeLe, aujourdhui) <= 5 * 365));
-  const legales = c.chronologie.filter((x) => x.famille !== "sirene" && ecartJours(x.le, aujourdhui) <= 10 * 365);
+  // Un acte lu au registre complète l'histoire ; il ne rend pas à lui seul une page utile.
+  const legales = c.chronologie.filter((x) => x.famille !== "sirene" && x.famille !== "registre" && ecartJours(x.le, aujourdhui) <= 10 * 365);
   if (procedure) rendre("chronologie_utile", `${procedure.libelle.charAt(0).toUpperCase()}${procedure.libelle.slice(1)}, ${jourLong(procedure.derniereEtapeLe)}`, "BODACC");
   else if (legales.length >= 3 && legales.some((x) => x.significative)) rendre("chronologie_utile", plusieurs(legales.length, "événement légal daté", "événements légaux datés"), "BODACC");
 

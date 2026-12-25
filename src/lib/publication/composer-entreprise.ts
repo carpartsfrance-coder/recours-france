@@ -6,6 +6,7 @@
  * Rien n'y dépend d'une enseigne en particulier.
  */
 import type { RelationActeur } from "@prisma/client";
+import type { ActeRne } from "../connecteurs/rne";
 import { aCommune } from "../accords";
 import { situer } from "../analyse/comparaison";
 import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type SyntheseFinances } from "../analyse/finances";
@@ -50,7 +51,8 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
   const courant = enseigne && (physique || racines.has(enseigne.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""))) ? enseigne : e.denomination;
   const nom = courant.trim();
   const raisonSociale = !physique && !memeNom(nom, e.denomination) ? e.denomination : null;
-  const autresNoms = [...new Set([enseigne, masque("enseigne") ? null : e.sigle?.trim() || null, ...(masque("enseigne") ? [] : d.etablissements.filter((x) => x.actif).flatMap((x) => [x.enseigne, ...(x.enseignes ?? [])]))].filter((x): x is string => Boolean(x)))]
+  const registre = lireRegistre(d.faitsDuRegistre);
+  const autresNoms = [...new Set([enseigne, masque("enseigne") ? null : e.sigle?.trim() || null, masque("enseigne") ? null : registre.nomCommercial, ...(masque("enseigne") ? [] : d.etablissements.filter((x) => x.actif).flatMap((x) => [x.enseigne, ...(x.enseignes ?? [])]))].filter((x): x is string => Boolean(x)))]
     .filter((x) => !memeNom(x, nom) && !(raisonSociale && memeNom(x, raisonSociale))).filter((x, i, t) => t.findIndex((y) => memeNom(x, y)) === i).slice(0, 5);
   const commune = e.commune ? communeEnTitre(e.commune) : null;
 
@@ -108,7 +110,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
   const decisions = d.decisions.flatMap(decisionPublique).slice(0, 10);
   const sanctions = d.sanctions.filter((s) => !s.finLe || versJour(s.finLe)! >= aujourdhui).map((s): DecisionPublique => ({ le: versJour(s.dateDecision ?? s.publieeLe), juridiction: s.source, objet: s.objet, role: s.portee ?? "entreprise visée", issue: s.type, url: s.url, suites: s.suites }));
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
-  const chronologie = composerChronologie(d, annonces, anciens, e, successions);
+  const chronologie = composerChronologie(d, annonces, anciens, e, successions, registre.actes);
 
   const evenement = evenementImportant({
     aujourdhui, nom, procedures, active, cesseeLe: versJour(e.dateCessation),
@@ -119,11 +121,11 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
 
   const identite = {
     siren: e.siren, siretSiege: e.siretSiege, formeJuridique: libelleJuridique(e.categorieJuridique) ?? e.formeJuridique, categorieJuridique: e.categorieJuridique,
-    activite: libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2"), naf: e.naf, nomenclature: e.nafNomenclature ?? "NAFRev2", naf25: e.naf25,
+    activite: libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2"), activiteDeclaree: masque("activite") ? null : registre.activite, naf: e.naf, nomenclature: e.nafNomenclature ?? "NAFRev2", naf25: e.naf25,
     commune, codePostal: adresseMasquee ? null : e.codePostal, departement: e.departement, communeSlug: e.communeSlug, adresse: adresseMasquee ? null : adressePostale(e), adresseMasquee,
     creeeLe: creation, cesseeLe: versJour(e.dateCessation), active, etatVuLe: versJour(e.sireneTraiteLe ?? e.syncSirene),
     effectif: masque("effectif") || !e.trancheEffectif || e.trancheEffectif === "NN" ? null : libelleEffectif(e.trancheEffectif).replace(" (tranche Insee)", e.anneeEffectif ? ` en ${e.anneeEffectif}` : ""),
-    capital: e.capital === null || masque("capital") ? null : Number(e.capital), devise: e.devise, tva: physique ? null : e.numeroTva, greffe: e.greffe,
+    capital: e.capital === null || masque("capital") ? null : Number(e.capital), capitalVariable: registre.capitalVariable, devise: e.devise, immatriculation: registre.immatriculation, tva: physique ? null : e.numeroTva, greffe: e.greffe,
   };
 
   const contenu: ContenuEntreprise = {
@@ -194,9 +196,20 @@ function decisionPublique(x: DonneesEntreprise["decisions"][number]): DecisionPu
   return [{ le: versJour(x.date), juridiction: [x.juridiction, x.chambre].filter(Boolean).join(", "), objet: x.numero ? `n° ${x.numero}` : null, role, issue: x.solution, url: `https://www.courdecassation.fr/decision/${x.judilibreId}`, suites: null }];
 }
 
+type Registre = { nomCommercial: string | null; activite: string | null; capitalVariable: boolean; immatriculation: { registre: string | null; le: Jour } | null; actes: ActeRne[]; vuLe: Jour | null; url: string | null };
+function lireRegistre(faits: DonneesEntreprise["faitsDuRegistre"]): Registre {
+  const de = new Map(faits.map((f) => [f.champ, f.valeur as unknown]));
+  const texte = (champ: string) => { const v = de.get(champ); return typeof v === "string" && v.trim() ? v.trim() : null; };
+  return {
+    nomCommercial: texte("nom_commercial"), activite: texte("activite_declaree"), capitalVariable: de.get("capital_variable") === true,
+    immatriculation: (de.get("immatriculation") as Registre["immatriculation"]) ?? null, actes: (de.get("actes") as ActeRne[] | undefined) ?? [],
+    vuLe: faits.map((f) => versJour(f.verifieLe ?? f.collecteLe)).sort().at(-1) ?? null, url: faits[0]?.urlSource ?? null,
+  };
+}
+
 const SIGNIFICATIVES = /dénomination|siège|dissolution|fusion|liquidation amiable|nom commercial/;
 
-function composerChronologie(d: DonneesEntreprise, annonces: DonneesEntreprise["annonces"], anciens: DonneesEntreprise["anciensEvenements"], e: DonneesEntreprise["e"], successions: ContenuEntreprise["successions"]): Etape[] {
+function composerChronologie(d: DonneesEntreprise, annonces: DonneesEntreprise["annonces"], anciens: DonneesEntreprise["anciensEvenements"], e: DonneesEntreprise["e"], successions: ContenuEntreprise["successions"], actes: ActeRne[]): Etape[] {
   const etapes: Etape[] = [];
   for (const a of annonces) {
     // Les dépôts de comptes se lisent avec les comptes, année par année.
@@ -218,6 +231,12 @@ function composerChronologie(d: DonneesEntreprise, annonces: DonneesEntreprise["
     if (x.categorie === "dpc" || x.categorie === "depot") continue;
     const texte = texteAncien(x);
     etapes.push({ le: versJour(x.date)!, famille: x.categorie ?? "divers", titre: x.titre, texte: texte ? maj(texte) : null, preuve: { source: x.source === "RNE" ? "Registre national des entreprises" : "BODACC", texte: x.reference, url: x.urlSource, le: versJour(x.date), vuLe: null }, significative: JURIDIQUE.has(x.categorie ?? "") || SIGNIFICATIVES.test(texte ?? "") });
+  }
+  // Le registre et le BODACC annoncent souvent la même décision, à quelques
+  // semaines près. Celle qui est déjà racontée ne l'est pas deux fois.
+  for (const a of actes) {
+    const nouvelles = a.nature.split(", ").filter((n) => !etapes.some((x) => (x.texte ?? "").toLowerCase().includes(n) && Math.abs(ecartJours(x.le, a.le)) <= 120));
+    if (nouvelles.length) etapes.push({ le: a.le, famille: "registre", titre: "Acte déposé au registre", texte: maj(nouvelles.join(", ")), preuve: { source: "Registre national des entreprises", texte: `Dépôt ${a.id}`, url: `https://data.inpi.fr/entreprises/${e.siren}`, le: a.le, vuLe: null }, significative: false });
   }
   const insee = (le: Jour, titre: string, famille: string): Etape => ({ le, famille, titre, texte: null, preuve: { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le, vuLe: null }, significative: false });
   const creation = versJour(e.dateImmatriculation);
@@ -283,6 +302,7 @@ function sourcesCitees(c: ContenuEntreprise, d: DonneesEntreprise): SourceCitee[
   const lot = (...noms: string[]): Jour | null => noms.map((n) => versJour(d.sourcesLe.get(n))).filter((x): x is Jour => x !== null).sort().at(-1) ?? null;
   const sources: SourceCitee[] = [{ nom: "Sirene (Insee)", objet: "identité, activité, établissements", url: "https://www.sirene.fr/", vuLe: c.identite.etatVuLe }];
   if (d.annonces.length || d.anciensEvenements.some((x) => x.source === "BODACC")) sources.push({ nom: "BODACC (DILA)", objet: "annonces légales, dépôts de comptes", url: "https://www.bodacc.fr/", vuLe: lot("bodacc") ?? versJour(d.e.syncBodacc) });
+  if (d.faitsDuRegistre.length) sources.push({ nom: "Registre national des entreprises (INPI)", objet: "activité déclarée, capital, actes déposés", url: `https://data.inpi.fr/entreprises/${c.identite.siren}`, vuLe: lireRegistre(d.faitsDuRegistre).vuLe });
   if (c.finances?.dernierChiffre) sources.push({ nom: "Comptes annuels (INPI)", objet: "montants des exercices publiés", url: `https://data.inpi.fr/entreprises/${c.identite.siren}`, vuLe: c.finances.dernierChiffre.montantsLe });
   const parSite = new Map<string, Jour | null>();
   for (const x of c.contacts) parSite.set(x.domaine, [parSite.get(x.domaine) ?? "", x.verifieLe].sort().at(-1)!);

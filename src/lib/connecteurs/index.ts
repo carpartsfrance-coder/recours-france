@@ -19,6 +19,8 @@ import { comptesPublies } from "./comptes";
 import { mediateursOfficiels } from "./mediateurs";
 import { rappelconso } from "./rappelconso";
 import { COLONNES_RGE, rge } from "./rge";
+import { rne } from "./rne";
+import { aDemander, lireAuRegistre, rneConfigure } from "./rne-api";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
 
@@ -28,6 +30,8 @@ export type Arrivage = {
   url: string | null;
   attendues: number | null;
   fenetre: { debut: Date; fin: Date } | null;
+  /** Ce qu'une personne doit savoir : lecture arrêtée en route, quota atteint. */
+  note?: string | null;
 };
 export type OptionsArrivage = {
   aujourdhui: Jour;
@@ -182,6 +186,18 @@ export const SOURCES: Record<string, Source> = {
     connecteur: mediateursOfficiels as never, editeur: "CECMC, ministère de l’Économie", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
     page: "https://data.economie.gouv.fr/explore/dataset/mediation-consommation-annuaire-des-mediateurs/",
     obtenir: jeuEntier("mediateurs-cecmc", () => variable("MEDIATEURS_DATASET_URL", baseEconomie("mediation-consommation-annuaire-des-mediateurs"))),
+  },
+  rne: {
+    connecteur: rne as never, editeur: "INPI", licence: "Licence de réutilisation des données du RNE", cadence: "quotidienne", toleranceJours: 30,
+    page: "https://data.inpi.fr/", aConfirmer: "compte gratuit à créer (INPI_USERNAME, INPI_PASSWORD) ; rubrique des noms de domaine et comptes simplifiés, non vus sur un vrai dépôt",
+    async obtenir(client, o) {
+      if (!rneConfigure()) throw new Error("INPI_USERNAME et INPI_PASSWORD absents : créer un compte gratuit sur data.inpi.fr");
+      const sirens = await aDemander(client, Math.min(Number(process.env.RNE_PAR_NUIT) || 3_000, 4_800));
+      if (sirens.length === 0) return [];
+      const { chemin, lues, arret } = await lireAuRegistre(sirens, path.join(o.dossier, "rne"), o.aujourdhui, o);
+      if (lues === 0) throw new Error(arret ?? "le registre n’a rien rendu");
+      return [{ chemin, millesime: `jour-${o.aujourdhui}`, url: null, attendues: lues, fenetre: null, note: arret && `lecture arrêtée après ${lues} sociétés : ${arret}` }];
+    },
   },
   rappelconso: {
     connecteur: rappelconso as never, editeur: "DGCCRF", licence: "Licence ouverte 2.0", cadence: "quotidienne", toleranceJours: 7,

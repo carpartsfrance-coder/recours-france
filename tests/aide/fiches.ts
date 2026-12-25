@@ -17,7 +17,7 @@ export function entreprise(plus: Partial<DonneesEntreprise> = {}, champs: Partia
       etatAdministratif: "ACTIVE", nombreEtablissements: 1, nombreEtablissementsOuverts: 1, urlCgv: null, mediationDeclaree: null, mediateur: null, mediateurAdhesionDepuis: null, syncSirene: j("2026-12-01"), sireneTraiteLe: j("2026-11-28"), syncBodacc: null, boutiques: [], statutDiffusion: "O", ...champs,
     } as unknown as DonneesEntreprise["e"],
     restrictions: LIBRE, origine: { signalements: 0, decisions: 0, comptes: 0, evenements: 0, rattachee: true },
-    etablissements: [], siretsMasques: new Set(), exercices: [], anciensComptes: [], annonces: [], anciensEvenements: [], procedures: [], relations: [], canaux: [], designations: [], conditions: [], faitsDesSites: [], corrections: [], enControle: [],
+    etablissements: [], siretsMasques: new Set(), exercices: [], anciensComptes: [], annonces: [], anciensEvenements: [], procedures: [], relations: [], canaux: [], designations: [], conditions: [], faitsDesSites: [], faitsDuRegistre: [], corrections: [], enControle: [],
     qualifications: [], rappels: [], decisions: [], sanctions: [], dossiers: [], groupes: [], homonymes: [], boutiques: new Map(), societes: new Map(), sourcesLe: new Map(), ...plus,
   };
 }

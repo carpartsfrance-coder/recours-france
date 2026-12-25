@@ -56,6 +56,7 @@ export const ETAPES: Etape[] = [
           const arrivages = await s.obtenir(c.client, { aujourdhui: c.aujourdhui, dossier: c.dossier });
           if (arrivages.length === 0) c.dire(`    ${nom} : rien de neuf`);
           for (const a of arrivages) {
+            if (a.note) c.dire(`    ${nom} : ${a.note}`);
             const { lot, dejaApplique } = await importer(c.client, s.connecteur, a.chemin, { millesime: a.millesime, attendues: a.attendues, fenetre: a.fenetre, url: a.url });
             traites += lot.creees + lot.modifiees;
             c.dire(`    ${nom} : ${dejaApplique ? "déjà appliqué" : `${nf(lot.lues)} lignes, ${nf(lot.creees)} créées, ${nf(lot.modifiees)} modifiées`}`);

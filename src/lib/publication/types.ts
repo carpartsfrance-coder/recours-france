@@ -169,6 +169,8 @@ export type ContenuEntreprise = Commun & {
     formeJuridique: string | null;
     categorieJuridique: string | null;
     activite: string | null;
+    /** L'activité avec les mots de l'entreprise, telle qu'elle l'a déclarée au registre. */
+    activiteDeclaree: string | null;
     naf: string | null;
     nomenclature: string;
     naf25: string | null;
@@ -184,7 +186,9 @@ export type ContenuEntreprise = Commun & {
     etatVuLe: Jour | null;
     effectif: string | null;
     capital: number | null;
+    capitalVariable: boolean;
     devise: string | null;
+    immatriculation: { registre: string | null; le: Jour } | null;
     tva: string | null;
     greffe: string | null;
   };

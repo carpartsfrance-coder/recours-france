@@ -30,8 +30,9 @@ export type ComptesPublies = {
   ratios: Record<string, number> | null;
 };
 
-const TYPES: Record<string, [ComptesPublies["perimetre"], string]> = {
-  C: ["SOCIAL", "COMPLET"], S: ["SOCIAL", "SIMPLIFIE"], K: ["CONSOLIDE", "CONSOLIDE"], B: ["SOCIAL", "BANQUE"], A: ["SOCIAL", "ASSURANCE"],
+/** Codes de bilan de l'INPI, communs aux ratios et au registre. */
+export const TYPES_BILAN: Record<string, [ComptesPublies["perimetre"], string]> = {
+  C: ["SOCIAL", "COMPLET"], S: ["SOCIAL", "SIMPLIFIE"], K: ["CONSOLIDE", "CONSOLIDE"], B: ["SOCIAL", "BANQUE"], A: ["SOCIAL", "ASSURANCE"], AC: ["SOCIAL", "ASSURANCE"], CA: ["SOCIAL", "COMPLET"], SA: ["SOCIAL", "SIMPLIFIE"],
 };
 
 /** « 1 234,5 », « 1234.5 », vide. Une valeur illisible n'est pas zéro. */
@@ -59,7 +60,7 @@ export const comptesPublies: Connecteur<ComptesPublies> = {
     const cloture = jourValide(b.v("date_cloture_exercice"));
     if (!cloture) return { rejet: "date de clôture illisible" };
     if (cloture > new Date().toISOString().slice(0, 10)) return { rejet: "clôture dans le futur" };
-    const type = TYPES[b.v("type_bilan").toUpperCase()];
+    const type = TYPES_BILAN[b.v("type_bilan").toUpperCase()];
     if (!type) return { rejet: "type de bilan inconnu" };
     const c = b.v("confidentiality").toLowerCase();
     const confidentialite = /public/.test(c) && !/partiel/.test(c) ? "PUBLIC" : /partiel/.test(c) ? "RESULTAT_CONFIDENTIEL" : /confiden/.test(c) ? "CONFIDENTIEL" : c === "" ? "PUBLIC" : "INCONNUE";
@@ -96,6 +97,10 @@ export const comptesPublies: Connecteur<ComptesPublies> = {
           ratios: "jsonb", sourceMontants: "text", montantsRef: "text", montantsLe: "timestamp", lotMontantsId: "text",
         },
         suivi: ["montantsLe", "lotMontantsId", "montantsRef"],
+        // Le registre, lu société par société, prime sur ce fichier qui en est
+        // tiré : ses montants restent, et ce qu'il tient confidentiel aussi.
+        proteger: { colonnes: ["typeBilan", "confidentialite", "chiffreAffaires", "resultatExploitation", "resultatNet", "sourceMontants", "montantsRef", "montantsLe", "lotMontantsId"], si: `"ExerciceComptable"."montantsRef" LIKE 'RNE %'` },
+        condition: `NOT ("ExerciceComptable"."depotLe" IS NOT NULL AND "ExerciceComptable".confidentialite IN ('CONFIDENTIEL', 'RESULTAT_CONFIDENTIEL'))`,
         calculees: { id: `'c' || md5('exercice:' || s.siren || s."dateCloture" || s.perimetre)` },
         aChaqueFois: { verifieLe: "now()" },
         retour: "siren",

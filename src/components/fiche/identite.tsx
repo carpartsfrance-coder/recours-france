@@ -19,11 +19,13 @@ function lignes(c: ContenuEntreprise): Ligne[] {
     i.tva ? { k: "TVA", v: i.tva, copie: { valeur: i.tva, libelle: "le numéro de TVA" } } : null,
     i.adresse ? { k: "Siège", v: i.adresse, copie: { valeur: `${c.raisonSociale ?? c.nom}, ${i.adresse}`, libelle: "l’adresse" } } : i.adresseMasquee ? { k: "Siège", v: i.commune ?? "Adresse non diffusée", note: "L’adresse complète n’est pas diffusée, à la demande de l’entreprise." } : i.commune ? { k: "Siège", v: i.commune } : null,
     i.activite ? { k: "Activité", v: i.activite, note: [i.naf ? `code ${i.naf}` : null, i.naf25 ? `nouveau code 2025 : ${i.naf25}` : null].filter(Boolean).join(", ") || undefined } : null,
+    i.activiteDeclaree ? { k: "Activité déclarée", v: i.activiteDeclaree, note: "dans ses propres mots, au registre national des entreprises" } : null,
     i.formeJuridique ? { k: "Forme", v: i.formeJuridique } : null,
     i.creeeLe ? { k: "Création", v: jourLong(i.creeeLe) } : null,
+    i.immatriculation ? { k: "Immatriculation", v: `${jourLong(i.immatriculation.le)}${i.immatriculation.registre ? `, au ${i.immatriculation.registre}` : ""}` } : null,
     { k: "État", v: i.active ? "En activité" : i.cesseeLe ? `Fermée depuis le ${jourLong(i.cesseeLe)}` : "Fermée", note: i.etatVuLe ? `selon Sirene, le ${jourLong(i.etatVuLe)}` : undefined },
     i.effectif ? { k: "Effectif", v: i.effectif } : null,
-    i.capital ? { k: "Capital", v: formatMontant(i.capital, i.devise && i.devise !== "EUR" ? i.devise : "€") } : null,
+    i.capital ? { k: "Capital", v: formatMontant(i.capital, i.devise && i.devise !== "EUR" ? i.devise : "€"), note: i.capitalVariable ? "capital variable : ce montant peut changer sans formalité" : undefined } : null,
     i.greffe ? { k: "Greffe", v: i.greffe } : null,
   ];
   return l.filter((x): x is Ligne => x !== null);

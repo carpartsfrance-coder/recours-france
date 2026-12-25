@@ -50,6 +50,8 @@ export type DonneesEntreprise = {
   designations: Designation[];
   conditions: VersionCgv[];
   faitsDesSites: Fait[];
+  /** Ce que l'entreprise a déclaré au registre national. */
+  faitsDuRegistre: Fait[];
   corrections: Fait[];
   enControle: EnControle[];
   qualifications: Qualification[];
@@ -182,7 +184,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     client.evenement.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 60 * ids.length }),
     client.procedureCollective.findMany({ where: { siren: { in: cles } }, orderBy: { derniereEtapeLe: "desc" } }),
     client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
-    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE", remplaceLe: null } }),
+    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, remplaceLe: null, OR: [{ source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE" }, { source: "RNE", etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } }] } }),
     client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
     rappelsDe(client, "ENTREPRISE", cles),
     client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
@@ -242,7 +244,8 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     const pour = new Set([r.versType === "ENTREPRISE" ? r.versCle : "", r.deType === "ENTREPRISE" ? r.deCle : "", ...(r.deType === "DOMAINE" && !r.au ? (anciensDe.get(r.deCle) ?? []) : [])]);
     for (const s of pour) relationsPar.get(s)?.push(r);
   }
-  const correctionsPar = regrouper(corrections, (x) => x.sujetCle);
+  const correctionsPar = regrouper(corrections.filter((x) => x.source !== "RNE"), (x) => x.sujetCle);
+  const registrePar = regrouper(corrections.filter((x) => x.source === "RNE"), (x) => x.sujetCle);
   const qualificationsPar = parSiren(qualifications);
   const decisionsPar = parEntreprise(decisions);
   const sanctionsPar = parSiren(sanctions);
@@ -273,6 +276,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
       conditions: conditions.filter((c) => tenus.has(c.domaine)),
       faitsDesSites: faitsDesSites.filter((f) => tenus.has(f.sujetCle)),
       corrections: correctionsPar.get(e.siren) ?? [],
+      faitsDuRegistre: registrePar.get(e.siren) ?? [],
       enControle: enControle.filter((v) => (v.sujetType === "ENTREPRISE" ? v.sujetCle === e.siren : siens.has(v.sujetCle))),
       qualifications: qualificationsPar.get(e.siren) ?? [],
       rappels: rappels.get(e.siren) ?? [],

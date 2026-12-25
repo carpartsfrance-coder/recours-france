@@ -197,13 +197,29 @@ const sansTirets = (b: string, p: string, n: number): string => `${b}${p}${n}`;
 const MODIFICATIONS: [RegExp, string][] = [
   [/denomination/, "changement de dénomination"], [/transfert|siege social/, "transfert du siège"], [/nom commercial|enseigne/, "changement de nom commercial"],
   [/dissolution/, "dissolution"], [/liquidation amiable|cloture de la liquidation/, "liquidation amiable"], [/fusion|transmission universelle|apport partiel/, "fusion ou transmission de patrimoine"],
-  [/activite/, "modification de l’activité"], [/capital/, "modification du capital"], [/forme juridique/, "changement de forme juridique"],
+  [/activite|objet social/, "modification de l’activité"], [/capital/, "modification du capital"], [/forme juridique/, "changement de forme juridique"],
   [/administration|gerant|president|directeur|commissaire/, "changement de dirigeants"],
+];
+/**
+ * Des tournures où « dissolution », « activité » ou « capital » annoncent autre
+ * chose : une société qui décide de ne pas se dissoudre ne se dissout pas.
+ * `null` : la phrase ne dit rien d'assez sûr pour être résumée.
+ */
+const TOURNURES: [RegExp, string | null][] = [
+  [/malgre[^.;]*(moitie|pertes?\b|actif net|capitaux propres)|\b(non|ne pas|pas lieu a|sans)[ -](la |une )?(dissolution|dissoudre)/, "poursuite de l’activité malgré des capitaux propres inférieurs à la moitié du capital"],
+  [/reconstitution[^.;]*(actif net|capitaux propres)/, "reconstitution des capitaux propres"],
+  [/(annulation|revocation|retractation)[^.;]{0,40}dissolution/, "annulation de la dissolution"],
+  [/reprise[^.;]{0,30}activite/, "reprise de l’activité"], [/mise en sommeil/, "mise en sommeil"], [/cessation[^.;]*activite/, null],
 ];
 export function resumerModification(texte: string | null): string | null {
   if (!texte) return null;
-  const t = plat(texte);
-  const vues = MODIFICATIONS.filter(([m]) => m.test(t)).map(([, l]) => l);
+  const particulieres = new Set<string>();
+  const reste = plat(texte).split(/[.;]/).filter((phrase) => {
+    const t = TOURNURES.find(([m]) => m.test(phrase));
+    if (t?.[1]) particulieres.add(t[1]);
+    return !t;
+  }).join(" ; ");
+  const vues = [...particulieres, ...MODIFICATIONS.filter(([m]) => m.test(reste)).map(([, l]) => l)];
   return vues.length ? [...new Set(vues)].slice(0, 4).join(", ") : null;
 }
 
@@ -351,6 +367,7 @@ export async function deduire(tx: Tx, sirens: string[], lotId: string | null) {
           publicationLe: "date", depotReference: "text", depotUrl: "text", depotAnnule: "boolean", lotDepotId: "text",
         },
         suivi: ["lotDepotId", "depotUrl"],
+        proteger: { colonnes: ["confidentialite"], si: `"ExerciceComptable"."depotLe" IS NOT NULL` },
         creation: ["typeBilan"],
         calculees: { id: `'c' || md5('exercice:' || s.siren || s."dateCloture" || s.perimetre)` },
         aChaqueFois: { verifieLe: "now()" },

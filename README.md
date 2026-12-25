@@ -132,7 +132,7 @@ reproduit en CSS natif (`globals.css`), sans arrondi, sans ombre, sans dégradé
 | --- | --- | --- | --- |
 | API Recherche d'entreprises (DINUM/Insee) | identité, activité, siège, effectifs, dirigeants, comptes agrégés | non | quotidienne |
 | API Sirene 3.11 (Insee) | liste complète des établissements, état administratif | `SIRENE_API_KEY` | quotidienne |
-| API RNE (INPI) | capital, dirigeants, greffe, actes déposés | `INPI_USERNAME` / `INPI_PASSWORD` | quotidienne |
+| API RNE (INPI) | capital, activité déclarée, immatriculation, actes et comptes déposés (aucun nom de dirigeant) | `INPI_USERNAME` / `INPI_PASSWORD` | quotidienne, 3 000 sociétés par nuit |
 | BODACC (DILA) | dépôts de comptes, modifications, procédures collectives | non | quotidienne |
 | Annuaire des médiateurs (CECMC) | médiateur compétent | non | mensuelle |
 | Site officiel de l'entreprise | URL, email et téléphone du SAV, CGV, contact, mention de médiation | non | à la synchronisation |
