@@ -16,11 +16,13 @@ import type { Connecteur } from "../collecte/import";
 import { lireJson, ressourceDataGouv, telecharger, type OptionsTelechargement } from "../collecte/telecharger";
 import { bodacc, fenetreBodacc } from "./bodacc";
 import { comptesPublies } from "./comptes";
+import { dgccrf } from "./dgccrf";
 import { mediateursOfficiels } from "./mediateurs";
 import { rappelconso } from "./rappelconso";
 import { COLONNES_RGE, rge } from "./rge";
 import { rne } from "./rne";
 import { aDemander, lireAuRegistre, rneConfigure } from "./rne-api";
+import { COLONNES_SIGNALCONSO, signalconso } from "./signalconso";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
 
@@ -84,13 +86,14 @@ const joursSirene = (quoi: "siren" | "siret", nom: string) => async (client: Pri
 };
 
 /** Interrogation d'un jeu Opendatasoft, avec le nombre de lignes annoncé par la source. */
-export async function exporterJeu(base: string, dossier: string, nom: string, filtre: string | null, o: Pick<OptionsArrivage, "surProgression"> = {}) {
+export async function exporterJeu(base: string, dossier: string, nom: string, filtre: string | null, o: Pick<OptionsArrivage, "surProgression"> & { colonnes?: string[] } = {}) {
   const compte = new URL(`${base}/records`);
   compte.searchParams.set("limit", "0");
   if (filtre) compte.searchParams.set("where", filtre);
   const { total_count } = await lireJson<{ total_count: number }>(compte.toString());
   const u = new URL(`${base}/exports/jsonl`);
   if (filtre) u.searchParams.set("where", filtre);
+  if (o.colonnes) u.searchParams.set("select", o.colonnes.join(","));
   u.searchParams.set("timezone", "Europe/Paris");
   if (total_count === 0) return { chemin: null, attendues: 0, url: u.toString() };
   const t = await telecharger(u.toString(), { dossier, nom: `${nom}.jsonl`, surProgression: o.surProgression });
@@ -105,10 +108,11 @@ export async function etatJeu(base: string): Promise<{ le: string | null; lignes
 }
 
 /** Un jeu repris en entier : inutile de le télécharger s'il n'a pas changé depuis la dernière fois. */
-const jeuEntier = (nom: string, base: () => string) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+const jeuEntier = (nom: string, base: () => string, { colonnes, jours }: { colonnes?: string[]; jours?: number } = {}) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+  if (jours && (await tropTot(client, nom, jours))) return [];
   const millesime = (await etatJeu(base())).le ?? o.aujourdhui;
   if (await dejaPris(client, nom, millesime)) return [];
-  const r = await exporterJeu(base(), path.join(o.dossier, nom), millesime, null, o);
+  const r = await exporterJeu(base(), path.join(o.dossier, nom), millesime, null, { surProgression: o.surProgression, colonnes });
   return r.chemin ? [{ chemin: r.chemin, millesime, url: r.url, attendues: r.attendues, fenetre: null }] : [];
 };
 
@@ -204,6 +208,15 @@ export const SOURCES: Record<string, Source> = {
     page: "https://www.data.gouv.fr/datasets/rappelconso-v2-rappels-de-produits/",
     aConfirmer: "noms des colonnes distributeurs, gtin et date de fin de procédure, et du jeu « gtin-espaces »",
     obtenir: jeuEntier("rappelconso", () => variable("RAPPELCONSO_DATASET_URL", baseEconomie("rappelconso-v2-gtin-espaces"))),
+  },
+  signalconso: {
+    connecteur: signalconso as never, editeur: "DGCCRF", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 75,
+    page: "https://www.data.gouv.fr/datasets/signalconso", aConfirmer: "noms des colonnes et forme des sous-catégories",
+    obtenir: jeuEntier("signalconso", () => variable("SIGNALCONSO_DATASET_URL", baseEconomie("signalconso")), { colonnes: COLONNES_SIGNALCONSO, jours: 27 }),
+  },
+  dgccrf: {
+    connecteur: dgccrf as never, editeur: "DGCCRF", licence: "Informations publiques, chaque publication citée et liée", cadence: "mensuelle", toleranceJours: 45,
+    page: "https://www.economie.gouv.fr/dgccrf/laction-de-la-dgccrf/injonctions-et-sanctions", aConfirmer: "aucun fichier public connu : liste tenue à la main, chaque décision validée par une personne",
   },
 };
 

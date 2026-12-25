@@ -108,7 +108,8 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
   const qualifications = toutesQualifications.slice(0, QUALIFICATIONS_MAX);
   const { rappels, rappelsAutres } = rappelsPublics(d.rappels);
   const decisions = d.decisions.flatMap(decisionPublique).slice(0, 10);
-  const sanctions = d.sanctions.filter((s) => !s.finLe || versJour(s.finLe)! >= aujourdhui).map((s): DecisionPublique => ({ le: versJour(s.dateDecision ?? s.publieeLe), juridiction: s.source, objet: s.objet, role: s.portee ?? "entreprise visée", issue: s.type, url: s.url, suites: s.suites }));
+  const sanctions = d.sanctions.filter((s) => !s.finLe || versJour(s.finLe)! >= aujourdhui).map((s): DecisionPublique => ({ le: versJour(s.dateDecision ?? s.publieeLe), juridiction: s.source, objet: s.objet, role: "est visée par cette décision", issue: s.type, url: s.url,
+    suites: [s.portee ? `Portée : ${s.portee.replace(/\.$/, "")}.` : null, s.suites, s.finLe ? `Publication officielle jusqu’au ${jourLong(versJour(s.finLe))}.` : null].filter(Boolean).join(" ") || null }));
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
   const chronologie = composerChronologie(d, annonces, anciens, e, successions, registre.actes);
 

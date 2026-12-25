@@ -41,7 +41,9 @@ export async function ouvrirVerification(client: Client, q: Question): Promise<b
     await client.verification.update({ where: { id: deja.id }, data: contenu });
     return false;
   }
-  if (JSON.stringify(deja.valeurProposee ?? null) === JSON.stringify(JSON.parse(JSON.stringify(q.proposee ?? null)))) return false;
+  // Fermée par la machine parce que la source s'était tue : personne n'a tranché.
+  const sansReponse = deja.etat === "EXPIREE" && !deja.traitePar;
+  if (!sansReponse && JSON.stringify(deja.valeurProposee ?? null) === JSON.stringify(JSON.parse(JSON.stringify(q.proposee ?? null)))) return false;
   await client.verification.update({ where: { id: deja.id }, data: { ...contenu, etat: "OUVERTE", traiteLe: null, traitePar: null } });
   return true;
 }

@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import { laPageDe, leLieu, metaListe, numeroDe, propositionDe, redresserVers, secteurDe, type Recherche } from "@/components/annuaire/lecture";
 import { ChercherIci, GuidesDuSecteur, Lieux, ListeFiches, PageAnnuaire, Perimetre, PiedDeListe, Selection } from "@/components/annuaire/listes";
 import { Pagination } from "@/components/annuaire/pagination";
+import { Tendance } from "@/components/annuaire/tendance";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { DEPARTEMENTS, cheminDepartement, cheminSecteur, libelleSecteur } from "@/lib/maillage";
 import { cheminBoutiques, lesDepartements } from "@/lib/publication/annuaire";
 import { demarchesDuSecteur, lireSelections } from "@/lib/publication/selections";
 import { SECTEURS_VOISINS } from "@/lib/referentiels/voisinage";
+import { tendanceDuSecteur } from "@/lib/tendances";
 import { typo } from "@/lib/typographie";
 
 /**
@@ -43,7 +45,9 @@ export default async function Secteur({ params, searchParams }: Props) {
   if (!liste) notFound();
   const libelle = libelleSecteur(code);
   const premiere = page === 1;
-  const [departements, boutiques, selections] = await Promise.all([lesDepartements(prisma, code), leLieu(cheminBoutiques(code)), lireSelections(prisma, premiere ? [demarchesDuSecteur(code)] : [])]);
+  const [departements, boutiques, selections, tendance] = await Promise.all([
+    lesDepartements(prisma, code), leLieu(cheminBoutiques(code)), lireSelections(prisma, premiere ? [demarchesDuSecteur(code)] : []), premiere ? tendanceDuSecteur(prisma, code) : null,
+  ]);
   // Avant le premier calcul de nuit, les départements sont montrés sans nombre.
   const liens = departements.length
     ? departements.map((l) => ({ chemin: l.chemin, libelle: `${l.libelle} (${l.departement})`, nombre: l.proposees }))
@@ -66,6 +70,7 @@ export default async function Secteur({ params, searchParams }: Props) {
           <Pagination chemin={chemin} page={page} pages={liste.pages} quoi={libelle} />
         </section>
       ) : null}
+      <Tendance t={tendance} />
       <div className="rfa-suite">
         <Lieux
           titre="Secteurs proches"
