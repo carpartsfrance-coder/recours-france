@@ -1,0 +1,2155 @@
+{
+ "base": "http://localhost:3300",
+ "releveLe": "2026-12-25T16:58:51.736Z",
+ "pages": [
+  {
+   "chemin": "/",
+   "pourquoi": "accueil",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Un problème avec une entreprise ? Signalez votre litige gratuitement."
+     ],
+     "mots": 442,
+     "liens": 33,
+     "ldInvalides": 0,
+     "octets": 49092,
+     "ms": 209
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Un problème avec une entreprise ? Signalez votre litige gratuitement."
+     ],
+     "mots": 442,
+     "liens": 33,
+     "ldInvalides": 0,
+     "octets": 49092,
+     "ms": 27
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Un problème avec une entreprise ? Signalez votre litige gratuitement."
+     ],
+     "mots": 442,
+     "liens": 33,
+     "ldInvalides": 0,
+     "octets": 48828,
+     "ms": 21
+    }
+   },
+   "liensFiches": 0,
+   "liensFichesDistincts": 0
+  },
+  {
+   "chemin": "/entreprises/allopneus-327125878",
+   "pourquoi": "cas réel : dépôt affiché à zéro, motifs de chantier",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ALLOPNEUS (Aix-en-Provence) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ALLOPNEUS"
+     ],
+     "mots": 708,
+     "liens": 58,
+     "ldInvalides": 0,
+     "octets": 107349,
+     "ms": 113
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ALLOPNEUS (Aix-en-Provence) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ALLOPNEUS"
+     ],
+     "mots": 708,
+     "liens": 58,
+     "ldInvalides": 0,
+     "octets": 107349,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ALLOPNEUS (Aix-en-Provence) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ALLOPNEUS"
+     ],
+     "mots": 708,
+     "liens": 58,
+     "ldInvalides": 0,
+     "octets": 107349,
+     "ms": 13
+    }
+   },
+   "liensFiches": 16,
+   "liensFichesDistincts": 16
+  },
+  {
+   "chemin": "/boutiques/allopneus-com",
+   "pourquoi": "cas réel : boutique sans contact",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Allopneus.com : société exploitante et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/boutiques/allopneus-com",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Avis sur Allopneus.com : litiges et signalements publiés"
+     ],
+     "mots": 593,
+     "liens": 55,
+     "ldInvalides": 0,
+     "octets": 108133,
+     "ms": 54
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Allopneus.com : société exploitante et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/boutiques/allopneus-com",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Avis sur Allopneus.com : litiges et signalements publiés"
+     ],
+     "mots": 593,
+     "liens": 55,
+     "ldInvalides": 0,
+     "octets": 108133,
+     "ms": 36
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Allopneus.com : société exploitante et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/boutiques/allopneus-com",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Avis sur Allopneus.com : litiges et signalements publiés"
+     ],
+     "mots": 593,
+     "liens": 55,
+     "ldInvalides": 0,
+     "octets": 107869,
+     "ms": 38
+    }
+   },
+   "liensFiches": 1,
+   "liensFichesDistincts": 1
+  },
+  {
+   "chemin": "/entreprises/fnac-darty-055800296",
+   "pourquoi": "cas réel : SIREN commençant par zéro",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "FNAC DARTY (Ivry-sur-Seine) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/fnac-darty-055800296",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "FNAC DARTY"
+     ],
+     "mots": 703,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 104506,
+     "ms": 57
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "FNAC DARTY (Ivry-sur-Seine) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/fnac-darty-055800296",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "FNAC DARTY"
+     ],
+     "mots": 703,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 104506,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "FNAC DARTY (Ivry-sur-Seine) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/fnac-darty-055800296",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "FNAC DARTY"
+     ],
+     "mots": 703,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 104506,
+     "ms": 21
+    }
+   },
+   "liensFiches": 11,
+   "liensFichesDistincts": 11
+  },
+  {
+   "chemin": "/entreprises/darty-grand-est-303376586",
+   "pourquoi": "cas réel : un dépôt ancien",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DARTY GRAND EST : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/darty-grand-est-303376586",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "DARTY GRAND EST"
+     ],
+     "mots": 631,
+     "liens": 39,
+     "ldInvalides": 0,
+     "octets": 94060,
+     "ms": 58
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DARTY GRAND EST : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/darty-grand-est-303376586",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "DARTY GRAND EST"
+     ],
+     "mots": 631,
+     "liens": 39,
+     "ldInvalides": 0,
+     "octets": 94060,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DARTY GRAND EST : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/darty-grand-est-303376586",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "DARTY GRAND EST"
+     ],
+     "mots": 631,
+     "liens": 39,
+     "ldInvalides": 0,
+     "octets": 94060,
+     "ms": 9
+    }
+   },
+   "liensFiches": 0,
+   "liensFichesDistincts": 0
+  },
+  {
+   "chemin": "/entreprises/cdiscount-424059822",
+   "pourquoi": "cas réel : plusieurs exercices déjà affichés",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CDISCOUNT (Bordeaux) : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/cdiscount-424059822",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "CDISCOUNT"
+     ],
+     "mots": 678,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 103503,
+     "ms": 72
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CDISCOUNT (Bordeaux) : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/cdiscount-424059822",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "CDISCOUNT"
+     ],
+     "mots": 678,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 103503,
+     "ms": 12
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CDISCOUNT (Bordeaux) : comptes, publications et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/cdiscount-424059822",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "CDISCOUNT"
+     ],
+     "mots": 678,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 103503,
+     "ms": 7
+    }
+   },
+   "liensFiches": 11,
+   "liensFichesDistincts": 11
+  },
+  {
+   "chemin": "/entreprises/atlas-820829919",
+   "pourquoi": "cas réel : clics puis noindex",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ATLAS : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/atlas-820829919",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ATLAS"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96033,
+     "ms": 49
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ATLAS : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/atlas-820829919",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ATLAS"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96033,
+     "ms": 7
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ATLAS : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/atlas-820829919",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ATLAS"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96033,
+     "ms": 9
+    }
+   },
+   "liensFiches": 3,
+   "liensFichesDistincts": 3
+  },
+  {
+   "chemin": "/entreprises/capillum-850243015",
+   "pourquoi": "cas réel : clics puis noindex",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CAPILLUM : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/capillum-850243015",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "CAPILLUM"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96228,
+     "ms": 44
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CAPILLUM : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/capillum-850243015",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "CAPILLUM"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96228,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "CAPILLUM : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/capillum-850243015",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "CAPILLUM"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96228,
+     "ms": 8
+    }
+   },
+   "liensFiches": 3,
+   "liensFichesDistincts": 3
+  },
+  {
+   "chemin": "/entreprises/ygonnin-533188470",
+   "pourquoi": "cas réel : admissible en direct, absente de l'index",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "YGONNIN : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ygonnin-533188470",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "YGONNIN"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96163,
+     "ms": 42
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "YGONNIN : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ygonnin-533188470",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "YGONNIN"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96163,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "YGONNIN : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ygonnin-533188470",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "YGONNIN"
+     ],
+     "mots": 644,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96163,
+     "ms": 11
+    }
+   },
+   "liensFiches": 3,
+   "liensFichesDistincts": 3
+  },
+  {
+   "chemin": "/entreprises/design-appart-814669099",
+   "pourquoi": "cas réel : admissible en direct, absente de l'index",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DESIGN APPART : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/design-appart-814669099",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "DESIGN APPART"
+     ],
+     "mots": 650,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96579,
+     "ms": 49
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DESIGN APPART : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/design-appart-814669099",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "DESIGN APPART"
+     ],
+     "mots": 650,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96579,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "DESIGN APPART : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/design-appart-814669099",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "DESIGN APPART"
+     ],
+     "mots": 650,
+     "liens": 43,
+     "ldInvalides": 0,
+     "octets": 96579,
+     "ms": 9
+    }
+   },
+   "liensFiches": 3,
+   "liensFichesDistincts": 3
+  },
+  {
+   "chemin": "/entreprises/ass-corps-prefect-hauts-fonct-minist-int-390136208",
+   "pourquoi": "cas réel : 5xx, association",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ASS CORPS PREFECT HAUTS FONCT MINIST INT : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ass-corps-prefect-hauts-fonct-minist-int-390136208",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ASS CORPS PREFECT HAUTS FONCT MINIST INT"
+     ],
+     "mots": 726,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 106156,
+     "ms": 52
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ASS CORPS PREFECT HAUTS FONCT MINIST INT : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ass-corps-prefect-hauts-fonct-minist-int-390136208",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ASS CORPS PREFECT HAUTS FONCT MINIST INT"
+     ],
+     "mots": 726,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 106156,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "ASS CORPS PREFECT HAUTS FONCT MINIST INT : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/ass-corps-prefect-hauts-fonct-minist-int-390136208",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ASS CORPS PREFECT HAUTS FONCT MINIST INT"
+     ],
+     "mots": 726,
+     "liens": 53,
+     "ldInvalides": 0,
+     "octets": 106156,
+     "ms": 10
+    }
+   },
+   "liensFiches": 11,
+   "liensFichesDistincts": 11
+  },
+  {
+   "chemin": "/annuaire",
+   "pourquoi": "racine de l'annuaire",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises par secteur et par ville — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire par secteur"
+     ],
+     "mots": 169,
+     "liens": 47,
+     "ldInvalides": 0,
+     "octets": 40292,
+     "ms": 21
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises par secteur et par ville — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire par secteur"
+     ],
+     "mots": 169,
+     "liens": 47,
+     "ldInvalides": 0,
+     "octets": 40292,
+     "ms": 18
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises par secteur et par ville — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire par secteur"
+     ],
+     "mots": 169,
+     "liens": 47,
+     "ldInvalides": 0,
+     "octets": 40028,
+     "ms": 12
+    }
+   },
+   "liensFiches": 0,
+   "liensFichesDistincts": 0
+  },
+  {
+   "chemin": "/annuaire/automobile",
+   "pourquoi": "secteur",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues : entreprises et litiges déclarés — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues"
+     ],
+     "mots": 847,
+     "liens": 120,
+     "ldInvalides": 0,
+     "octets": 99098,
+     "ms": 38
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues : entreprises et litiges déclarés — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues"
+     ],
+     "mots": 847,
+     "liens": 120,
+     "ldInvalides": 0,
+     "octets": 99098,
+     "ms": 25
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues : entreprises et litiges déclarés — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues"
+     ],
+     "mots": 847,
+     "liens": 120,
+     "ldInvalides": 0,
+     "octets": 98834,
+     "ms": 32
+    }
+   },
+   "liensFiches": 60,
+   "liensFichesDistincts": 60
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone",
+   "pourquoi": "secteur et département",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues — Bouches-du-Rhône (13) — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues — Bouches-du-Rhône"
+     ],
+     "mots": 1020,
+     "liens": 118,
+     "ldInvalides": 0,
+     "octets": 101867,
+     "ms": 43
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues — Bouches-du-Rhône (13) — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues — Bouches-du-Rhône"
+     ],
+     "mots": 1020,
+     "liens": 118,
+     "ldInvalides": 0,
+     "octets": 101867,
+     "ms": 8
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues — Bouches-du-Rhône (13) — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Automobile et deux-roues — Bouches-du-Rhône"
+     ],
+     "mots": 1020,
+     "liens": 118,
+     "ldInvalides": 0,
+     "octets": 101867,
+     "ms": 7
+    }
+   },
+   "liensFiches": 80,
+   "liensFichesDistincts": 80
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/marseille",
+   "pourquoi": "cas réel : 3 781 entreprises annoncées",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 62
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 10
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/aix-en-provence",
+   "pourquoi": "cas réel : Aix",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aix-en-Provence : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aix-en-provence",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aix-en-Provence"
+     ],
+     "mots": 2097,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 142727,
+     "ms": 56
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aix-en-Provence : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aix-en-provence",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aix-en-Provence"
+     ],
+     "mots": 2097,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 142727,
+     "ms": 11
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aix-en-Provence : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aix-en-provence",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aix-en-Provence"
+     ],
+     "mots": 2097,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 142727,
+     "ms": 11
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/aubagne",
+   "pourquoi": "cas réel : Aubagne",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aubagne : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aubagne",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aubagne"
+     ],
+     "mots": 2107,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 143085,
+     "ms": 58
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aubagne : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aubagne",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aubagne"
+     ],
+     "mots": 2107,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 143085,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Aubagne : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/aubagne",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Aubagne"
+     ],
+     "mots": 2107,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 143085,
+     "ms": 10
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/autre/62-pas-de-calais/guines",
+   "pourquoi": "cas réel : 5xx puis noindex",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Autres activités à Guînes : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/autre/62-pas-de-calais/guines",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Autres activités à Guînes"
+     ],
+     "mots": 2128,
+     "liens": 158,
+     "ldInvalides": 0,
+     "octets": 140437,
+     "ms": 44
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Autres activités à Guînes : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/autre/62-pas-de-calais/guines",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Autres activités à Guînes"
+     ],
+     "mots": 2128,
+     "liens": 158,
+     "ldInvalides": 0,
+     "octets": 140437,
+     "ms": 11
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Autres activités à Guînes : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/autre/62-pas-de-calais/guines",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Autres activités à Guînes"
+     ],
+     "mots": 2128,
+     "liens": 158,
+     "ldInvalides": 0,
+     "octets": 140437,
+     "ms": 8
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/marseille?page=1",
+   "pourquoi": "première page écrite avec son numéro",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 8
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 9
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/marseille?page=2",
+   "pourquoi": "deuxième page",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 13
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 9
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 9
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/annuaire/automobile/13-bouches-du-rhone/marseille?page=9999",
+   "pourquoi": "page hors limites",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 9
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 10
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Automobile et deux-roues à Marseille : entreprises et litiges — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/annuaire/automobile/13-bouches-du-rhone/marseille",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Automobile et deux-roues à Marseille"
+     ],
+     "mots": 2072,
+     "liens": 160,
+     "ldInvalides": 0,
+     "octets": 141741,
+     "ms": 10
+    }
+   },
+   "liensFiches": 120,
+   "liensFichesDistincts": 120
+  },
+  {
+   "chemin": "/boutiques",
+   "pourquoi": "cas réel : quarante liens sans déclaration",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Boutiques en ligne : signaler un litige avec un site marchand — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Boutiques en ligne"
+     ],
+     "mots": 466,
+     "liens": 71,
+     "ldInvalides": 0,
+     "octets": 65248,
+     "ms": 23
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Boutiques en ligne : signaler un litige avec un site marchand — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Boutiques en ligne"
+     ],
+     "mots": 466,
+     "liens": 71,
+     "ldInvalides": 0,
+     "octets": 65248,
+     "ms": 24
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Boutiques en ligne : signaler un litige avec un site marchand — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Boutiques en ligne"
+     ],
+     "mots": 466,
+     "liens": 71,
+     "ldInvalides": 0,
+     "octets": 64984,
+     "ms": 22
+    }
+   },
+   "liensFiches": 40,
+   "liensFichesDistincts": 40
+  },
+  {
+   "chemin": "/entreprises",
+   "pourquoi": "recherche",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1353,
+     "liens": 111,
+     "ldInvalides": 0,
+     "octets": 171600,
+     "ms": 52
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1353,
+     "liens": 111,
+     "ldInvalides": 0,
+     "octets": 171600,
+     "ms": 35
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1353,
+     "liens": 111,
+     "ldInvalides": 0,
+     "octets": 171336,
+     "ms": 30
+    }
+   },
+   "liensFiches": 50,
+   "liensFichesDistincts": 25
+  },
+  {
+   "chemin": "/entreprises?q=atelier&tri=nom&page=3",
+   "pourquoi": "recherche paramétrée",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1444,
+     "liens": 112,
+     "ldInvalides": 0,
+     "octets": 174380,
+     "ms": 1921
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1444,
+     "liens": 112,
+     "ldInvalides": 0,
+     "octets": 174380,
+     "ms": 1887
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Annuaire des entreprises — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Annuaire des entreprises"
+     ],
+     "mots": 1444,
+     "liens": 112,
+     "ldInvalides": 0,
+     "octets": 174116,
+     "ms": 1906
+    }
+   },
+   "liensFiches": 50,
+   "liensFichesDistincts": 25
+  },
+  {
+   "chemin": "/entreprises/ancien-nom-327125878",
+   "pourquoi": "ancien slug",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 404,
+     "redirections": [
+      {
+       "statut": 307,
+       "vers": "http://localhost:3300/entreprises/allopneus-327125878,%20/entreprises/allopneus-327125878"
+      }
+     ],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "noindex | index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "Cette page n’existe pas"
+     ],
+     "mots": 32,
+     "liens": 33,
+     "ldInvalides": 0,
+     "octets": 27850,
+     "ms": 52
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [
+      {
+       "statut": 307,
+       "vers": "http://localhost:3300/entreprises/allopneus-327125878"
+      }
+     ],
+     "titre": "ALLOPNEUS (Aix-en-Provence) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ALLOPNEUS"
+     ],
+     "mots": 708,
+     "liens": 58,
+     "ldInvalides": 0,
+     "octets": 107349,
+     "ms": 14
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [
+      {
+       "statut": 307,
+       "vers": "http://localhost:3300/entreprises/allopneus-327125878"
+      }
+     ],
+     "titre": "ALLOPNEUS (Aix-en-Provence) : fiche entreprise et démarches — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": "http://localhost:3300/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
+     "canoniqueDansHead": true,
+     "robots": "noindex, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [
+      "ALLOPNEUS"
+     ],
+     "mots": 708,
+     "liens": 58,
+     "ldInvalides": 0,
+     "octets": 107349,
+     "ms": 15
+    }
+   },
+   "liensFiches": 16,
+   "liensFichesDistincts": 16
+  },
+  {
+   "chemin": "/entreprises/personne-111111111",
+   "pourquoi": "identifiant inconnu",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 500,
+     "redirections": [],
+     "titre": null,
+     "nbTitres": 0,
+     "titreDansHead": false,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": false,
+     "robots": null,
+     "robotsDansHead": false,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 21,
+     "ms": 1845
+    },
+    "googlebot": {
+     "statut": 500,
+     "redirections": [],
+     "titre": null,
+     "nbTitres": 0,
+     "titreDansHead": false,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": false,
+     "robots": null,
+     "robotsDansHead": false,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 21,
+     "ms": 1832
+    },
+    "inspection": {
+     "statut": 500,
+     "redirections": [],
+     "titre": null,
+     "nbTitres": 0,
+     "titreDansHead": false,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": false,
+     "robots": null,
+     "robotsDansHead": false,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 21,
+     "ms": 1833
+    }
+   },
+   "liensFiches": 0,
+   "liensFichesDistincts": 0
+  },
+  {
+   "chemin": "/entreprises/allopneus-327125878/dossiers",
+   "pourquoi": "sous-page des dossiers",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32424,
+     "ms": 25
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32424,
+     "ms": 18
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32160,
+     "ms": 24
+    }
+   },
+   "liensFiches": 2,
+   "liensFichesDistincts": 1
+  },
+  {
+   "chemin": "/entreprises/allopneus-327125878/dossiers?page=9999",
+   "pourquoi": "sous-page hors limites",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32485,
+     "ms": 23
+    },
+    "googlebot": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32485,
+     "ms": 17
+    },
+    "inspection": {
+     "statut": 200,
+     "redirections": [],
+     "titre": "Dossiers enregistrés — ALLOPNEUS — Recours France",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": false,
+     "h1": [
+      "Dossiers enregistrés"
+     ],
+     "mots": 104,
+     "liens": 35,
+     "ldInvalides": 0,
+     "octets": 32221,
+     "ms": 27
+    }
+   },
+   "liensFiches": 2,
+   "liensFichesDistincts": 1
+  },
+  {
+   "chemin": "/boutiques/inconnue-example",
+   "pourquoi": "boutique inconnue",
+   "parIdentite": {
+    "visiteur": {
+     "statut": 404,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "noindex | index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 14861,
+     "ms": 17
+    },
+    "googlebot": {
+     "statut": 404,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "noindex | index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 14861,
+     "ms": 12
+    },
+    "inspection": {
+     "statut": 404,
+     "redirections": [],
+     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "nbTitres": 1,
+     "titreDansHead": true,
+     "canonique": null,
+     "nbCanoniques": 0,
+     "canoniqueDansHead": true,
+     "robots": "noindex | index, follow",
+     "robotsDansHead": true,
+     "xRobots": null,
+     "noindex": true,
+     "h1": [],
+     "mots": 0,
+     "liens": 0,
+     "ldInvalides": 0,
+     "octets": 14614,
+     "ms": 12
+    }
+   },
+   "liensFiches": 0,
+   "liensFichesDistincts": 0
+  }
+ ]
+}

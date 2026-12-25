@@ -1,0 +1,247 @@
+/**
+ * Lecture d'une page HTML, la nôtre comme celle d'un marchand.
+ *
+ * L'analyse suit l'algorithme des navigateurs (parse5) et non des expressions
+ * régulières, pour deux raisons :
+ *
+ *  — une page hostile peut faire exploser une expression régulière ; l'analyseur
+ *    normalisé est linéaire ;
+ *  — savoir si un titre ou un `noindex` est réellement dans le `<head>` n'a de
+ *    sens qu'après la construction de l'arbre. Une balise écrite trop tard dans
+ *    le flux finit dans le `<body>`, et tous les moteurs ne l'y lisent pas.
+ *
+ * Aucun script n'est exécuté : ce que ce module voit est ce que verrait un
+ * visiteur sans JavaScript.
+ */
+import { parse, type DefaultTreeAdapterTypes as T } from "parse5";
+
+export type Element = T.Element;
+type Noeud = T.Node;
+
+export type Lien = {
+  href: string;
+  /** Adresse absolue, sans fragment ; `null` si le lien ne mène pas à une page web. */
+  url: string | null;
+  texte: string;
+  rel: string[];
+  /** Région de la page : le pied de page est la première chose qu'un robot lit. */
+  region: "entete" | "navigation" | "contenu" | "pied";
+};
+
+export type PageHtml = {
+  racine: T.Document;
+  titres: string[];
+  /** Faux si l'un des titres est sorti du `<head>`. */
+  titreDansHead: boolean;
+  description: string | null;
+  canoniques: string[];
+  canoniqueDansHead: boolean;
+  robots: { nom: string; contenu: string; dansHead: boolean }[];
+  h1: string[];
+  langue: string | null;
+  liens: Lien[];
+  donneesStructurees: { valide: boolean; contenu: unknown }[];
+};
+
+const IGNORES = new Set(["script", "style", "noscript", "template", "svg", "iframe", "object", "embed"]);
+const BLOCS = new Set([
+  "address", "article", "aside", "blockquote", "br", "dd", "details", "dialog", "div", "dl", "dt", "fieldset", "figcaption",
+  "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "header", "hr", "li", "main", "nav", "ol", "option", "p",
+  "pre", "section", "summary", "table", "tbody", "td", "tfoot", "th", "thead", "tr", "ul",
+]);
+
+export function estElement(n: Noeud): n is Element {
+  return "tagName" in n;
+}
+
+export function attribut(e: Element, nom: string): string | null {
+  return e.attrs.find((a) => a.name === nom)?.value ?? null;
+}
+
+export function enfants(n: Noeud): Noeud[] {
+  return "childNodes" in n ? n.childNodes : [];
+}
+
+/** Parcours en profondeur, sans récursion : une page hostile peut s'emboîter cent mille fois. */
+export function* parcourir(racine: Noeud): Generator<Element> {
+  const pile: Noeud[] = [racine];
+  while (pile.length > 0) {
+    const n = pile.pop()!;
+    if (estElement(n)) yield n;
+    const fils = enfants(n);
+    for (let i = fils.length - 1; i >= 0; i--) pile.push(fils[i]);
+  }
+}
+
+export function trouver(racine: Noeud, nom: string): Element | null {
+  for (const e of parcourir(racine)) if (e.tagName === nom) return e;
+  return null;
+}
+
+/** Texte visible, un bloc par ligne, espaces réduites. */
+export function texteDe(racine: Noeud, ignorer: (e: Element) => boolean = () => false): string {
+  const sortie: string[] = [];
+  const pile: (Noeud | string)[] = [racine];
+  while (pile.length > 0) {
+    const n = pile.pop()!;
+    if (typeof n === "string") {
+      sortie.push(n);
+      continue;
+    }
+    if (n.nodeName === "#text") {
+      sortie.push((n as T.TextNode).value);
+      continue;
+    }
+    if (estElement(n)) {
+      if (IGNORES.has(n.tagName) || attribut(n, "hidden") !== null || attribut(n, "aria-hidden") === "true" || ignorer(n)) continue;
+      if (BLOCS.has(n.tagName)) {
+        sortie.push("\n");
+        pile.push("\n");
+      }
+    }
+    const fils = enfants(n);
+    for (let i = fils.length - 1; i >= 0; i--) pile.push(fils[i]);
+  }
+  return sortie
+    .join("")
+    .replace(/[^\S\n]+/g, " ")
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+function ancetre(e: Element, noms: Set<string>): string | null {
+  let n: Noeud | null = e.parentNode;
+  while (n) {
+    if (estElement(n) && noms.has(n.tagName)) return n.tagName;
+    n = "parentNode" in n ? (n.parentNode as Noeud | null) : null;
+  }
+  return null;
+}
+
+const REGIONS = new Set(["header", "nav", "footer", "main"]);
+
+function region(e: Element): Lien["region"] {
+  switch (ancetre(e, REGIONS)) {
+    case "footer":
+      return "pied";
+    case "nav":
+      return "navigation";
+    case "header":
+      return "entete";
+    default:
+      return "contenu";
+  }
+}
+
+export function adresseAbsolue(href: string, base: string): string | null {
+  const brut = href.trim();
+  if (!brut || brut.startsWith("#")) return null;
+  try {
+    const u = new URL(brut, base);
+    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
+    u.hash = "";
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
+export function analyserPage(html: string, adresse: string): PageHtml {
+  const racine = parse(html);
+  const page: PageHtml = {
+    racine,
+    titres: [],
+    titreDansHead: true,
+    description: null,
+    canoniques: [],
+    canoniqueDansHead: true,
+    robots: [],
+    h1: [],
+    langue: null,
+    liens: [],
+    donneesStructurees: [],
+  };
+
+  let base = adresse;
+  const head = new Set(["head"]);
+  const svg = new Set(["svg"]);
+
+  for (const e of parcourir(racine)) {
+    switch (e.tagName) {
+      case "html":
+        page.langue = attribut(e, "lang");
+        break;
+      case "base": {
+        const href = attribut(e, "href");
+        if (href) base = adresseAbsolue(href, adresse) ?? adresse;
+        break;
+      }
+      case "title":
+        if (ancetre(e, svg)) break;
+        page.titres.push(texteBrut(e));
+        if (!ancetre(e, head)) page.titreDansHead = false;
+        break;
+      case "meta": {
+        const nom = attribut(e, "name")?.toLowerCase();
+        const contenu = attribut(e, "content") ?? "";
+        if (nom === "description") page.description ??= contenu;
+        if (nom === "robots" || nom === "googlebot") {
+          page.robots.push({ nom, contenu: contenu.toLowerCase(), dansHead: ancetre(e, head) !== null });
+        }
+        break;
+      }
+      case "link":
+        if (attribut(e, "rel")?.toLowerCase().split(/\s+/).includes("canonical")) {
+          page.canoniques.push(attribut(e, "href") ?? "");
+          if (!ancetre(e, head)) page.canoniqueDansHead = false;
+        }
+        break;
+      case "h1":
+        page.h1.push(texteDe(e).replace(/\n/g, " "));
+        break;
+      case "script":
+        if (attribut(e, "type")?.toLowerCase() === "application/ld+json") {
+          try {
+            page.donneesStructurees.push({ valide: true, contenu: JSON.parse(texteBrut(e)) });
+          } catch {
+            page.donneesStructurees.push({ valide: false, contenu: null });
+          }
+        }
+        break;
+      case "a": {
+        const href = attribut(e, "href");
+        if (href === null) break;
+        page.liens.push({
+          href,
+          url: adresseAbsolue(href, base),
+          texte: texteDe(e).replace(/\n/g, " ") || attribut(e, "aria-label") || "",
+          rel: (attribut(e, "rel") ?? "").toLowerCase().split(/\s+/).filter(Boolean),
+          region: region(e),
+        });
+        break;
+      }
+    }
+  }
+  return page;
+}
+
+function texteBrut(e: Element): string {
+  return enfants(e)
+    .map((n) => (n.nodeName === "#text" ? (n as T.TextNode).value : ""))
+    .join("")
+    .trim();
+}
+
+/** Le contenu principal, débarrassé de l'en-tête, du pied de page et des menus. */
+export function textePrincipal(page: PageHtml): string {
+  const cible = trouver(page.racine, "main") ?? trouver(page.racine, "body") ?? page.racine;
+  return texteDe(cible, (e) => e.tagName === "nav" || e.tagName === "footer" || e.tagName === "header");
+}
+
+/** Directive robots effective, balises et en-tête HTTP confondus. */
+export function estNoindex(page: PageHtml, enteteRobots: string | null): boolean {
+  const directives = [...page.robots.map((r) => r.contenu), (enteteRobots ?? "").toLowerCase()];
+  return directives.some((d) => /\b(noindex|none)\b/.test(d));
+}
