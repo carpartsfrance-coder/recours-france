@@ -9,6 +9,7 @@
  * Un code ne se lit donc jamais sans sa nomenclature.
  */
 
+import NAF_2025 from "./naf-2025.json";
 import NAF_REV2 from "./naf-rev2.json";
 
 /** Valeurs du champ `nomenclatureActivitePrincipaleUniteLegale` de Sirene. */
@@ -16,32 +17,10 @@ export type Nomenclature = "NAFRev2" | "NAF25" | "NAFRev1" | "NAF1993" | "NAP";
 
 const REV2 = NAF_REV2 as { divisions: Record<string, string>; classes: Record<string, string>; sousClasses: Record<string, string> };
 
-/**
- * NAF 2025 : intitulés de service pour les classes que la réforme déplace.
- *
- * Ce ne sont pas les libellés officiels, que l'Insee publie avec sa table de
- * correspondance. Ils suffisent à ne pas afficher un contresens en attendant
- * que le fichier officiel soit importé.
- */
-const NAF25: Record<string, string> = {
-  "43.41": "Travaux de couverture",
-  "43.42": "Autres travaux de construction de bâtiments",
-  "43.91": "Travaux de maçonnerie",
-  "46.71": "Commerce de gros de véhicules automobiles",
-  "46.72": "Commerce de gros de pièces et accessoires automobiles",
-  "46.73": "Commerce de gros de motocycles, pièces et accessoires",
-  "47.81": "Commerce de détail de véhicules automobiles",
-  "47.82": "Commerce de détail de pièces et accessoires automobiles",
-  "47.83": "Commerce de détail de motocycles, pièces et accessoires",
-  "47.91": "Intermédiation pour le commerce de détail non spécialisé",
-  "47.92": "Intermédiation pour le commerce de détail spécialisé",
-  "53.30": "Intermédiation pour les activités de poste et de courrier",
-  "61.20": "Revente de services de télécommunication et intermédiation",
-  "68.31": "Intermédiation immobilière",
-  "95.31": "Entretien et réparation de véhicules automobiles",
-  "95.32": "Entretien et réparation de motocycles",
-  "96.40": "Intermédiation pour les services personnels",
-};
+const NAF25 = NAF_2025.classes as Record<string, string>;
+
+/** Entrée en vigueur de la NAF 2025 (décret du 31 juillet 2025). La rév. 2 vaut jusqu'à la veille. */
+export const BASCULE_NAF = "2027-01-01";
 
 /** « 4532z » et « 45.32Z » désignent le même code. */
 export function normaliserNaf(code: string | null | undefined): string | null {
@@ -49,6 +28,26 @@ export function normaliserNaf(code: string | null | undefined): string | null {
   const m = brut.match(/^(\d{2})(\d{2})?([A-Z])?$/);
   if (!m) return null;
   return m[2] ? `${m[1]}.${m[2]}${m[3] ?? ""}` : m[1];
+}
+
+/**
+ * La nomenclature d'un code, lue sur sa dernière lettre : Z et A à F en rév. 2,
+ * Y et G à L en NAF 2025. Certaines sources donnent un code sans dire lequel, et
+ * un 47.81 lu dans la mauvaise table fait d'un garagiste un marchand ambulant.
+ */
+export function nomenclatureDe(code: string | null | undefined, dite: string | null = null): string | null {
+  const lettre = normaliserNaf(code)?.match(/^\d\d\.\d\d([A-Z])$/)?.[1];
+  if (lettre) return /[G-LY]/.test(lettre) ? "NAF25" : "NAFRev2";
+  return dite && /^NAF(20)?25$/i.test(dite) ? "NAF25" : dite;
+}
+
+export type Activite = { naf: string | null; nafNomenclature: string | null; naf25: string | null };
+
+/** Le code d'activité, rangé dans sa colonne. Avant comme après janvier 2027. */
+export function rangerActivite(code: string | null, dite?: string | null, nouveau?: string | null): Activite {
+  const nomenclature = code ? (nomenclatureDe(code, dite || null) ?? "NAFRev2") : null;
+  if (nomenclature === "NAF25") return { naf: null, nafNomenclature: null, naf25: code };
+  return { naf: code, nafNomenclature: nomenclature, naf25: nouveau || null };
 }
 
 /** Regroupement affiché à l'utilisateur (filtre « Secteur » de l'annuaire). */
@@ -78,11 +77,16 @@ export function libelleNaf(code: string | null | undefined, nomenclature: Nomenc
   const division = c.slice(0, 2);
   if (nomenclature === "NAF25") {
     // La division 45 n'existe plus ; un code qui l'utiliserait est mal étiqueté.
-    return NAF25[classe] ?? (division === "45" ? null : REV2.divisions[division] ?? null);
+    if (division === "45") return null;
+    // Un numéro absent de la liste a gardé son sens. Seul le canal de vente a disparu.
+    return NAF25[classe] ?? (REV2.classes[classe] ?? REV2.divisions[division])?.replace(/ en magasin( spécialisé)?$|, à l’exception des automobiles et des motocycles$/, "") ?? null;
   }
   if (nomenclature && nomenclature !== "NAFRev2") return null;
   return REV2.sousClasses[c] ?? REV2.classes[classe] ?? REV2.divisions[division] ?? null;
 }
+
+/** L'ancien libellé tant qu'on a l'ancien code : il est plus précis. */
+export const libelleActivite = (e: Partial<Activite>): string | null => libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2") ?? libelleNaf(e.naf25, "NAF25");
 
 /**
  * Le secteur de l'annuaire, qui figure dans les adresses.

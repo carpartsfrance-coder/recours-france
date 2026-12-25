@@ -5,6 +5,9 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { RATTACHEMENTS_PROUVES, normaliserDomaine } from "./boutiques";
+import { versJour } from "./dates";
+import { restrictions } from "./faits/retraits";
+import { cleNom } from "./publication/commun";
 import { estCommerce, familleActeur } from "./referentiels/familles";
 
 /** Un index trigramme ne sait rien faire d'un motif de moins de trois caractères. */
@@ -33,11 +36,41 @@ export function clausesRecherche(saisie: string): Prisma.EntrepriseWhereInput[] 
 
 export const CHAMPS_RESULTAT = {
   id: true, slug: true, siren: true, denomination: true, enseigne: true, commune: true, departement: true,
-  codePostal: true, adresseSiege: true, secteur: true, naf: true, nafNomenclature: true, categorieJuridique: true,
+  codePostal: true, adresseSiege: true, secteur: true, naf: true, nafNomenclature: true, naf25: true, categorieJuridique: true,
   dateImmatriculation: true, etatAdministratif: true,
 } satisfies Prisma.EntrepriseSelect;
 
-export type ResultatRecherche = Prisma.EntrepriseGetPayload<{ select: typeof CHAMPS_RESULTAT }>;
+export type AncienNom = { nom: string; jusquAu: string | null };
+export type ResultatRecherche = Prisma.EntrepriseGetPayload<{ select: typeof CHAMPS_RESULTAT }> & {
+  /** La saisie est un nom que la société ne porte plus. */
+  ancienNom: AncienNom | null;
+};
+
+/**
+ * Les sociétés qui portaient ce nom.
+ *
+ * Une facture de l'an dernier garde le nom de l'an dernier. On compare le nom
+ * entier, à l'accent et à la forme juridique près : « contient » rendrait des
+ * centaines de sociétés pour un mot courant.
+ */
+async function anciensTitulaires(saisie: string): Promise<Map<string, AncienNom>> {
+  const ref = saisie.trim().length < LONGUEUR_MIN || /^[\d\s.]+$/.test(saisie) ? "" : cleNom(saisie);
+  if (ref.length < 2) return new Map();
+  const faits = await prisma.fait.findMany({
+    where: { champ: "ancien_nom", sourceRef: ref, sujetType: "ENTREPRISE", etat: "CONNU", remplaceLe: null, controle: { notIn: ["REFUSE", "EXPIRE"] } },
+    select: { sujetCle: true, valeur: true, effetAu: true }, orderBy: { effetAu: "desc" }, take: 25,
+  });
+  if (faits.length === 0) return new Map();
+  // Un nom masqué à la demande de la société ne se retrouve pas par son passé.
+  const limites = await restrictions(prisma, "ENTREPRISE", faits.map((f) => f.sujetCle));
+  return new Map(faits.filter((f) => !limites.get(f.sujetCle)?.fiche && !limites.get(f.sujetCle)?.champs.has("denomination")).map((f) => [f.sujetCle, { nom: String(f.valeur), jusquAu: versJour(f.effetAu) }]));
+}
+
+type Filtre = { secteur?: string; departement?: string };
+const ou = (saisie: string, anciens: Map<string, AncienNom>, filtre: Filtre): Prisma.EntrepriseWhereInput => ({
+  OR: [...clausesRecherche(saisie), ...(anciens.size ? [{ siren: { in: [...anciens.keys()] } }] : [])],
+  ...(filtre.secteur ? { secteur: filtre.secteur } : {}), ...(filtre.departement ? { departement: filtre.departement } : {}),
+});
 
 /** Les SIREN retirés sont écartés après lecture : ils sont rares, et la requête reste servie par l'index. */
 async function sansRetraits<T extends { siren: string }>(lignes: T[]): Promise<T[]> {
@@ -58,30 +91,31 @@ async function sansRetraits<T extends { siren: string }>(lignes: T[]): Promise<T
  */
 export async function chercherEntreprises(
   saisie: string,
-  { limite = 25, secteur, departement }: { limite?: number; secteur?: string; departement?: string } = {},
+  { limite = 25, ...filtre }: { limite?: number } & Filtre = {},
 ): Promise<ResultatRecherche[]> {
-  const clauses = clausesRecherche(saisie);
-  if (clauses.length === 0) return [];
-  const lignes = await prisma.entreprise.findMany({
-    where: { OR: clauses, ...(secteur ? { secteur } : {}), ...(departement ? { departement } : {}) },
-    select: CHAMPS_RESULTAT,
-    take: limite,
-  });
+  if (clausesRecherche(saisie).length === 0) return [];
+  const anciens = await anciensTitulaires(saisie);
+  // Sans ordre en base, un nom courant remplirait la page avant l'ancien nom exact.
+  const [lignes, retrouvees] = await Promise.all([
+    prisma.entreprise.findMany({ where: ou(saisie, new Map(), filtre), select: CHAMPS_RESULTAT, take: limite }),
+    anciens.size ? prisma.entreprise.findMany({ where: { AND: [{ siren: { in: [...anciens.keys()] } }, filtre] }, select: CHAMPS_RESULTAT }) : [],
+  ]);
+  const connues = new Set(lignes.map((l) => l.siren));
+  const toutes = [...lignes, ...retrouvees.filter((l) => !connues.has(l.siren))].map((l) => ({ ...l, ancienNom: anciens.get(l.siren) ?? null }));
   const cherche = saisie.trim().toLocaleLowerCase("fr");
   const rang = (e: ResultatRecherche) => {
     const nom = e.denomination.toLocaleLowerCase("fr");
-    return nom === cherche ? 0 : nom.startsWith(cherche) ? 1 : 2;
+    return nom === cherche ? 0 : e.ancienNom ? 1 : nom.startsWith(cherche) ? 2 : 3;
   };
-  return (await sansRetraits(lignes)).sort((a, b) => rang(a) - rang(b) || a.denomination.localeCompare(b.denomination, "fr") || a.siren.localeCompare(b.siren));
+  return (await sansRetraits(toutes)).sort((a, b) => rang(a) - rang(b) || a.denomination.localeCompare(b.denomination, "fr") || a.siren.localeCompare(b.siren)).slice(0, limite);
 }
 
 /** Plafonné : compter exactement les 12 892 « boulangerie » relit autant de pages que la recherche elle-même. */
 export const PLAFOND_COMPTE = 1000;
-export async function compterResultats(saisie: string, filtre: { secteur?: string; departement?: string } = {}): Promise<number> {
-  const clauses = clausesRecherche(saisie);
-  if (clauses.length === 0) return 0;
+export async function compterResultats(saisie: string, filtre: Filtre = {}): Promise<number> {
+  if (clausesRecherche(saisie).length === 0) return 0;
   const lignes = await prisma.entreprise.findMany({
-    where: { OR: clauses, ...(filtre.secteur ? { secteur: filtre.secteur } : {}), ...(filtre.departement ? { departement: filtre.departement } : {}) },
+    where: ou(saisie, await anciensTitulaires(saisie), filtre),
     select: { id: true },
     take: PLAFOND_COMPTE + 1,
   });

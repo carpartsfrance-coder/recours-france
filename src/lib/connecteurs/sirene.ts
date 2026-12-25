@@ -21,7 +21,7 @@ import type { Brut } from "../collecte/fichiers";
 import { A_DES_FAITS, NON_RETIREE, fusionner, toucherPlusieurs, type Tx } from "../collecte/fusion";
 import type { Compteur, Connecteur, ContexteLot } from "../collecte/import";
 import { familleActeur } from "../referentiels/familles";
-import { libelleNaf, secteurDepuisNaf } from "../referentiels/naf";
+import { BASCULE_NAF, libelleNaf, rangerActivite, secteurDepuisNaf, type Activite } from "../referentiels/naf";
 import { libelleJuridique } from "../referentiels/natures-juridiques";
 
 const MASQUE = "[ND]";
@@ -30,14 +30,6 @@ const SIREN = /^\d{9}$/;
 
 function motifSiren(siren: string): string {
   return /^\d{1,8}$/.test(siren) ? "SIREN amputé de ses zéros de tête" : "SIREN invalide";
-}
-
-/** Le code d'activité, rangé selon sa nomenclature. Avant et après janvier 2027. */
-function activite(code: string, nomenclature: string, code25: string): { naf: string | null; nafNomenclature: string | null; naf25: string | null } {
-  const n = nomenclature.toUpperCase();
-  if (n === "NAF25" || n === "NAF2025") return { naf: null, nafNomenclature: null, naf25: vide(code) };
-  const naf = vide(code);
-  return { naf, nafNomenclature: naf ? (nomenclature || "NAFRev2") : null, naf25: vide(code25) };
 }
 
 export type UniteLegale = {
@@ -54,6 +46,8 @@ export type UniteLegale = {
   naf25: string | null;
   secteur: string | null;
   famille: string;
+  /** Début de la période en cours dans Sirene. */
+  depuis: string | null;
   dateImmatriculation: string | null;
   dateCessation: string | null;
   trancheEffectif: string | null;
@@ -83,7 +77,7 @@ export const uniteLegales: Connecteur<UniteLegale> = {
     const denomination = (vide(brute) ?? "").toUpperCase();
     const etat = b.v("etatAdministratifUniteLegale");
     if (etat !== "A" && etat !== "C") return { rejet: `état administratif « ${etat.slice(0, 10)} » inconnu` };
-    const a = activite(b.v("activitePrincipaleUniteLegale"), b.v("nomenclatureActivitePrincipaleUniteLegale"), b.v("activitePrincipaleNAF25UniteLegale"));
+    const a = rangerActivite(vide(b.v("activitePrincipaleUniteLegale")), b.v("nomenclatureActivitePrincipaleUniteLegale"), vide(b.v("activitePrincipaleNAF25UniteLegale")));
     const annee = Number(b.v("anneeEffectifsUniteLegale"));
     return {
       siren,
@@ -97,6 +91,7 @@ export const uniteLegales: Connecteur<UniteLegale> = {
       nafLibelle: a.naf ? libelleNaf(a.naf, a.nafNomenclature ?? "NAFRev2") : null,
       secteur: a.naf ? secteurDepuisNaf(a.naf, a.nafNomenclature ?? "NAFRev2") : null,
       famille: familleActeur({ naf: a.naf, nomenclature: a.nafNomenclature, naf25: a.naf25, categorieJuridique: cj }),
+      depuis: jourValide(b.v("dateDebut")),
       dateImmatriculation: jourValide(b.v("dateCreationUniteLegale")),
       dateCessation: etat === "C" ? jourValide(b.v("dateDebut")) : null,
       trancheEffectif: vide(b.v("trancheEffectifsUniteLegale")),
@@ -109,8 +104,8 @@ export const uniteLegales: Connecteur<UniteLegale> = {
   couverture: (l) => ({ annee: l.dateImmatriculation?.slice(0, 4) ?? null }),
   async appliquer(tx, lignes, ctx) {
     await appliquerDiffusion(tx, lignes);
-    const publiables = lignes.filter((l) => !l.oppose);
-    const { crees, modifies } = await fusionner(
+    const { lignes: publiables, changees } = await suivreActivite(tx, lignes.filter((l) => !l.oppose), ctx.lotId);
+    const { crees, modifies: fusionnees } = await fusionner(
       tx,
       {
         table: "Entreprise",
@@ -133,6 +128,7 @@ export const uniteLegales: Connecteur<UniteLegale> = {
       },
       publiables.map((l) => ({ ...l, statutDiffusion: "O", lotSireneId: ctx.lotId, sireneMillesime: ctx.millesime })),
     );
+    const modifies = [...new Set([...fusionnees, ...changees])];
     await toucherPlusieurs(tx, "ENTREPRISE", [...crees, ...modifies], "Sirene : identité", ctx.lotId, 50, A_DES_FAITS);
     return { crees: crees.length, modifies: modifies.length, inchanges: lignes.length - crees.length - modifies.length };
   },
@@ -140,6 +136,72 @@ export const uniteLegales: Connecteur<UniteLegale> = {
     await apprendreCorrespondances(client);
   },
 };
+
+type Suivie = Activite & { siren: string; nafLibelle: string | null; secteur: string | null; categorieJuridique?: string | null; depuis?: string | null; sireneTraiteLe?: string | null };
+
+/**
+ * Après la bascule, Sirene ne donne plus que le nouveau code.
+ *
+ * L'ancien reste celui du site, parce qu'il décide du rayon de l'annuaire et du
+ * groupe de comparaison : le voir disparaître ferait déménager des millions de
+ * pages. Il reste tant que les deux codes désignent la même activité, ce que dit
+ * la double codification apprise avant janvier. Sinon la société a changé de
+ * métier : le nouveau code décide, et l'ancien rejoint l'historique.
+ */
+export async function suivreActivite<L extends Suivie>(tx: Tx, lignes: L[], lotId: string | null): Promise<{ lignes: L[]; changees: string[] }> {
+  const nouvelles = lignes.filter((l) => !l.naf && l.naf25);
+  if (nouvelles.length === 0) return { lignes, changees: [] };
+  const connues = new Map(
+    (await tx.entreprise.findMany({
+      where: { siren: { in: nouvelles.map((l) => l.siren) } },
+      select: { siren: true, naf: true, nafNomenclature: true, nafLibelle: true, naf25: true, secteur: true, sireneTraiteLe: true },
+    })).map((e) => [e.siren, e]),
+  );
+  const uniques = <T,>(v: (T | null | undefined)[]) => [...new Set(v.filter((x): x is T => Boolean(x)))];
+  const paires = await tx.correspondanceNaf.findMany({
+    where: { OR: [{ nouveau: { in: uniques(nouvelles.map((l) => l.naf25)) } }, { ancien: { in: uniques([...connues.values()].map((e) => e.naf)) } }] },
+    orderBy: [{ effectif: "desc" }, { ancien: "asc" }],
+  });
+  const memes = new Set(paires.map((p) => `${p.ancien}>${p.nouveau}`));
+  const decrits = new Set(paires.map((p) => p.ancien));
+  // Triées du plus fréquent au plus rare : la première rencontrée est la bonne.
+  const plusFrequent = new Map<string, string>();
+  for (const p of paires) if (!plusFrequent.has(p.nouveau)) plusFrequent.set(p.nouveau, p.ancien);
+  const secteurDe = (naf25: string) => {
+    const ancien = plusFrequent.get(naf25);
+    return ancien ? secteurDepuisNaf(ancien) : secteurDepuisNaf(naf25, "NAF25");
+  };
+
+  const partis: { siren: string; ancien: string | null; naf25: string; secteur: string; depuis: string | null }[] = [];
+  const suivies = lignes.map((l) => {
+    if (l.naf || !l.naf25) return l;
+    const e = connues.get(l.siren);
+    const famille = (naf: string | null) => ("famille" in l ? { famille: familleActeur({ naf, naf25: l.naf25, categorieJuridique: l.categorieJuridique }) } : {});
+    if (!e) return { ...l, secteur: secteurDe(l.naf25) };
+    // Un fichier plus ancien que ce que l'on sait ne raconte pas un changement.
+    if (e.sireneTraiteLe && l.sireneTraiteLe && l.sireneTraiteLe < e.sireneTraiteLe.toISOString().slice(0, 10)) return { ...l, secteur: e.secteur };
+    const meme = e.naf ? memes.has(`${e.naf}>${l.naf25}`) || !decrits.has(e.naf) : !e.naf25 || e.naf25 === l.naf25;
+    if (meme) return { ...l, naf: e.naf, nafNomenclature: e.nafNomenclature, nafLibelle: e.nafLibelle, secteur: e.secteur ?? secteurDe(l.naf25), ...famille(e.naf) };
+    const secteur = secteurDe(l.naf25);
+    partis.push({ siren: l.siren, ancien: e.naf ?? e.naf25, naf25: l.naf25, secteur, depuis: [l.depuis, l.sireneTraiteLe].find((x) => x && x > BASCULE_NAF) ?? null });
+    return { ...l, secteur };
+  });
+  if (partis.length) {
+    await tx.$executeRawUnsafe(
+      `UPDATE "Entreprise" e SET naf = NULL, "nafNomenclature" = NULL, "nafLibelle" = NULL, naf25 = s.naf25, "naf25Depuis" = s.depuis, secteur = s.secteur, "majLe" = now()
+       FROM jsonb_to_recordset($1::jsonb) AS s(siren text, naf25 text, depuis date, secteur text) WHERE e.siren = s.siren`,
+      JSON.stringify(partis),
+    );
+    await tx.fait.createMany({
+      data: partis.filter((p) => p.ancien).map((p) => ({
+        sujetType: "ENTREPRISE" as const, sujetCle: p.siren, champ: "activite_precedente", valeur: p.ancien!, etat: "ANCIEN" as const,
+        effetAu: p.depuis ? new Date(p.depuis) : null, source: "SIRENE", sourceRef: p.ancien!, extracteur: "import", lotId,
+      })),
+      skipDuplicates: true,
+    });
+  }
+  return { lignes: suivies, changees: partis.map((p) => p.siren) };
+}
 
 /**
  * Applique les oppositions, et lève celles que Sirene a levées.
@@ -253,7 +315,7 @@ export const etablissements: Connecteur<EtablissementSirene> = {
     const voie = [b.v("numeroVoieEtablissement"), b.v("indiceRepetitionEtablissement"), b.v("typeVoieEtablissement"), b.v("libelleVoieEtablissement")]
       .map(vide).filter(Boolean).join(" ");
     const actif = b.v("etatAdministratifEtablissement") !== "F";
-    const a = activite(b.v("activitePrincipaleEtablissement"), b.v("nomenclatureActivitePrincipaleEtablissement"), b.v("activitePrincipaleNAF25Etablissement"));
+    const a = rangerActivite(vide(b.v("activitePrincipaleEtablissement")), b.v("nomenclatureActivitePrincipaleEtablissement"), vide(b.v("activitePrincipaleNAF25Etablissement")));
     return {
       siret, siren, oppose,
       estSiege: b.v("etablissementSiege").toLowerCase() === "true",

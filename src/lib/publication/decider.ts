@@ -16,7 +16,7 @@ import { ajouterJours, ecartJours, jourLong, versJour, type Jour } from "../date
 import { boutiqueIndexable, ficheIndexable } from "../indexation";
 import { LIBELLES_FAMILLE, vendAuxParticuliers, type Famille } from "../referentiels/familles";
 import { memeNom, partitionDe, PARTITIONS } from "./commun";
-import { recente } from "./composer-entreprise";
+import { ancienNomUtile, recente } from "./composer-entreprise";
 import type { ContenuBoutique, ContenuEntreprise, FicheComposee } from "./types";
 
 export type Politique = "origine" | "services";
@@ -38,7 +38,7 @@ export type Service = { cle: CleService; raison: string; sources: string[] };
 export const LIBELLES_SERVICE: Record<CleService, string> = {
   parcours_verifie: "Contact de réclamation vérifié",
   vendeur_distingue: "Vendeur identifié ou distingué d’un partenaire",
-  identite_historique: "Reprise ou ancien exploitant daté",
+  identite_historique: "Reprise, ancien exploitant ou ancien nom daté",
   qualification_verifiable: "Qualification vérifiable à une date",
   chronologie_utile: "Historique légal documenté",
   analyse_financiere: "Analyse des comptes sur plusieurs exercices",
@@ -56,6 +56,7 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   "sans-clientele": "Ne vend pas à des particuliers",
   "pas-une-boutique": "Site institutionnel ou associatif, sans vente",
   "site-eteint": "Site sans activité depuis plus de trois ans",
+  "numero-double": "L’Insee l’a inscrite deux fois : la fiche de l’autre numéro fait foi",
   cessee: "Entreprise fermée, sans historique utile",
   "reponse-sur-la-boutique": "La réponse est déjà sur la fiche de sa boutique",
   "aucun-service": "Identité seule : à compléter avant d’être proposée",
@@ -153,6 +154,11 @@ export function servicesRendus(c: ContenuEntreprise | ContenuBoutique, aujourdhu
   const quitte = c.sites.find((x) => x.au);
   if (reprise) rendre("identite_historique", `${reprise.sens === "cede" ? "Activité vendue" : "Activité reprise"} le ${jourLong(reprise.le)}`, "BODACC");
   else if (quitte) rendre("identite_historique", `A tenu ${quitte.domaine} jusqu’au ${jourLong(quitte.au)}`, "SITE");
+  else {
+    // Fermée, elle ne répondra pas davantage sous son ancien nom.
+    const ancien = c.identite.active ? ancienNomUtile(c, aujourdhui) : null;
+    if (ancien) rendre("identite_historique", `S’appelait ${ancien.nom} jusqu’au ${jourLong(ancien.jusquAu)}`, "SIRENE");
+  }
 
   const valide = c.qualifications.find((q) => q.au >= ajouterJours(aujourdhui, -365));
   if (valide) rendre("qualification_verifiable", `${valide.domaine}, jusqu’au ${jourLong(valide.au)}`, "RGE");
@@ -182,6 +188,7 @@ function refusDefinitif(c: ContenuEntreprise | ContenuBoutique, aujourdhui: Jour
     return c.derniereActivite && ecartJours(c.derniereActivite, aujourdhui) > 3 * 365.25 ? "site-eteint" : null;
   }
   const i = c.identite;
+  if (c.autreNumero?.active && !i.active) return "numero-double";
   return c.nom.length < 2 || !/^\d{9}$/.test(i.siren) || !(i.activite ?? LIBELLES_FAMILLE[c.famille]) || !(i.commune || i.adresseMasquee) ? "identite-incomplete" : null;
 }
 

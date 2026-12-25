@@ -26,14 +26,16 @@ export async function variantesDe(client: Client, type: "ENTREPRISE" | "BOUTIQUE
 
 /**
  * La fiche du groupe témoin : identité, événements, comptes et dossiers
- * corrigés, sans les blocs ajoutés. Rien de faux n'y est maintenu.
+ * corrigés, sans les blocs ajoutés. Rien de faux n'y est maintenu, et un rappel
+ * de produit dangereux ne se cache à personne pour une mesure.
  */
 export function selonVariante(f: FicheComposee, v: Variante): FicheComposee {
   if (v.enrichie) return f;
   const c = f.contenu;
   const nu = c.type === "ENTREPRISE"
-    ? { ...c, contacts: [], services: [], offre: null, qualifications: [], qualificationsAutres: 0, rappels: [], finances: c.finances && { ...c.finances, positions: [] }, questions: [], reponse: c.reponse.filter((r) => ["dossiers", "comptes", "depot", "anciennete", "etablissements"].includes(r.cle)) }
-    : { ...c, contacts: [], services: [], offre: null, regles: [], conditions: null, rappels: [], questions: [], reponse: c.reponse.filter((r) => ["vendeur", "choix", "piste", "dossiers"].includes(r.cle)) };
+    ? { ...c, contacts: [], services: [], offre: null, qualifications: [], qualificationsAutres: 0, finances: c.finances && { ...c.finances, positions: [] }, questions: [], anciensNoms: [],
+        identite: { ...c.identite, activiteDeclaree: null, immatriculation: null, capitalVariable: false }, chronologie: c.chronologie.filter((e) => e.famille !== "registre"), reponse: c.reponse.filter((r) => ["dossiers", "comptes", "depot", "anciennete", "etablissements"].includes(r.cle)) }
+    : { ...c, contacts: [], services: [], offre: null, regles: [], conditions: null, questions: [], reponse: c.reponse.filter((r) => ["vendeur", "choix", "piste", "dossiers"].includes(r.cle)) };
   const contenu = { ...nu, ...(nu.type === "ENTREPRISE" ? titrerEntreprise(nu) : titrerBoutique(nu)) };
   return { ...f, contenu, empreinte: empreinteDe(contenu) };
 }

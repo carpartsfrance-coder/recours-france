@@ -4,7 +4,7 @@ import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
 import { communeEnTitre, formatNombre, formatSiren } from "@/lib/format";
 import { chercherEntreprises } from "@/lib/recherche";
-import { libelleNaf } from "@/lib/referentiels/naf";
+import { libelleActivite } from "@/lib/referentiels/naf";
 
 export const dynamic = "force-dynamic";
 
@@ -93,7 +93,7 @@ export default async function Signaler({
                         <span style={{ minWidth: 0 }}>
                           <span style={{ display: "block", fontWeight: 600 }}>{e.denomination}</span>
                           <span className="rfx-mention">
-                            {[libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2"), e.commune ? communeEnTitre(e.commune) : null, formatSiren(e.siren)]
+                            {[e.ancienNom ? `s’appelait ${e.ancienNom.nom}` : null, libelleActivite(e), e.commune ? communeEnTitre(e.commune) : null, formatSiren(e.siren)]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>

@@ -8,7 +8,7 @@
  * boutiques, quel que soit le code d'activité que l'Insee leur attribue.
  */
 
-import { normaliserNaf, type Nomenclature } from "./naf";
+import { nomenclatureDe, normaliserNaf, type Nomenclature } from "./naf";
 
 export type Famille =
   | "vente-vehicule" | "garage" | "pieces-auto" | "vente-en-ligne" | "place-de-marche" | "vente-domicile"
@@ -17,7 +17,7 @@ export type Famille =
   | "location-vehicule" | "immobilier" | "formation" | "sante" | "beaute" | "restauration" | "reparation"
   | "numerique" | "services-personne" | "loisirs" | "services" | "production"
   | "association" | "collectivite" | "enseignement-public" | "administration" | "protection-sociale"
-  | "copropriete" | "organisation-professionnelle" | "societe-civile-immobiliere";
+  | "copropriete" | "organisation-professionnelle" | "societe-civile-immobiliere" | "holding";
 
 export const LIBELLES_FAMILLE: Record<Famille, string> = {
   "vente-vehicule": "vente de véhicules",
@@ -59,18 +59,19 @@ export const LIBELLES_FAMILLE: Record<Famille, string> = {
   copropriete: "syndicat de copropriété",
   "organisation-professionnelle": "organisation professionnelle ou syndicale",
   "societe-civile-immobiliere": "société civile immobilière",
+  holding: "société holding ou siège de groupe",
 };
 
 /** Acteurs qui ne vendent pas à des consommateurs au sens du code de la consommation. */
 const SANS_CLIENTELE = new Set<Famille>([
   "association", "collectivite", "enseignement-public", "administration", "protection-sociale",
-  "copropriete", "organisation-professionnelle", "societe-civile-immobiliere",
+  "copropriete", "organisation-professionnelle", "societe-civile-immobiliere", "holding",
 ]);
 
 export const vendAuxParticuliers = (f: Famille): boolean => !SANS_CLIENTELE.has(f);
 
-/** Ce que l'on peut présenter comme une boutique en ligne. */
-export const estCommerce = (f: Famille): boolean => vendAuxParticuliers(f);
+/** Ce que l'on peut présenter comme une boutique en ligne. Une holding tient parfois elle-même un site marchand. */
+export const estCommerce = (f: Famille): boolean => vendAuxParticuliers(f) || f === "holding";
 
 function selonCategorie(categorie: string): Famille | null {
   // Établissements publics locaux d'enseignement, universités, écoles.
@@ -96,6 +97,9 @@ const REV2: [string, Famille][] = [
   ["41", "batiment"], ["42", "batiment"], ["43", "batiment"],
   ["35", "energie"], ["36", "eau"], ["37", "eau"],
   ["61", "telecom"],
+  // Une holding détient des sociétés, un siège les dirige : ni l'une n'est une
+  // banque, ni l'autre un prestataire, malgré leur numéro.
+  ["64.20", "holding"], ["70.10", "holding"],
   ["66.2", "assurance"], ["65", "assurance"], ["64", "banque"], ["66", "banque"],
   ["55", "voyage"], ["79", "voyage"],
   ["49.1", "transport-voyageurs"], ["49.3", "transport-voyageurs"], ["50.1", "transport-voyageurs"],
@@ -118,6 +122,10 @@ const NAF25: [string, Famille][] = [
   ["95.31", "garage"], ["95.32", "garage"],
   ["47.91", "place-de-marche"], ["47.92", "place-de-marche"],
   ["96.21", "beaute"], ["96.22", "beaute"], ["96.23", "beaute"],
+  ["64.21", "holding"], ["64.22", "holding"],
+  ["52.25", "livraison"], ["52.31", "livraison"], ["52.32", "transport-voyageurs"], ["77.51", "location-vehicule"],
+  // Une plateforme de mise en relation ne pose pas la toiture et ne cuisine pas.
+  ["43.60", "services"], ["56.40", "services"], ["95.40", "services"], ["96.40", "services"],
 ];
 
 export type PourFamille = {
@@ -131,7 +139,7 @@ export function familleActeur(e: PourFamille): Famille {
   const parCategorie = e.categorieJuridique ? selonCategorie(e.categorieJuridique) : null;
   if (parCategorie) return parCategorie;
 
-  const nouveau = e.nomenclature === "NAF25";
+  const nouveau = nomenclatureDe(e.naf, e.nomenclature ?? null) === "NAF25";
   const rev2 = nouveau ? null : normaliserNaf(e.naf);
   const naf25 = normaliserNaf(nouveau ? e.naf : e.naf25);
   const chercher = (table: [string, Famille][], code: string) => table.find(([p]) => code.startsWith(p))?.[1];

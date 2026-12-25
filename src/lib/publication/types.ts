@@ -13,7 +13,7 @@ import type { Canal, ServiceConstate } from "../parcours/parcours";
 import type { Famille } from "../referentiels/familles";
 
 /** À changer quand la forme ci-dessous change : les versions plus anciennes se recomposent. */
-export const FORME = 1;
+export const FORME = 2;
 
 export type TypeFiche = "ENTREPRISE" | "BOUTIQUE";
 
@@ -162,6 +162,10 @@ export type ContenuEntreprise = Commun & {
   type: "ENTREPRISE";
   raisonSociale: string | null;
   autresNoms: string[];
+  /** Noms officiels quittés, du plus récent au plus ancien. */
+  anciensNoms: { nom: string; jusquAu: Jour | null }[];
+  /** L'Insee a inscrit deux fois cette entreprise. */
+  autreNumero: Societe | null;
   personnePhysique: boolean;
   identite: {
     siren: string;
@@ -172,7 +176,7 @@ export type ContenuEntreprise = Commun & {
     /** L'activité avec les mots de l'entreprise, telle qu'elle l'a déclarée au registre. */
     activiteDeclaree: string | null;
     naf: string | null;
-    nomenclature: string;
+    nomenclature: string | null;
     naf25: string | null;
     commune: string | null;
     codePostal: string | null;

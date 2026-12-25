@@ -353,6 +353,11 @@ const ORIENTATIONS: Partial<Record<Famille, Orientation>> = {
     texte: "Elle possède un ou plusieurs biens et n’a pas de clients au sens du droit de la consommation. Pour un logement loué, regardez votre bail : l’agence ou le bailleur qui y figure est votre interlocuteur.",
     lien: { libelle: "Comprendre les démarches officielles", url: "/demarches-officielles" },
   },
+  holding: {
+    titre: "Une société qui en détient ou en dirige d’autres",
+    texte: "Une holding ou un siège de groupe ne vend en général pas lui-même. Pour une commande ou un contrat, cherchez le nom et le SIREN écrits sur votre facture : c’est cette société qui doit vous répondre.",
+    lien: { libelle: "Chercher l’entreprise de votre facture", url: "/entreprises" },
+  },
   "organisation-professionnelle": {
     titre: "Une organisation professionnelle ou syndicale",
     texte: "Elle représente ses membres et ne vend pas à des particuliers. Pour un problème avec un professionnel, cherchez le nom écrit sur votre facture.",

@@ -20,6 +20,8 @@ import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImpo
 import { FORME, type ContenuBoutique, type EvenementImportant, type ExploitantBoutique, type FaitCourt, type FicheComposee, type Question, type SourceCitee } from "./types";
 
 const ORDRE = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
+/** Des codes d'activité trop larges pour dire ce que vend une boutique. */
+const SANS_METIER = new Set<Famille>(["services", "production", "holding"]);
 
 export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheComposee {
   const aujourdhui = versJour(maintenant)!;
@@ -42,7 +44,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   // Le métier d'un vendeur ne décide du parcours et du rayon que s'il est prouvé.
   // Une piste erronée proposait « le travail est mal fait » à un client qui
   // attendait un colis.
-  const metier = vendeur?.prouve && familleSociete && estCommerce(familleSociete) && familleSociete !== "services" && familleSociete !== "production" ? familleSociete : null;
+  const metier = vendeur?.prouve && familleSociete && estCommerce(familleSociete) && !SANS_METIER.has(familleSociete) ? familleSociete : null;
   const famille: Famille = placeDeMarche ? "place-de-marche" : metier ?? (commerce ? "vente-en-ligne" : familleSociete!);
 
   const contacts = canauxMontrables(d.canaux, maintenant).filter((c) => !masque(c.type === "EMAIL" ? "email" : c.type === "TELEPHONE" ? "telephone" : "contact"));

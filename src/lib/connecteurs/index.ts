@@ -25,6 +25,7 @@ import { aDemander, lireAuRegistre, rneConfigure } from "./rne-api";
 import { COLONNES_SIGNALCONSO, signalconso } from "./signalconso";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
+import { anciensNoms, numerosDoubles } from "./sirene-historique";
 
 export type Arrivage = {
   chemin: string;
@@ -66,7 +67,8 @@ const dejaPris = async (client: PrismaClient, source: string, millesime: string)
 const tropTot = async (client: PrismaClient, source: string, jours: number) =>
   (await client.lot.count({ where: { source, etat: "APPLIQUE", simulation: false, finLe: { gt: new Date(Date.now() - jours * 86_400_000) } } })) > 0;
 
-const stockSirene = (nom: string, source: string, motif: RegExp) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+const stockSirene = (nom: string, source: string, motif: RegExp, jours?: number) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+  if (jours && (await tropTot(client, source, jours))) return [];
   const r = await ressourceDataGouv(jeuSirene, motif);
   const millesime = (r.modifieeLe ?? o.aujourdhui).slice(0, 10);
   if (await dejaPris(client, source, millesime)) return [];
@@ -134,6 +136,17 @@ export const SOURCES: Record<string, Source> = {
     connecteur: successions as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 45,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
     obtenir: stockSirene("successions", "sirene-successions", /stock-?etablissement-?liens-?succession/i),
+  },
+  // Sept cents mégaoctets pour des noms qui ne changent plus : quatre fois l'an suffit.
+  "sirene-historique": {
+    connecteur: anciensNoms as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "trimestrielle", toleranceJours: 120,
+    page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
+    obtenir: stockSirene("historique", "sirene-historique", /stock-?unite-?legale-?historique/i, 85),
+  },
+  "sirene-doublons": {
+    connecteur: numerosDoubles as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
+    page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
+    obtenir: stockSirene("doublons", "sirene-doublons", /stock-?doublon/i),
   },
   "sirene-unites-jour": {
     connecteur: uniteLegalesJour as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "quotidienne", toleranceJours: 3,

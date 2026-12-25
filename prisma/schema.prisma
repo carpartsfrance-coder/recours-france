@@ -1182,6 +1182,9 @@ model Fait {
   @@index([prochaineVerificationLe])
   @@index([controle])
   @@index([lotId])
+  /// Retrouver une société par le nom qu'elle portait : la référence d'un ancien
+  /// nom est ce nom, sans accent ni forme juridique.
+  @@index([champ, sourceRef])
 }
 
 enum RoleRelation {

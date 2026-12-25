@@ -247,7 +247,8 @@ export async function ressourceDataGouv(jeu: string, motif: RegExp, o: Parameter
   const { base = "https://www.data.gouv.fr/api/1/datasets", ...reste } = o;
   const rep = await lireJson<Rep>(`${base}/${jeu}/`, reste);
   const r = (rep.resources ?? [])
-    .filter((x) => x.url && (motif.test(x.title ?? "") || motif.test(x.url)))
+    // Le même stock existe en Parquet, avec sa notice en PDF : ni l'un ni l'autre ne se lit en flux.
+    .filter((x) => x.url && !/parquet/i.test(`${x.url} ${x.title ?? ""}`) && !/\.(pdf|xlsx?|docx?)($|\?)/i.test(x.url) && (motif.test(x.title ?? "") || motif.test(x.url)))
     .sort((a, b) => (b.last_modified ?? "").localeCompare(a.last_modified ?? ""))[0];
   if (!r?.url) throw new TelechargementRefuse(`aucun fichier « ${motif.source} » dans le jeu « ${jeu} »`);
   const somme = (t: string) => (r.checksum?.type?.toLowerCase() === t ? (r.checksum.value ?? null) : null);

@@ -879,6 +879,9 @@ CREATE INDEX "Fait_controle_idx" ON "Fait"("controle");
 CREATE INDEX "Fait_lotId_idx" ON "Fait"("lotId");
 
 -- CreateIndex
+CREATE INDEX "Fait_champ_sourceRef_idx" ON "Fait"("champ", "sourceRef");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "Fait_sujetType_sujetCle_champ_perimetre_source_sourceRef_key" ON "Fait"("sujetType", "sujetCle", "champ", "perimetre", "source", "sourceRef");
 
 -- CreateIndex

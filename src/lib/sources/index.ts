@@ -13,6 +13,7 @@ import * as bodacc from "./bodacc";
 import { depuisApi, enregistrer } from "../connecteurs/bodacc";
 import { enregistrerUne } from "../connecteurs/rne";
 import { ouvrirRegistre, rneConfigure } from "../connecteurs/rne-api";
+import { suivreActivite } from "../connecteurs/sirene";
 import * as sirene from "./sirene";
 import { detecterSite } from "./detection-site";
 import { normaliserDomaine } from "../boutiques";
@@ -91,7 +92,12 @@ export async function synchroniserEntreprise(
   await lever(prisma, { type: "ENTREPRISE", cle: siren, origine: "SIRENE" }, "De nouveau diffusible dans Sirene");
   if (await estRetiree(prisma, "ENTREPRISE", siren)) return null;
 
-  const champs = recherche.versEntreprise(base);
+  // Après janvier 2027 l'API ne donne plus que le nouveau code : l'ancien, dont
+  // dépend le rayon de l'annuaire, se garde comme dans l'import de la nuit.
+  const { lignes: [lu] } = await suivreActivite(prisma, [recherche.versEntreprise(base)], null);
+  const { naf, nafNomenclature, nafLibelle, naf25, secteur, ...champs } = lu;
+  // Un code que la source ne donne pas n'efface pas celui que l'on connaît.
+  const activite = Object.fromEntries(Object.entries({ naf, nafNomenclature, nafLibelle, naf25, secteur }).filter(([, v]) => v !== null));
   // Une dénomination vide signe un entrepreneur individuel : l'identité est
   // celle d'une personne physique, et elle n'a rien à faire sur une fiche
   // publique intitulée « avis, problèmes, litiges ». Le garde-fou est posé ici,
@@ -104,6 +110,7 @@ export async function synchroniserEntreprise(
 
   const donnees: Prisma.EntrepriseUncheckedCreateInput = {
     ...champs,
+    ...activite,
     slug,
     syncSirene: maintenant,
   };
@@ -111,7 +118,7 @@ export async function synchroniserEntreprise(
   const entreprise = await prisma.entreprise.upsert({
     where: { siren },
     create: donnees,
-    update: { ...champs, syncSirene: maintenant },
+    update: { ...champs, ...activite, syncSirene: maintenant },
   });
 
   await enregistrerDonnees(entreprise.id, "SIRENE", {
@@ -119,7 +126,7 @@ export async function synchroniserEntreprise(
     enseigne: champs.enseigne,
     siretSiege: champs.siretSiege,
     formeJuridique: champs.formeJuridique,
-    naf: champs.naf,
+    naf: naf ?? naf25,
     dateImmatriculation: champs.dateImmatriculation,
     trancheEffectif: champs.trancheEffectif,
     adresseSiege: champs.adresseSiege,

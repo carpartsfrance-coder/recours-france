@@ -50,7 +50,7 @@ export type DonneesEntreprise = {
   designations: Designation[];
   conditions: VersionCgv[];
   faitsDesSites: Fait[];
-  /** Ce que l'entreprise a déclaré au registre national. */
+  /** Ce que disent les registres officiels : déclarations au RNE, anciens noms Sirene. */
   faitsDuRegistre: Fait[];
   corrections: Fait[];
   enControle: EnControle[];
@@ -184,7 +184,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     client.evenement.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 60 * ids.length }),
     client.procedureCollective.findMany({ where: { siren: { in: cles } }, orderBy: { derniereEtapeLe: "desc" } }),
     client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
-    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, remplaceLe: null, OR: [{ source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE" }, { source: "RNE", etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } }] } }),
+    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, remplaceLe: null, OR: [{ source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE" }, { source: { in: ["RNE", "SIRENE"] }, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } }] } }),
     client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
     rappelsDe(client, "ENTREPRISE", cles),
     client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
@@ -216,7 +216,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const domaines = [...new Set([...domainesDe.values()].flatMap((s) => [...s]))];
   const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];
   if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
-  const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren)];
+  const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren), ...corrections.flatMap((x) => (x.champ === "numero_double" ? [String(x.valeur)] : []))];
   const [canaux, designations, conditions, faitsDesSites, boutiques, citees, groupes, sirets, enControle] = await Promise.all([
     client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
     designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
@@ -244,8 +244,8 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     const pour = new Set([r.versType === "ENTREPRISE" ? r.versCle : "", r.deType === "ENTREPRISE" ? r.deCle : "", ...(r.deType === "DOMAINE" && !r.au ? (anciensDe.get(r.deCle) ?? []) : [])]);
     for (const s of pour) relationsPar.get(s)?.push(r);
   }
-  const correctionsPar = regrouper(corrections.filter((x) => x.source !== "RNE"), (x) => x.sujetCle);
-  const registrePar = regrouper(corrections.filter((x) => x.source === "RNE"), (x) => x.sujetCle);
+  const correctionsPar = regrouper(corrections.filter((x) => x.source === "RECOURS_FRANCE"), (x) => x.sujetCle);
+  const registrePar = regrouper(corrections.filter((x) => x.source !== "RECOURS_FRANCE"), (x) => x.sujetCle);
   const qualificationsPar = parSiren(qualifications);
   const decisionsPar = parEntreprise(decisions);
   const sanctionsPar = parSiren(sanctions);

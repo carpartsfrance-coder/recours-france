@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { RechercheRegistre } from "@/components/recherche-registre";
+import { jourLong } from "@/lib/dates";
 import { communeEnTitre, formatNombre, formatSiren } from "@/lib/format";
 import { cheminDepartement, cheminSecteur, libelleSecteur, nomDepartement } from "@/lib/maillage";
 import { LONGUEUR_MIN, PLAFOND_COMPTE, chercherEntreprises, clausesRecherche, compterResultats } from "@/lib/recherche";
-import { DEPARTEMENTS, SECTEURS, libelleNaf } from "@/lib/referentiels/naf";
+import { DEPARTEMENTS, SECTEURS, libelleActivite } from "@/lib/referentiels/naf";
 
 /**
  * Recherche d'une entreprise dans le catalogue.
@@ -105,10 +106,11 @@ export default async function RechercheEntreprises({ searchParams }: { searchPar
                           {e.etatAdministratif === "ACTIVE" ? "En activité" : "Cessée"}
                         </span>
                       </div>
+                      {e.ancienNom ? <p className="rf-mt-6" style={{ fontSize: 14 }}>S’appelait {e.ancienNom.nom}{e.ancienNom.jusquAu ? ` jusqu’au ${jourLong(e.ancienNom.jusquAu)}` : ""}</p> : null}
                       <p className="rf-mt-6" style={{ fontSize: 13.5, color: "var(--rf-texte-2)" }}>
                         {[
                           `SIREN ${formatSiren(e.siren)}`,
-                          libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2"),
+                          libelleActivite(e),
                           e.commune ? `${communeEnTitre(e.commune)}${e.departement ? ` (${e.departement})` : ""}` : null,
                           e.dateImmatriculation ? `créée en ${e.dateImmatriculation.getFullYear()}` : null,
                         ].filter(Boolean).join(" · ")}
