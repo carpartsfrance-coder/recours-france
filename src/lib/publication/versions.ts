@@ -22,12 +22,12 @@ const NON_RETIREE = `NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."suj
 
 const PLUS_RECENTE = `(deja.numero IS NULL OR deja.numero <= v.numero)`;
 
-type Ecrite = { type: string; cle: string; chemin: string; indexable: boolean; secteur: string; departement: string; communeSlug: string };
+type Ecrite = { type: string; cle: string; chemin: string };
 
 /** Reporte des versions sur les pages publiques. `ou` désigne les versions `v` concernées. */
-export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknown[]): Promise<{ chemin: string; ancien: string | null; annuaire: string | null }[]> {
-  const avant = await tx.$queryRawUnsafe<Pick<Ecrite, "type" | "cle" | "chemin" | "indexable">[]>(
-    `SELECT deja.type::text AS type, deja.cle, deja.chemin, deja.indexable FROM "VersionFiche" v JOIN "FichePublique" deja ON deja.type = v.type AND deja.cle = v.cle WHERE ${ou}`, ...valeurs,
+export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknown[]): Promise<{ chemin: string; ancien: string | null }[]> {
+  const avant = await tx.$queryRawUnsafe<Ecrite[]>(
+    `SELECT deja.type::text AS type, deja.cle, deja.chemin FROM "VersionFiche" v JOIN "FichePublique" deja ON deja.type = v.type AND deja.cle = v.cle WHERE ${ou}`, ...valeurs,
   );
   const ecrites = await tx.$queryRawUnsafe<Ecrite[]>(
     `INSERT INTO "FichePublique" (type, cle, "premiereEligibiliteLe", ${COLONNES.map((c) => `"${c}"`).join(", ")})
@@ -36,17 +36,15 @@ export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknow
      CROSS JOIN LATERAL jsonb_populate_record(NULL::"FichePublique", (v.decision->'ligne') || jsonb_build_object('versionId', v.id, 'decideeLe', now())) AS l
      WHERE ${ou} AND ${NON_RETIREE}
      ON CONFLICT (type, cle) DO UPDATE SET "premiereEligibiliteLe" = coalesce("FichePublique"."premiereEligibiliteLe", EXCLUDED."premiereEligibiliteLe"), ${COLONNES.map((c) => `"${c}" = EXCLUDED."${c}"`).join(", ")}
-     RETURNING type::text AS type, cle, chemin, indexable, secteur, departement, "communeSlug"`,
+     RETURNING type::text AS type, cle, chemin`,
     ...valeurs,
   );
-  const ancienne = new Map(avant.map((a) => [`${a.type}:${a.cle}`, a]));
+  // Les listes de l'annuaire se lisent dans la base à chaque visite : une entrée
+  // ou une sortie s'y voit aussitôt, il n'y a pas de cache à vider.
+  const ancienne = new Map(avant.map((a) => [`${a.type}:${a.cle}`, a.chemin]));
   return ecrites.map((e) => {
     const a = ancienne.get(`${e.type}:${e.cle}`);
-    return {
-      chemin: e.chemin, ancien: a && a.chemin !== e.chemin ? a.chemin : null,
-      // Une entrée ou une sortie change aussi la liste de sa commune.
-      annuaire: e.type === "ENTREPRISE" && e.communeSlug && (a?.indexable ?? false) !== e.indexable ? `/annuaire/${e.secteur}/${e.departement}/${e.communeSlug}` : null,
-    };
+    return { chemin: e.chemin, ancien: a && a !== e.chemin ? a : null };
   });
 }
 
@@ -64,7 +62,7 @@ export async function activer(client: PrismaClient, id: string, { accord = false
   if (p.etat === "BLOQUEE" && !accord) throw new Error(`Publication bloquée (${p.sorties} sorties) : relisez-la, puis relancez avec --accord.`);
   return client.$transaction(async (tx) => {
     const ecrites = await ecrirePubliques(tx, `v."publicationId" = $1 AND ${PLUS_RECENTE}`, id);
-    await noterPurge(tx, ecrites.flatMap((e) => [e.chemin, e.ancien, e.annuaire]));
+    await noterPurge(tx, ecrites.flatMap((e) => [e.chemin, e.ancien]));
     await tx.publication.update({ where: { id }, data: { etat: "ACTIVE", activeeLe: new Date(), fiches: ecrites.length } });
     await tx.$executeRawUnsafe(
       `DELETE FROM "VersionFiche" v USING "FichePublique" p, "VersionFiche" n WHERE n."publicationId" = $1 AND p.type = n.type AND p.cle = n.cle AND v.type = n.type AND v.cle = n.cle AND v.numero <= p.numero - ${VERSIONS_GARDEES}`, id,

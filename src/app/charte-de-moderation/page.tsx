@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Charte de modération",
   description:
     "Règles de publication et de retrait des avis et signalements sur Recours France : critères, délais et voies de contestation.",
+  alternates: { canonical: "/charte-de-moderation" },
 };
 
 export default function CharteModeration() {

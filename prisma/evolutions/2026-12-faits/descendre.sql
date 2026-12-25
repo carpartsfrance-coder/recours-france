@@ -43,6 +43,12 @@ ALTER TABLE "RappelEntreprise" DROP CONSTRAINT "RappelEntreprise_rappelRef_fkey"
 -- DropForeignKey
 ALTER TABLE "FichierPlan" DROP CONSTRAINT "FichierPlan_jeuId_fkey";
 
+-- DropIndex
+DROP INDEX "Boutique_domaine_trgm_idx";
+
+-- DropIndex
+DROP INDEX "Boutique_nom_trgm_idx";
+
 -- AlterTable
 ALTER TABLE "Entreprise" DROP COLUMN "anneeEffectif",
 DROP COLUMN "famille",

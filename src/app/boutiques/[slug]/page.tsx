@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache, type ReactNode } from "react";
 import { NavSections } from "@/components/boutique/nav-sections";
 import { Page } from "@/components/chrome";
@@ -11,16 +11,20 @@ import { CompteurVue } from "@/components/fiche/compteur-vue";
 import { ListeContacts, ReleveLe, pourJoindre } from "@/components/fiche/contacts";
 import { DossiersPublics } from "@/components/fiche/dossiers-publics";
 import { Evenement, Faits } from "@/components/fiche/faits";
+import { LiensUtiles } from "@/components/fiche/liens";
 import { ComparerNumero } from "@/components/fiche/numero";
 import { Questions, Renvois, Sources, type Renvoi } from "@/components/fiche/sources";
 import { BonVendeur, Exploitants, Rappels, Regles } from "@/components/fiche/vendeur";
 import { Fleche, Info } from "@/components/refonte/icones";
+import { aCommune } from "@/lib/accords";
 import { boutiqueParSlug } from "@/lib/boutiques";
 import { ajouterJours, jourLong, versJour, type Jour } from "@/lib/dates";
 import { prisma } from "@/lib/db";
 import { EDITEUR, siegeSocial } from "@/lib/editeur";
 import { formatSiren } from "@/lib/format";
+import { libelleSecteur } from "@/lib/maillage";
 import { orientation, type Canal, type MotifResolu, type Orientation } from "@/lib/parcours/parcours";
+import { cheminBoutiques } from "@/lib/publication/annuaire";
 import { nommer } from "@/lib/publication/commun";
 import { lireFiche } from "@/lib/publication/lire";
 import { interlocuteurDe, parcoursDe } from "@/lib/publication/parcours";
@@ -50,7 +54,8 @@ export async function generateStaticParams() {
 }
 
 const lire = cache(async (slug: string) => {
-  const b = await boutiqueParSlug(slug);
+  // « Exemple.fr » ou « exemple-FR » : c'est la même boutique, écrite autrement.
+  const b = await boutiqueParSlug(slug.toLowerCase().replace(/[^a-z0-9]+/g, "-"));
   return b ? lireFiche(prisma, "BOUTIQUE", b.domaine) : null;
 });
 
@@ -63,7 +68,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: typo(contenu.titre),
     description: typo(contenu.description),
     alternates: { canonical: contenu.chemin },
-    ...(decision.robots.index ? {} : { robots: { index: false, follow: decision.robots.follow } }),
+    robots: decision.robots,
   };
 }
 
@@ -72,11 +77,17 @@ export default async function FicheBoutique({ params }: { params: Promise<{ slug
   const f = await lire(slug);
   if (!f) notFound();
   const { contenu: c, decision } = f;
+  if (c.chemin !== `/boutiques/${slug}`) permanentRedirect(c.chemin);
 
   const tunnel = `${c.chemin}/signaler`;
   const ailleurs = c.commerce ? null : orientation(c.famille);
   const motifs = ailleurs ? [] : parcoursDe(c);
-  const fil = [{ libelle: "Boutiques en ligne", href: "/boutiques" }, { libelle: c.nom }];
+  // Une fiche proposée est dans la liste de son secteur : le fil peut y mener.
+  const fil = [
+    { libelle: "Boutiques en ligne", href: "/boutiques" },
+    ...(decision.robots.index ? [{ libelle: libelleSecteur(c.secteur), href: cheminBoutiques(c.secteur) }] : []),
+    { libelle: c.nom },
+  ];
   const parties = partiesDe(c, { tunnel, motifs, ailleurs, modifieeLe: versJour(decision.modifieeLe) });
 
   return (
@@ -107,6 +118,7 @@ export default async function FicheBoutique({ params }: { params: Promise<{ slug
           </section>
         ))}
 
+        <div className="rfb-conteneur"><LiensUtiles fiche={f} /></div>
         <Distinguo c={c} />
 
         {ailleurs || c.relais ? null : (
@@ -231,7 +243,7 @@ const PHRASE_VIDE = "une société qui a demandé à ne pas être nommée";
 function connuesDe(c: ContenuBoutique): SocieteConnue[] {
   const dire = (x: ExploitantBoutique, texte: string): SocieteConnue[] => (x.siren ? [{ siren: x.siren, texte }] : []);
   return [
-    ...c.choix.flatMap((x) => dire(x, `C’est ${nommer(x, PHRASE_VIDE)}${x.commune ? `, à ${x.commune}` : ""} : c’est à elle qu’il faut écrire.`)),
+    ...c.choix.flatMap((x) => dire(x, `C’est ${nommer(x, PHRASE_VIDE)}${x.commune ? `, ${aCommune(x.commune)}` : ""} : c’est à elle qu’il faut écrire.`)),
     ...(c.vendeur && !c.vendeur.prouve ? dire(c.vendeur, `C’est ${nommer(c.vendeur, PHRASE_VIDE)}, la société que nous pensions derrière ce site : c’est bien à elle qu’il faut écrire.`) : []),
     ...c.precedents.flatMap((x) => dire(x, `C’est ${nommer(x, PHRASE_VIDE)}, qui vendait sur ce site${x.au ? ` jusqu’au ${jourLong(x.au)}` : " auparavant"}. Si vous avez acheté avant cette date, c’est à elle qu’il faut écrire.`)),
   ];

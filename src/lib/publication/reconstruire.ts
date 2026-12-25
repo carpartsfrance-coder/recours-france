@@ -279,7 +279,7 @@ export async function rafraichirFiche(client: PrismaClient, type: TypeSuivi, cle
     const numero = Math.max(decision.version, (dernier._max.numero ?? 0) + 1);
     const v = await tx.versionFiche.create({ data: { type, cle, numero, empreinte: fiche.empreinte, ...versJson(fiche, { ...decision, version: numero }) }, select: { id: true } });
     const ecrites = await ecrirePubliques(tx, `v.id = $1`, v.id);
-    return ecrites.flatMap((e) => [e.chemin, e.ancien, e.annuaire]).filter((c): c is string => Boolean(c));
+    return ecrites.flatMap((e) => [e.chemin, e.ancien]).filter((c): c is string => Boolean(c));
   }, { timeout: 30_000, maxWait: 10_000 });
 }
 

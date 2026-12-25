@@ -6,6 +6,7 @@
  * Rien n'y dépend d'une enseigne en particulier.
  */
 import type { RelationActeur } from "@prisma/client";
+import { aCommune } from "../accords";
 import { situer } from "../analyse/comparaison";
 import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type SyntheseFinances } from "../analyse/finances";
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
@@ -124,7 +125,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
   const contenu: ContenuEntreprise = {
     forme: FORME, type: "ENTREPRISE", cle: e.siren, chemin: `/entreprises/${e.slug}`, nom, famille, secteur: e.secteur ?? "autre",
     raisonSociale, autresNoms, personnePhysique: physique, identite,
-    homonymes: d.homonymes.filter((h) => !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} à ${communeEnTitre(h.commune)}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
+    homonymes: d.homonymes.filter((h) => !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} ${aCommune(communeEnTitre(h.commune))}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
     contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, rappels, decisions, sanctions,
     evenement, relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
@@ -244,11 +245,11 @@ function reponseImmediate(c: ContenuEntreprise, aujourdhui: Jour): FaitCourt[] {
     dire("rge", `Qualifiée RGE pour ${liste(domaines.slice(0, 2))}${domaines.length > 2 ? ` et ${domaines.length - 2} autre${domaines.length > 3 ? "s" : ""} domaine${domaines.length > 3 ? "s" : ""}` : ""}, jusqu’au ${jourLong(valides.map((q) => q.au).sort()[0])} au moins.`, { source: "ADEME, liste des entreprises RGE", texte: valides[0].organisme, url: valides[0].url, le: valides[0].du, vuLe: null });
   }
   const i = c.identite;
-  if (faits.length < 3 && c.etablissements.ouverts > 1) dire("etablissements", `${c.etablissements.ouverts} établissements ouverts en France${i.commune ? `, avec un siège à ${i.commune}` : ""}.`, { source: "Sirene (Insee)", texte: "Établissements actifs", url: "https://www.sirene.fr/", le: null, vuLe: i.etatVuLe });
+  if (faits.length < 3 && c.etablissements.ouverts > 1) dire("etablissements", `${c.etablissements.ouverts} établissements ouverts en France${i.commune ? `, avec un siège ${aCommune(i.commune)}` : ""}.`, { source: "Sirene (Insee)", texte: "Établissements actifs", url: "https://www.sirene.fr/", le: null, vuLe: i.etatVuLe });
   if (faits.length < 3 && i.creeeLe) {
     const ans = Math.floor(ecartJours(i.creeeLe, i.cesseeLe ?? aujourdhui) / 365.25);
     const depuis = i.active ? `existe depuis ${annee(i.creeeLe)}` : `a existé ${ans < 1 ? "moins d’un an" : `${ans} an${ans > 1 ? "s" : ""}`}`;
-    dire("anciennete", `${c.nom} ${depuis}${i.activite ? ` et ${i.active ? "déclare" : "déclarait"} l’activité « ${min(i.activite)} »` : ""}${i.commune && c.etablissements.ouverts <= 1 ? `, à ${i.commune}` : ""}.`, { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le: i.creeeLe, vuLe: i.etatVuLe });
+    dire("anciennete", `${c.nom} ${depuis}${i.activite ? ` et ${i.active ? "déclare" : "déclarait"} l’activité « ${min(i.activite)} »` : ""}${i.commune && c.etablissements.ouverts <= 1 ? `, ${aCommune(i.commune)}` : ""}.`, { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le: i.creeeLe, vuLe: i.etatVuLe });
   }
   return faits.slice(0, 3);
 }
@@ -290,7 +291,7 @@ function sourcesCitees(c: ContenuEntreprise, d: DonneesEntreprise): SourceCitee[
 /** Un titre ne promet que ce que la page contient. */
 export function titrer(c: ContenuEntreprise): { titre: string; description: string } {
   const court = c.nom.length > 48 ? `${c.nom.slice(0, 47).trimEnd()}…` : c.nom;
-  const ou = c.identite.commune && !c.nom.toLowerCase().includes(c.identite.commune.toLowerCase()) ? ` à ${c.identite.commune}` : "";
+  const ou = c.identite.commune && !c.nom.toLowerCase().includes(c.identite.commune.toLowerCase()) ? ` ${aCommune(c.identite.commune)}` : "";
   const homonyme = c.homonymes.length ? ` (SIREN ${formatSiren(c.identite.siren)})` : "";
   const f = c.finances;
   const chiffre = f?.dernierChiffre ?? null;

@@ -6,6 +6,7 @@ import { CE_QUE_LA_PLATEFORME_NE_FAIT_PAS } from "@/lib/contenus";
 export const metadata: Metadata = {
   title: "Conditions générales d’utilisation",
   description: "Règles d’utilisation de Recours France, périmètre du service et responsabilités.",
+  alternates: { canonical: "/conditions-generales" },
 };
 
 export default function ConditionsGenerales() {

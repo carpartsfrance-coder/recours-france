@@ -32,8 +32,17 @@ test("entrées, sorties immédiates et sorties à terme, avec leurs raisons", as
   assert.deepEqual(r.parSource.SITE, { entrees: 1, seule: 1 });
   assert.equal(r.societesEnBase, 4);
 
+  // Aucune liste n'est encore calculée : ce que la règle d'origine propose vient du décompte de chaque nuit.
+  assert.deepEqual(r.listes!.departement, { avant: 1, apres: 1, entrees: 0, sorties: 0, enSursis: 1 });
+  await base.prisma.compteurAnnuaire.createMany({ data: [{ secteur: "vente-distance", departement: "", nombre: 3 }, { secteur: "vente-distance", departement: "69", nombre: 3 }, { secteur: "travaux", departement: "13", nombre: 2 }] });
+  const listes = (await simuler(base.prisma, { maintenant: MAINTENANT })).listes!;
+  assert.deepEqual(listes.secteur, { avant: 1, apres: 1, entrees: 0, sorties: 0, enSursis: 0 });
+  assert.deepEqual(listes.departement, { avant: 2, apres: 2, entrees: 0, sorties: 0, enSursis: 2 }, "deux listes courtes, gardées cent quatre-vingts jours");
+  assert.deepEqual([listes.commune.apres, listes.boutiques.apres], [0, 0], "une seule fiche : trop peu pour être proposée");
+
   const texte = rapport(r);
   assert.match(texte, /Rien n’a été modifié/);
+  assert.match(texte, /\| Secteur et département \| 1 \|/);
   assert.match(texte, /\| Entrées \| \+1 \|/);
   assert.match(texte, /180 jours pour être complétées/);
   for (const t of ["fichePublique", "versionFiche", "publication", "ficheTouchee", "purgeAttente"] as const) assert.equal(await (base.prisma[t] as unknown as { count: () => Promise<number> }).count(), 0, `${t} : la simulation n’écrit rien`);
@@ -45,6 +54,7 @@ test("un échantillon est le même à chaque tirage", async () => {
   assert.deepEqual([a.lues, a.candidates], [{ ENTREPRISE: 2, BOUTIQUE: 2 }, { ENTREPRISE: 3, BOUTIQUE: 2 }]);
   assert.deepEqual({ ...a, dureeMs: 0 }, { ...b, dureeMs: 0 });
   assert.match(rapport(a), /échantillon ; 3 et 2 en tout/);
+  assert.equal(a.listes, null, "un échantillon ne dit rien des listes");
 });
 
 test("deux fiches au même texte se reconnaissent, deux faits différents les séparent", () => {

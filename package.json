@@ -53,6 +53,7 @@
     "demo": "tsx scripts/essais/demonstration.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
+    "mesure:graphe": "tsx scripts/mesure/graphe.ts",
     "mesure:performances": "tsx scripts/mesure/performances.ts"
   },
   "prisma": {

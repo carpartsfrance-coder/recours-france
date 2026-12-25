@@ -7,6 +7,7 @@
  * restent sur la fiche de la société, à laquelle elle renvoie.
  */
 import type { RelationActeur } from "@prisma/client";
+import { aCommune } from "../accords";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
 import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
 import { communeEnTitre, formatSiren } from "../format";
@@ -38,7 +39,11 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   // Une commune, un lycée ou une association ont aussi un site. Sans
   // conditions de vente, ce n'est pas une boutique.
   const commerce = familleSociete === null || estCommerce(familleSociete) || cgv !== null;
-  const famille: Famille = placeDeMarche ? "place-de-marche" : familleSociete && estCommerce(familleSociete) && familleSociete !== "services" && familleSociete !== "production" ? familleSociete : commerce ? "vente-en-ligne" : familleSociete!;
+  // Le métier d'un vendeur ne décide du parcours et du rayon que s'il est prouvé.
+  // Une piste erronée proposait « le travail est mal fait » à un client qui
+  // attendait un colis.
+  const metier = vendeur?.prouve && familleSociete && estCommerce(familleSociete) && familleSociete !== "services" && familleSociete !== "production" ? familleSociete : null;
+  const famille: Famille = placeDeMarche ? "place-de-marche" : metier ?? (commerce ? "vente-en-ligne" : familleSociete!);
 
   const contacts = canauxMontrables(d.canaux, maintenant).filter((c) => !masque(c.type === "EMAIL" ? "email" : c.type === "TELEPHONE" ? "telephone" : "contact"));
   const services = servicesDe(d.faits);
@@ -50,7 +55,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
 
   const contenu: ContenuBoutique = {
-    forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: exploitant?.secteur ?? "vente-distance",
+    forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: (vendeur?.prouve ? exploitant?.secteur : null) ?? "vente-distance",
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, derniereActivite: versJour(b.derniereActivite),
     evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
@@ -124,7 +129,7 @@ const FRAIS: Record<string, string> = { "retour.frais": "Frais de retour", "retr
 function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
   const faits: FaitCourt[] = [];
   const v = c.vendeur;
-  if (v?.prouve) faits.push({ cle: c.commerce ? "vendeur" : "editeur", texte: `${c.commerce ? "Le vendeur est" : "Ce site est publié par"} ${nommer(v, "une société qui a demandé à ne pas être nommée")}${v.siren && v.nom ? `, SIREN ${formatSiren(v.siren)}` : ""}${v.commune ? `, à ${v.commune}` : ""}.`, preuve: v.preuve });
+  if (v?.prouve) faits.push({ cle: c.commerce ? "vendeur" : "editeur", texte: `${c.commerce ? "Le vendeur est" : "Ce site est publié par"} ${nommer(v, "une société qui a demandé à ne pas être nommée")}${v.siren && v.nom ? `, SIREN ${formatSiren(v.siren)}` : ""}${v.commune ? `, ${aCommune(v.commune)}` : ""}.`, preuve: v.preuve });
   else if (c.choix.length) faits.push({ cle: "choix", texte: `${c.choix.length} sociétés vendent sous ce nom. Celle qui vous a vendu est écrite sur votre facture.`, preuve: c.choix[0].preuve });
   else if (v) faits.push({ cle: "piste", texte: `Ce site serait exploité par ${nommer(v, "une société non précisée")}. Le site ne l’a pas encore confirmé : vérifiez le SIREN de votre facture.`, preuve: v.preuve });
   if (c.placeDeMarche) faits.push({ cle: "plateforme", texte: `${c.nom} accueille aussi des vendeurs tiers : le vendeur de votre commande peut être une autre entreprise.`, preuve: null });

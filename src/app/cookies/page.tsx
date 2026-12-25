@@ -5,6 +5,7 @@ import { PageEditoriale } from "@/components/page-editoriale";
 export const metadata: Metadata = {
   title: "Cookies",
   description: "Recours France n’utilise aucun cookie de mesure d’audience ni de publicité.",
+  alternates: { canonical: "/cookies" },
 };
 
 export default function Cookies() {

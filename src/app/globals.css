@@ -6086,7 +6086,8 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-renvois ul { display: flex; flex-wrap: wrap; gap: 2px 28px; margin-top: 4px; }
 .rff-renvois .rff-lien { min-height: 36px; }
 
-.rff-voisins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 44px; margin-top: 28px; }
+.rff-voisins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 44px; margin-block: 28px 40px; }
+.rff-voisins > p { grid-column: 1 / -1; margin-top: -8px; }
 .rff-voisins ul { margin-top: 6px; }
 .rff-voisins li { padding: 9px 0; border-top: 1px solid var(--f-filet); font-size: 15px; line-height: 1.45; }
 .rff-voisins li:last-child { border-bottom: 1px solid var(--f-filet); }
@@ -6127,4 +6128,108 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 @media (prefers-reduced-motion: reduce) { .rff-bulle { transition: none; } }
 @media (forced-colors: active) {
   .rff-col__b, .rff-barres__p i, .rff-situe__b, .rff-situe__p { forced-color-adjust: none; }
+}
+
+/* ==========================================================================
+   Annuaire et accueil — couche « rfa »
+   Des pages faites pour chercher : le champ d'abord, les lieux ensuite, la liste
+   enfin. Pas de cartes : des lignes, qu'on parcourt de l'œil et du pouce.
+   ========================================================================== */
+
+.rfa { padding-top: 36px; padding-bottom: 56px; }
+.rfa h2 { font-size: 21px; font-weight: 700; letter-spacing: -.015em; line-height: 1.3; color: var(--rf-cobalt-fonce); }
+.rfa h3 { font-size: 16px; font-weight: 700; line-height: 1.4; color: var(--rf-encre); }
+.rfa ul { list-style: none; margin: 0; padding: 0; }
+.rfa li a, .rfa h3 a { color: var(--rf-cobalt-survol); font-weight: 600; text-decoration: none; }
+.rfa li a:hover, .rfa h3 a:hover { text-decoration: underline; }
+.rfa-page-n { font-weight: 500; color: var(--rf-texte-3); }
+.rfa-chapo { margin-top: 12px; max-width: 72ch; font-size: 16.5px; line-height: 1.6; color: var(--rf-texte-2); }
+.rfa-note { margin-top: 10px; max-width: 76ch; font-size: 13.5px; line-height: 1.6; color: var(--rf-texte-3); }
+.rfa-bloc, .rfa-lieux, .rfa-selection { margin-top: 34px; }
+
+/* Les deux nombres d'une liste, et la phrase qui dit ce qu'ils comptent. */
+.rfa-perimetre { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 36px; align-items: center; margin-top: 18px; padding: 16px 0; border-block: 1px solid var(--rf-separateur); }
+.rfa-perimetre dl { display: flex; gap: 32px; margin: 0; }
+.rfa-perimetre dt { font-size: 12.5px; font-weight: 600; color: var(--rf-texte-3); }
+.rfa-perimetre dd { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; color: var(--rf-cobalt-fonce); }
+.rfa-perimetre p { max-width: 72ch; font-size: 15px; line-height: 1.6; color: var(--rf-texte-2); }
+
+.rfa-chercher { margin-top: 22px; max-width: 640px; }
+.rfa-chercher label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 700; color: var(--rf-encre); }
+.rfa-chercher > div { display: flex; gap: 8px; }
+.rfa-chercher .rf-input { flex: 1 1 auto; min-width: 0; font-size: 16px; }
+.rfa-chercher .rf-btn { flex: none; min-height: 44px; }
+
+/* Des lieux où aller : autant de colonnes que la place en permet. */
+.rfa .rfa-lieux ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); column-gap: 32px; margin-top: 10px; }
+.rfa-lieux li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--rf-ligne-carte); font-size: 15px; line-height: 1.35; }
+.rfa-lieux li a { flex: 1 1 auto; padding: 8px 0; }
+.rfa-lieux li span { flex: none; font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--rf-texte-3); }
+.rfa-lieux > p { margin-top: 10px; font-size: 14.5px; font-weight: 600; }
+
+.rfa .rfa-secteurs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 36px; margin-top: 12px; }
+.rfa-secteurs li { padding: 13px 0; border-top: 1px solid var(--rf-separateur); }
+.rfa-secteurs a { display: block; font-size: 16px; line-height: 1.35; }
+.rfa-secteurs p { margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: var(--rf-texte-3); }
+
+/* Les fiches. Deux colonnes au large, sans cadre : le nom porte la ligne. */
+.rfa .rfa-fiches { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; margin-top: 10px; }
+.rfa-fiches li { padding: 11px 0; border-top: 1px solid var(--rf-separateur); }
+.rfa-fiche__nom { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.rfa-fiche__d { margin-top: 3px; font-size: 13.5px; line-height: 1.5; color: var(--rf-texte-3); overflow-wrap: anywhere; }
+.rfa-verifie { font-size: 12.5px; font-weight: 700; color: var(--rf-succes-texte); }
+.rfa-groupe { margin-top: 22px; }
+.rfa .rfa-groupe .rfa-fiches { margin-top: 6px; }
+.rfa .rfa-simples { columns: 3; column-gap: 36px; margin-top: 12px; }
+.rfa-simples li { break-inside: avoid; padding: 6px 0; font-size: 14.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.rfa-simples span { font-size: 13px; color: var(--rf-texte-3); white-space: nowrap; }
+
+.rfa .rfa-selection ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; margin-top: 10px; }
+.rfa-selection li { padding: 10px 0; border-top: 1px solid var(--rf-separateur); font-size: 15.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.rfa-selection li span { display: block; margin-top: 2px; font-size: 13.5px; color: var(--rf-texte-3); }
+
+/* Numéros de page : une cible large, et le numéro courant se lit sans la couleur. */
+.rfa-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--rf-separateur); }
+.rfa-pages ol { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; margin: 0; padding: 0; }
+.rfa-pages li { display: flex; align-items: center; }
+.rfa-pages li > * { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 0 8px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-decoration: none; }
+.rfa-pages li > a:hover { background: var(--rf-fond-aide); text-decoration: none; }
+.rfa-pages li > [aria-current] { background: var(--rf-cobalt-fonce); color: #fff; border-radius: var(--rf-rayon); }
+.rfa-pages__saut::before { content: "…"; padding: 0 4px; color: var(--rf-texte-3); }
+.rfa-pages__sens { display: inline-flex; align-items: center; min-height: 40px; font-size: 15px; font-weight: 600; }
+
+.rfa-suite { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0 44px; margin-top: 10px; padding-top: 0; border-top: 1px solid var(--rf-separateur); }
+.rfa-suite > * { margin-top: 26px; }
+.rfa-suite h2 { font-size: 17px; }
+.rfa .rfa-suite :is(.rfa-lieux, .rfa-selection) ul { grid-template-columns: minmax(0, 1fr); }
+.rfa-bloc + .rfa-suite, .rfa-lieux + .rfa-suite { margin-top: 36px; }
+
+.rfa-encart { margin-top: 22px; max-width: 720px; padding: 20px 24px; background: var(--rf-fond-teinte); }
+.rfa-encart p { margin: 6px 0 16px; font-size: 15px; line-height: 1.6; color: var(--rf-texte-2); }
+.rfa-pied { margin-top: 40px; }
+.rfa-pied > div { padding: 22px 26px; background: var(--rf-fond-teinte); }
+.rfa-pied > div p { margin: 6px 0 16px; max-width: 72ch; font-size: 15px; line-height: 1.6; color: var(--rf-texte-2); }
+.rfa-pied .rfa-note { margin-top: 18px; }
+
+.rfa--accueil { padding-top: 40px; padding-bottom: 6px; }
+.rfa--accueil > .rfa-lieux { margin-top: 0; }
+.rfa--accueil h2 { font-size: 24px; }
+.rfa--accueil .rfa-suite { border-top: 0; }
+.rfa--accueil .rfa-suite h2 { font-size: 18px; }
+.rfa--accueil .rfa-suite:empty { display: none; }
+
+@media (max-width: 900px) {
+  .rfa .rfa-secteurs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rfa-perimetre { grid-template-columns: minmax(0, 1fr); }
+  .rfa .rfa-simples { columns: 2; }
+}
+@media (max-width: 640px) {
+  .rfa { padding-top: 24px; padding-bottom: 40px; }
+  .rfa .rfa-fiches, .rfa .rfa-secteurs, .rfa .rfa-selection ul { grid-template-columns: minmax(0, 1fr); }
+  .rfa .rfa-simples { columns: 1; }
+  .rfa .rfa-lieux ul { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 20px; }
+  .rfa .rfa-suite .rfa-lieux ul { grid-template-columns: minmax(0, 1fr); }
+  .rfa-lieux li { min-height: 44px; font-size: 14.5px; }
+  .rfa-perimetre dl { gap: 24px; }
+  .rfa-pied > div { padding: 18px; }
 }

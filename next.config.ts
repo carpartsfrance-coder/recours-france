@@ -14,6 +14,17 @@ const nextConfig: NextConfig = {
    * compression laisse un halo autour des lettres.
    */
   images: { qualities: [75, 90] },
+
+  /**
+   * Le titre, l'adresse canonique et la consigne d'indexation partent toujours
+   * dans l'en-tête de la page.
+   *
+   * Next les envoie sinon après coup, à la fin du corps, à tout visiteur qu'il
+   * ne reconnaît pas comme robot. Une adresse canonique placée là est ignorée :
+   * autant ne pas dépendre d'une liste de noms de robots tenue par d'autres. Nos
+   * pages ne répondent qu'une fois complètes, il n'y a rien à gagner à attendre.
+   */
+  htmlLimitedBots: /.*/,
   experimental: {
     serverActions: {
       // Les justificatifs sont limités à 10 Mo par pièce, 5 pièces par signalement.
@@ -72,6 +83,10 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // Une fiche retirée doit disparaître tout de suite. Le site efface son
+      // propre cache ; il ne peut rien contre une copie gardée par un réseau de
+      // diffusion placé devant lui. On lui demande donc de n'en garder aucune.
+      ...["/entreprises/:path*", "/boutiques/:path*"].map((source) => ({ source, headers: [{ key: "CDN-Cache-Control", value: "no-store" }] })),
       {
         // Les pièces justificatives ne sont jamais publiées ni indexées.
         source: "/api/justificatifs/:path*",

@@ -5,6 +5,7 @@
  *   npm run mesure:explorer -- --base=http://localhost:3300 --sortie=docs/seo/releves/avant-graphe.json
  *   npm run mesure:explorer -- --pages=5000        # parcours borné, donc partiel
  *   npm run mesure:explorer -- --feuilles=300      # n'ouvre qu'un échantillon des fiches
+ *   npm run mesure:explorer -- --series=100        # numéros hors bornes essayés sur cent listes au plus
  *
  * Aucun JavaScript n'est exécuté : un lien compte s'il est écrit dans le HTML
  * reçu, sous la forme `<a href>`.
@@ -19,6 +20,8 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { cheminDepartement } from "../../src/lib/maillage";
+import { cheminBoutiques } from "../../src/lib/publication/annuaire";
 import { exigerBaseLocale } from "../essais/base-locale";
 import { centile, constater, enParallele, visiter } from "./visiteur";
 
@@ -29,6 +32,7 @@ const MAX_PAGES = Number(option("pages") ?? 60_000);
 const LARGEUR = Number(option("largeur") ?? 12);
 const FEUILLES = option("feuilles") ? Number(option("feuilles")) : null;
 const DUREE_MAX_S = Number(option("duree") ?? 600);
+const SERIES = Number(option("series") ?? 400);
 const SORTIE = option("sortie");
 
 type Famille = "accueil" | "entreprise" | "boutique" | "annuaire" | "recherche" | "guide" | "formulaire" | "autre";
@@ -77,6 +81,8 @@ async function main() {
   let feuillesRestantes = FEUILLES ?? Infinity;
   let feuillesIgnorees = 0;
   const ecarts: string[] = [];
+  /** Par liste : ses pages ouvertes, et combien de fois chaque fiche y paraît. Les liens « nofollow » n'en font pas partie. */
+  const series = new Map<string, { pages: Set<number>; fiches: Map<string, number> }>();
 
   for (let profondeur = 0; niveau.length > 0 && !interrompu; profondeur++) {
     // Les fiches d'un même niveau sont tirées régulièrement dans la liste, pas
@@ -106,6 +112,9 @@ async function main() {
       p.ms = constat.ms;
       if (!page) return;
       const vus = new Set<string>();
+      const liste = serieDe(chemin);
+      const serie = liste && constat.statut === 200 ? (series.get(liste.racine) ?? { pages: new Set<number>(), fiches: new Map<string, number>() }) : null;
+      if (serie) { series.set(liste!.racine, serie); serie.pages.add(liste!.page); }
       for (const l of page.liens) {
         if (!l.url) continue;
         const u = new URL(l.url);
@@ -113,6 +122,7 @@ async function main() {
         const cible = u.pathname + u.search;
         if (vus.has(cible)) continue;
         vus.add(cible);
+        if (serie && !l.rel.includes("nofollow") && ["entreprise", "boutique"].includes(famille(cible))) serie.fiches.set(cible, (serie.fiches.get(cible) ?? 0) + 1);
         if (!pages.has(cible)) suivant.add(cible);
         ouvrir(cible, profondeur + 1, chemin);
       }
@@ -156,6 +166,8 @@ async function main() {
   };
 
   const plan = await planDeSite();
+  const listes = attendues.listes ? controlerSeries(series, attendues.listes) : null;
+  const horsBornes = await essayerHorsBornes(series);
   const rapport = {
     base: BASE,
     faitLe: new Date().toISOString(),
@@ -176,6 +188,9 @@ async function main() {
     entreprisesActives: mesurer(attendues.actives),
     entreprisesEligibles: mesurer(attendues.eligibles),
     boutiquesEligibles: mesurer(attendues.boutiques),
+    listes,
+    horsBornes,
+    adressesAParametres: Object.fromEntries([...new Set([...pages.keys()].flatMap((c) => [...new URL(c, BASE).searchParams.keys()]))].sort().map((k) => [k, [...pages.keys()].filter((c) => new URL(c, BASE).searchParams.has(k)).length])),
     parSecteur: Object.fromEntries(
       Object.entries(attendues.parSecteur).map(([s, liste]) => {
         const a = atteintes(liste).length;
@@ -201,6 +216,36 @@ async function main() {
   }
 }
 
+/** Une adresse de liste, sans son numéro de page. */
+function serieDe(chemin: string): { racine: string; page: number } | null {
+  const u = new URL(chemin, BASE);
+  if (!/^\/annuaire\/[^/]+\/[^/]+/.test(u.pathname)) return null;
+  const autres = [...u.searchParams.keys()].filter((k) => k !== "page");
+  return autres.length ? null : { racine: u.pathname, page: Number(u.searchParams.get("page") ?? 1) };
+}
+
+/** Chaque liste montre-t-elle toutes ses fiches, une seule fois chacune ? */
+function controlerSeries(series: Map<string, { pages: Set<number>; fiches: Map<string, number> }>, attendues: Map<string, Set<string>>) {
+  const defauts: { liste: string; manquantes: number; enDouble: number; enTrop: number }[] = [];
+  let aPlusieursPages = 0;
+  for (const [racine, s] of series) {
+    if (s.pages.size > 1) aPlusieursPages++;
+    const voulues = attendues.get(racine) ?? new Set<string>();
+    const d = { liste: racine, manquantes: [...voulues].filter((c) => !s.fiches.has(c)).length, enDouble: [...s.fiches.values()].filter((n) => n > 1).length, enTrop: [...s.fiches.keys()].filter((c) => !voulues.has(c)).length };
+    if (d.manquantes || d.enDouble || d.enTrop) defauts.push(d);
+  }
+  return { ouvertes: series.size, aPlusieursPages, plusLongue: Math.max(0, ...[...series.values()].map((s) => s.pages.size)), avecDefaut: defauts.length, exemples: defauts.slice(0, 5) };
+}
+
+/** Le numéro juste après la fin, un numéro absurde, zéro et un mot : aucun ne doit rendre une page. */
+async function essayerHorsBornes(series: Map<string, { pages: Set<number> }>) {
+  const longues = [...series].sort((a, b) => b[1].pages.size - a[1].pages.size || (a[0] < b[0] ? -1 : 1));
+  const choisies = longues.length <= SERIES ? longues : [...longues.slice(0, SERIES / 2), ...longues.slice(SERIES / 2).filter((_, i, l) => i % Math.ceil(l.length / (SERIES / 2)) === 0)];
+  const essais = choisies.flatMap(([racine, s]) => [Math.max(...s.pages) + 1, 9999, 0, "deux"].map((n) => `${racine}?page=${n}`));
+  const statuts = await enParallele(essais, LARGEUR, async (c) => [c, (await visiter(BASE + c, "googlebot", false)).statut] as const);
+  return { listesEssayees: choisies.length, adressesEssayees: essais.length, statuts: Object.fromEntries([...new Set(statuts.map(([, s]) => s))].sort().map((s) => [s, statuts.filter(([, x]) => x === s).length])), rendues: statuts.filter(([, s]) => s < 400).slice(0, 5).map(([c]) => c) };
+}
+
 /** Ce que le site devrait donner à voir, lu dans la base. */
 async function inventaire(prisma: PrismaClient) {
   const actives = await prisma.$queryRawUnsafe<{ slug: string; secteur: string | null }[]>(
@@ -212,8 +257,16 @@ async function inventaire(prisma: PrismaClient) {
   const [{ existe }] = await prisma.$queryRawUnsafe<{ existe: boolean }[]>(`SELECT to_regclass('public."FichePublique"') IS NOT NULL AS existe`);
   let eligibles: string[];
   let boutiques: string[];
+  let listes: Map<string, Set<string>> | null = null;
   if (existe) {
-    const lignes = await prisma.$queryRawUnsafe<{ chemin: string; type: string }[]>(`SELECT chemin, type::text FROM "FichePublique" WHERE indexable`);
+    const lignes = await prisma.$queryRawUnsafe<{ chemin: string; type: string; secteur: string; departement: string; communeSlug: string }[]>(`SELECT chemin, type::text, secteur, departement, "communeSlug" FROM "FichePublique" WHERE indexable AND type <> 'ANNUAIRE'`);
+    listes = new Map();
+    for (const l of lignes) {
+      const dept = l.type === "BOUTIQUE" ? cheminBoutiques(l.secteur) : l.departement ? cheminDepartement(l.secteur, l.departement) : null;
+      for (const racine of [dept, dept && l.type === "ENTREPRISE" && l.communeSlug ? `${dept}/${l.communeSlug}` : null]) {
+        if (racine) (listes.get(racine) ?? listes.set(racine, new Set()).get(racine)!).add(l.chemin);
+      }
+    }
     eligibles = lignes.filter((l) => l.type === "ENTREPRISE").map((l) => l.chemin);
     boutiques = lignes.filter((l) => l.type === "BOUTIQUE").map((l) => l.chemin);
   } else {
@@ -230,7 +283,7 @@ async function inventaire(prisma: PrismaClient) {
         SELECT slug FROM "Boutique" WHERE ("derniereActivite" IS NULL OR "derniereActivite" >= now() - interval '3 years') AND "entrepriseId" IS NOT NULL`)
     ).map((l) => `/boutiques/${l.slug}`);
   }
-  return { actives: actives.map((e) => `/entreprises/${e.slug}`), eligibles, boutiques, parSecteur };
+  return { actives: actives.map((e) => `/entreprises/${e.slug}`), eligibles, boutiques, listes, parSecteur };
 }
 
 async function planDeSite(): Promise<string[]> {

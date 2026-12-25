@@ -1,202 +1,103 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Page } from "@/components/chrome";
+import { cache } from "react";
+import { communeDe, departementDe, laPageDe, leLieu, metaListe, numeroDe, propositionDe, redresserVers, secteurDe, type Recherche } from "@/components/annuaire/lecture";
+import { ChercherIci, GuidesDuSecteur, Lieux, ListeFiches, PageAnnuaire, Perimetre, PiedDeListe } from "@/components/annuaire/listes";
+import { Pagination } from "@/components/annuaire/pagination";
+import { aCommune } from "@/lib/accords";
 import { prisma } from "@/lib/db";
-import { formatNombre } from "@/lib/format";
-import {
-  cheminCommune,
-  listerAvecSignalDAbord,
-  cheminDepartement,
-  cheminSecteur,
-  departementDepuisSlug,
-  libelleSecteur,
-  nomDepartement,
-  secteurExiste,
-} from "@/lib/maillage";
-
-export const revalidate = 86400;
+import { communeEnTitre, formatSiren } from "@/lib/format";
+import { cheminCommune, cheminDepartement, cheminSecteur, libelleSecteur } from "@/lib/maillage";
+import { SEUIL_LISTE, autresRecensees, communesSuivantes, lesCommunes, memeLieu, recenserCommune } from "@/lib/publication/annuaire";
+import { typo } from "@/lib/typographie";
 
 /**
- * Sans cette fonction, le `revalidate` ci-dessus est ignoré : un segment
- * dynamique dépourvu de `generateStaticParams` est rendu à chaque requête. La
- * liste est vide à dessein — la page est générée à la première demande, puis
- * servie du cache.
+ * Un secteur dans une commune.
+ *
+ * Il y a plus de deux cent mille couples possibles. Tous répondent, pour ne casser
+ * aucune adresse déjà connue ; seuls ceux qui listent assez de fiches utiles se
+ * proposent à Google, et la page comme le plan de site lisent cette décision au
+ * même endroit. Les autres restent en `noindex, follow`.
  */
-export async function generateStaticParams() {
-  return [];
+export const dynamic = "force-dynamic";
+
+type Props = { params: Promise<{ secteur: string; departement: string; commune: string }>; searchParams: Recherche };
+
+const compteDirect = cache((secteur: string, departement: string, communeSlug: string) => recenserCommune(prisma, { secteur, departement, communeSlug }));
+
+async function resoudre(params: Props["params"]) {
+  const p = await params;
+  const s = secteurDe(p.secteur);
+  const d = departementDe(p.departement);
+  const c = communeDe(p.commune);
+  return { secteur: s.code, libelle: libelleSecteur(s.code), code: d.code, nomDept: d.nom, commune: c.slug, chemin: cheminCommune(s.code, d.code, c.slug)!, redresser: s.redresser || d.redresser || c.redresser };
 }
 
+/** Le nom vient des registres, jamais de l'adresse : « fos-sur-mer » s'écrit « Fos-sur-Mer ». */
+async function laCommune(r: Awaited<ReturnType<typeof resoudre>>): Promise<{ nom: string; recensees: number; index: boolean } | null> {
+  const lieu = await leLieu(r.chemin);
+  if (lieu) return { nom: lieu.libelle, recensees: lieu.recensees, index: lieu.indexable };
+  const direct = await compteDirect(r.secteur, r.code, r.commune);
+  return direct ? { nom: communeEnTitre(direct.nom), recensees: direct.recensees, index: propositionDe("commune", null, { recensees: direct.recensees, proposees: 0 }) } : null;
+}
 
-type Params = Promise<{ secteur: string; departement: string; commune: string }>;
-
-async function resoudre(params: Params) {
-  const { secteur, departement, commune } = await params;
-  const code = departementDepuisSlug(departement);
-  if (!secteurExiste(secteur) || !code) return null;
-
-  // Le nom affiché vient de la base, pas de l'URL : « fos-sur-mer » doit
-  // s'afficher « FOS-SUR-MER » tel que le répertoire l'écrit.
-  const echantillon = await prisma.entreprise.findFirst({
-    where: { secteur, departement: code, communeSlug: commune },
-    select: { commune: true },
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const r = await resoudre(params);
+  const page = await numeroDe(r.chemin, searchParams);
+  const [c, liste] = await Promise.all([laCommune(r), laPageDe("ENTREPRISE", r.secteur, r.code, r.commune, page)]);
+  if (!c || !liste) return {};
+  return metaListe({
+    titre: `${r.libelle} ${aCommune(c.nom)} (${r.code})`, chemin: r.chemin, page, pages: liste.pages, index: c.index,
+    description: `Entreprises du secteur « ${r.libelle} » ${aCommune(c.nom)} (${r.code}) : contacts vérifiés, dossiers publics et démarches en cas de litige.`,
   });
-  if (!echantillon?.commune) return null;
-
-  return {
-    secteur,
-    code,
-    slugCommune: commune,
-    fragmentDept: departement,
-    nomCommune: echantillon.commune,
-    nomDept: nomDepartement(code)!,
-    libelle: libelleSecteur(secteur),
-  };
 }
 
-/**
- * Ces pages ne paraissent plus dans les résultats de recherche.
- *
- * Il y en a 216 910, une par couple secteur × commune. Chacune recopie le
- * répertoire Sirene dans un gabarit que les 216 909 autres partagent : le nom
- * des entreprises change, le reste est identique. Mesuré en Search Console sur
- * la vie du site, aucune n'apparaît parmi les pages les plus cliquées — tout
- * le trafic venait des fiches d'entreprise, sur des requêtes « avis X ».
- *
- * Elles pesaient 59 % des adresses proposées à Google, et c'est cette masse
- * qui a fait déclasser le domaine entier en septembre 2026 (voir
- * `lib/indexation.ts`). Elles sortent de l'index et du plan de site.
- *
- * `follow` est conservé à dessein : ces pages restent le chemin par lequel le
- * robot atteint les fiches d'entreprise depuis l'annuaire. On retire la page
- * de l'index, pas le maillage qui mène au contenu.
- */
-export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
+export default async function Commune({ params, searchParams }: Props) {
   const r = await resoudre(params);
-  if (!r) return {};
-  return {
-    robots: { index: false, follow: true },
-    title: `${r.libelle} à ${r.nomCommune} : entreprises et litiges`,
-    description: `Entreprises du secteur « ${r.libelle} » à ${r.nomCommune} (${r.code}). Consultez les litiges déclarés par des consommateurs et signalez le vôtre gratuitement.`,
-    alternates: { canonical: `/annuaire/${r.secteur}/${r.fragmentDept}/${r.slugCommune}` },
-  };
-}
-
-export default async function Commune({ params }: { params: Params }) {
-  const r = await resoudre(params);
-  if (!r) notFound();
-
-  const base = {
-    secteur: r.secteur,
-    departement: r.code,
-    communeSlug: r.slugCommune,
-    etatAdministratif: "ACTIVE" as const,
-  };
-
-  const [entreprises, total, voisines] = await Promise.all([
-    listerAvecSignalDAbord(base, 120),
-    prisma.entreprise.count({ where: base }),
-    prisma.entreprise.groupBy({
-      by: ["commune", "communeSlug"],
-      _count: { _all: true },
-      where: {
-        secteur: r.secteur,
-        departement: r.code,
-        etatAdministratif: "ACTIVE",
-        communeSlug: { not: r.slugCommune },
-      },
-      orderBy: { _count: { commune: "desc" } },
-      take: 12,
-    }),
+  if (r.redresser) await redresserVers(r.chemin, searchParams);
+  const page = await numeroDe(r.chemin, searchParams);
+  const [c, liste, voisines, ailleurs] = await Promise.all([
+    laCommune(r),
+    laPageDe("ENTREPRISE", r.secteur, r.code, r.commune, page),
+    lesCommunes(prisma, r.secteur, r.code),
+    memeLieu(prisma, r.secteur, r.code, r.commune),
   ]);
+  if (!c || !liste) notFound();
+  const premiere = page === 1;
+  const autres = premiere && liste.total < SEUIL_LISTE ? await autresRecensees(prisma, { secteur: r.secteur, departement: r.code, communeSlug: r.commune }) : [];
+  const dept = cheminDepartement(r.secteur, r.code)!;
 
   return (
-    <Page
-      fil={[
-        { libelle: "Annuaire", href: "/annuaire" },
-        { libelle: r.libelle, href: cheminSecteur(r.secteur) },
-        { libelle: r.nomDept, href: cheminDepartement(r.secteur, r.code) ?? undefined },
-        { libelle: r.nomCommune },
-      ]}
-      entete={{ navActive: "annuaire" }}
+    <PageAnnuaire
+      fil={[{ libelle: "Annuaire", href: "/annuaire" }, { libelle: r.libelle, href: cheminSecteur(r.secteur) }, { libelle: r.nomDept, href: dept }, { libelle: c.nom, href: r.chemin }]}
+      titre={`${r.libelle} ${aCommune(c.nom)}`} page={page}
     >
-      <div className="rf-conteneur" style={{ padding: "36px 32px 56px" }}>
-        <h1 className="rf-h1 rf-h1--moyen">
-          {r.libelle} à {r.nomCommune}
-        </h1>
-        <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 720 }}>
-          {formatNombre(total)} entreprise{total > 1 ? "s" : ""} de ce secteur {total > 1 ? "sont" : "est"}{" "}
-          immatriculée{total > 1 ? "s" : ""} à {r.nomCommune} ({r.nomDept}). Un litige avec l’une d’elles
-          peut être déclaré gratuitement, sans passer par un avocat.
-        </p>
-
-        <div className="rf-pile rf-mt-24" style={{ gap: 8 }}>
-          {entreprises.map((e) => (
-            <Link key={e.slug} href={`/entreprises/${e.slug}`} className="rf-carte" style={CARTE}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>
-                {e.denomination}
-                {e.enseigne && e.enseigne !== e.denomination ? (
-                  <span style={{ fontWeight: 500 }}> — {e.enseigne}</span>
-                ) : null}
-              </div>
-              <div className="rf-micro rf-mt-6">
-                {[e.adresseSiege, e.nafLibelle].filter(Boolean).join(" · ") || "Adresse non précisée"}
-                {e._count.signalements > 0
-                  ? ` · ${formatNombre(e._count.signalements)} litige${e._count.signalements > 1 ? "s" : ""} déclaré${e._count.signalements > 1 ? "s" : ""}`
-                  : ""}
-              </div>
-            </Link>
-          ))}
-        </div>
-
-        {total > entreprises.length ? (
-          <p className="rf-micro rf-mt-16">
-            {formatNombre(total - entreprises.length)} autres entreprises de ce secteur à {r.nomCommune}{" "}
-            ne sont pas listées ici. Utilisez la{" "}
-            <Link href={`/entreprises?secteur=${r.secteur}&departement=${r.code}`}>recherche</Link> pour
-            les retrouver.
-          </p>
-        ) : null}
-
-        {voisines.length > 0 ? (
-          <>
-            <h2 className="rf-h2 rf-mt-32">Ailleurs dans {r.nomDept}</h2>
-            <div className="rf-ligne rf-mt-12" style={{ gap: 8, flexWrap: "wrap" }}>
-              {voisines.map((v) => {
-                const href = v.communeSlug ? cheminCommune(r.secteur, r.code, v.commune!) : null;
-                return href ? (
-                  <Link key={v.communeSlug} href={href} className="rf-puce">
-                    {v.commune} ({formatNombre(v._count._all)})
-                  </Link>
-                ) : null;
-              })}
-            </div>
-          </>
-        ) : null}
-
-        <div className="rf-carte rf-mt-32" style={{ padding: "20px 24px", maxWidth: 720 }}>
-          <div style={{ fontSize: 16.5, fontWeight: 700 }}>Un litige avec l’une de ces entreprises ?</div>
-          <p className="rf-texte rf-mt-8" style={{ fontSize: 14 }}>
-            La déclaration est gratuite et prend quelques minutes. Elle constitue une trace datée de votre
-            réclamation, utile si vous saisissez ensuite un médiateur de la consommation ou le tribunal.
-          </p>
-          <Link href="/signaler" className="rf-btn rf-btn--primaire rf-mt-16">
-            Signaler un litige
-          </Link>
-        </div>
-
-        <p className="rf-legende rf-mt-28" style={{ maxWidth: 720 }}>
-          Fiches établies à partir du répertoire Sirene. La présence d’une entreprise dans cette liste ne
-          constitue ni un signalement ni une constatation de faute.
-        </p>
+      {premiere ? <Perimetre recensees={c.recensees} proposees={liste.total} ou={`avec leur siège ${aCommune(c.nom)} (${r.nomDept})`} /> : null}
+      <ChercherIci secteur={r.secteur} departement={r.code} ou="dans ce département" />
+      {liste.entrees.length ? (
+        <section className="rfa-bloc" id="fiches">
+          <h2>{typo("Les fiches documentées")}</h2>
+          <ListeFiches entrees={liste.entrees} />
+          <Pagination chemin={r.chemin} page={page} pages={liste.pages} quoi={`${r.libelle} ${aCommune(c.nom)}`} />
+        </section>
+      ) : null}
+      {autres.length ? (
+        <section className="rfa-bloc">
+          <h2>{typo("D’autres sociétés recensées ici")}</h2>
+          <p className="rfa-note">{typo("De celles-ci, nous ne connaissons que l’identité inscrite au répertoire Sirene.")}</p>
+          <ul className="rfa-simples">
+            {/* Rien d'utile à proposer à un moteur sur ces fiches : les liens servent au lecteur. */}
+            {autres.map((e) => <li key={e.siren}><Link href={e.chemin} rel="nofollow" prefetch={false}>{e.nom}</Link> <span>{formatSiren(e.siren)}</span></li>)}
+          </ul>
+        </section>
+      ) : null}
+      <div className="rfa-suite">
+        <Lieux titre={`Même secteur, autres communes`} liens={communesSuivantes(voisines, r.commune).map((l) => ({ chemin: l.chemin, libelle: l.libelle, nombre: l.proposees }))} tout={{ href: dept, libelle: `Tout le département : ${r.nomDept}` }} />
+        <Lieux titre={`Autres secteurs ${aCommune(c.nom)}`} liens={ailleurs.map((l) => ({ chemin: l.chemin, libelle: libelleSecteur(l.secteur), nombre: l.proposees }))} />
+        <GuidesDuSecteur secteur={r.secteur} />
       </div>
-    </Page>
+      <PiedDeListe />
+    </PageAnnuaire>
   );
 }
-
-const CARTE = {
-  padding: "14px 18px",
-  textDecoration: "none",
-  color: "inherit",
-  display: "block",
-} as const;

@@ -213,7 +213,16 @@ export async function completerVitrine(prisma: PrismaClient): Promise<void> {
 /** Les rattachements tels qu'ils étaient avant le robot : des pistes. */
 export async function rattacherVitrine(prisma: PrismaClient): Promise<void> {
   const ids = new Map((await prisma.entreprise.findMany({ where: { siren: { in: BOUTIQUES.map(([, s]) => s) } }, select: { id: true, siren: true } })).map((e) => [e.siren, e.id]));
-  await prisma.boutique.createMany({ data: [...BOUTIQUES, ["duo-exemple.fr", ""] as [string, string]].map(([domaine, siren]) => ({ domaine, nom: domaine.split(".")[0].replace(/-/g, " ").replace(/\b./g, (c) => c.toUpperCase()), slug: domaine.replace(/[^a-z0-9]+/g, "-"), entrepriseId: ids.get(siren) ?? null, rattachementSource: siren ? "import" : null })), skipDuplicates: true });
+  const salon = (await prisma.entreprise.findUnique({ where: { siren: S.coiffure }, select: { id: true } }))?.id ?? null;
+  const ligne = (domaine: string, entrepriseId: string | null, rattachementSource: string | null) => ({ domaine, nom: domaine.split(".")[0].replace(/-/g, " ").replace(/\b./g, (c) => c.toUpperCase()), slug: domaine.replace(/[^a-z0-9]+/g, "-"), entrepriseId, rattachementSource });
+  await prisma.boutique.createMany({
+    data: [
+      ...[...BOUTIQUES, ["duo-exemple.fr", ""] as [string, string]].map(([domaine, siren]) => ligne(domaine, ids.get(siren) ?? null, siren ? "import" : null)),
+      // Une piste que rien ne confirme, et un site dont on ne sait rien : la plupart des boutiques en sont là.
+      ligne("piste-exemple.fr", salon, "wikidata"), ligne("inconnue-exemple.fr", null, null),
+    ],
+    skipDuplicates: true,
+  });
 }
 
 export async function poserVitrine(prisma: PrismaClient, maintenant = new Date()): Promise<void> {

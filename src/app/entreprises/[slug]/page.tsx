@@ -13,6 +13,7 @@ import { DossiersPublics } from "@/components/fiche/dossiers-publics";
 import { Evenement, Faits } from "@/components/fiche/faits";
 import { Histoire, aUneHistoire } from "@/components/fiche/histoire";
 import { Identite } from "@/components/fiche/identite";
+import { LiensUtiles } from "@/components/fiche/liens";
 import { Questions, Renvois, Sources, type Renvoi } from "@/components/fiche/sources";
 import { BonVendeur, Qualifications, Rappels, Sites } from "@/components/fiche/vendeur";
 import { BoutonCopier } from "@/components/fiche-entreprise/copier";
@@ -20,8 +21,9 @@ import { Sommaire } from "@/components/fiche-entreprise/sommaire";
 import { Fleche, Info } from "@/components/refonte/icones";
 import { jourLong, versJour, type Jour } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { communeEnTitre, formatSiren, sirenDepuisSlug } from "@/lib/format";
-import { cheminCommune, cheminDepartement, cheminSecteur, libelleSecteur, nomDepartement, voisines, type Voisine } from "@/lib/maillage";
+import { aCommune } from "@/lib/accords";
+import { formatSiren, sirenDepuisSlug } from "@/lib/format";
+import { cheminCommune, cheminDepartement, cheminSecteur, libelleSecteur, nomDepartement } from "@/lib/maillage";
 import { orientation, type MotifResolu, type Orientation } from "@/lib/parcours/parcours";
 import { nommer } from "@/lib/publication/commun";
 import { lireFiche } from "@/lib/publication/lire";
@@ -72,7 +74,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: typo(contenu.titre),
     description: typo(contenu.description),
     alternates: { canonical: contenu.chemin },
-    ...(decision.robots.index ? {} : { robots: { index: false, follow: decision.robots.follow } }),
+    robots: decision.robots,
   };
 }
 
@@ -118,7 +120,7 @@ export default async function FicheEntreprise({ params }: { params: Promise<{ sl
             {p.contenu}
           </Section>
         ))}
-        <Voisines c={c} />
+        <LiensUtiles fiche={f} />
       </div>
     </Coque>
   );
@@ -289,10 +291,12 @@ function Verifier({ c, aujourdhui }: { c: ContenuEntreprise; aujourdhui: Jour })
 
 function filDe(c: ContenuEntreprise): Maille[] {
   const i = c.identite;
-  const lieu = i.departement && i.commune && i.communeSlug ? cheminCommune(c.secteur, i.departement, i.communeSlug) : null;
+  // Le département liste toutes les fiches documentées : c'est lui, l'étage qui compte.
+  const dept = i.departement ? cheminDepartement(c.secteur, i.departement) : null;
+  const lieu = dept && i.commune && i.communeSlug ? cheminCommune(c.secteur, i.departement!, i.communeSlug) : null;
   return [
     { libelle: "Accueil", href: "/" }, { libelle: "Annuaire", href: "/annuaire" }, { libelle: libelleSecteur(c.secteur), href: cheminSecteur(c.secteur) },
-    ...(lieu ? [{ libelle: i.commune!, href: lieu }] : []), { libelle: c.nom },
+    ...(dept ? [{ libelle: nomDepartement(i.departement)!, href: dept }] : []), ...(lieu ? [{ libelle: i.commune!, href: lieu }] : []), { libelle: c.nom },
   ];
 }
 
@@ -305,30 +309,9 @@ function annuaireDe(c: ContenuEntreprise): Renvoi[] {
   const i = c.identite;
   const secteur = libelleSecteur(c.secteur);
   const l: [string | null, string][] = [
-    [i.departement && i.communeSlug ? cheminCommune(c.secteur, i.departement, i.communeSlug) : null, `${secteur} à ${i.commune}`],
+    [i.departement && i.commune && i.communeSlug ? cheminCommune(c.secteur, i.departement, i.communeSlug) : null, `${secteur} ${aCommune(i.commune ?? "")}`],
     [i.departement ? cheminDepartement(c.secteur, i.departement) : null, `${secteur}, ${i.departement ? nomDepartement(i.departement) : ""}`],
     [cheminSecteur(c.secteur), `${secteur} en France`],
   ];
   return l.flatMap(([href, libelle]) => (href ? [{ href, libelle }] : []));
-}
-
-/** Des sociétés du même métier, dans la même ville d'abord. Ni classement, ni comparaison. */
-async function Voisines({ c }: { c: ContenuEntreprise }) {
-  const i = c.identite;
-  const v = await voisines({ siren: i.siren, secteur: c.secteur, departement: i.departement, commune: i.commune, communeSlug: i.communeSlug });
-  const blocs: [string, Voisine[]][] = [[i.commune ? `Même activité à ${i.commune}` : "Même activité", v.memeVille.slice(0, 6)], ["Même activité à proximité", [...v.memeDepartement, ...v.memeSecteur].slice(0, 6)]];
-  const utiles = blocs.filter(([, l]) => l.length);
-  if (!utiles.length) return null;
-  return (
-    <nav className="rff-voisins" aria-label="Entreprises de la même activité" style={{ marginBottom: 40 }}>
-      {utiles.map(([titre, l]) => (
-        <div key={titre}>
-          <h2 className="rff-h3">{typo(titre)}</h2>
-          <ul>
-            {l.map((e) => <li key={e.slug}><Link href={`/entreprises/${e.slug}`}>{e.denomination}</Link>{e.commune ? <span className="rff-source">, {communeEnTitre(e.commune)}</span> : null}</li>)}
-          </ul>
-        </div>
-      ))}
-    </nav>
-  );
 }

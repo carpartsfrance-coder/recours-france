@@ -179,7 +179,7 @@ test("mise à jour immédiate d’une fiche après une publication de dossier", 
   assert.equal(await fiche(siren(1)), null);
   await base.prisma.signalement.create({ data: { reference: "RF-1", categorie: "LIVRAISON", dateFaits: new Date("2026-12-01"), creeLe: JOUR, email: "a@dossier.invalid", entrepriseId: e.id, moderation: "PUBLIE", demande: "REMBOURSEMENT_INTEGRAL", etatProfessionnel: "AUCUNE_REPONSE" } });
   const chemins = await rafraichirFiche(base.prisma, "ENTREPRISE", siren(1), JOUR);
-  assert.ok(chemins.includes(`/entreprises/${e.slug}`) && chemins.includes("/annuaire/vente-distance/69/lyon"));
+  assert.deepEqual(chemins, [`/entreprises/${e.slug}`], "les listes de l’annuaire se lisent en direct : rien d’autre à effacer");
   assert.deepEqual((await fiche(siren(1)))!.services, ["dossier_public"]);
   // Le dossier est dépublié : la fiche perd son service, le sursis court.
   await base.prisma.signalement.updateMany({ data: { moderation: "REJETE" } });

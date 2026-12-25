@@ -6,8 +6,9 @@ import {
   cheminSecteur,
   libelleSecteur,
   nomDepartement,
-  type Voisine,
 } from "@/lib/maillage";
+
+type Voisine = { id: string; slug: string; denomination: string; commune: string | null; nafLibelle: string | null; signalements: number };
 
 /**
  * Liens d'une fiche vers ses semblables.

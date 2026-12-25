@@ -966,6 +966,9 @@ model Boutique {
   signalements Signalement[]
 
   @@index([entrepriseId])
+  // Chercher « bergamotte » au milieu d'une adresse sans relire toute la table.
+  @@index([domaine(ops: raw("gin_trgm_ops"))], type: Gin, map: "Boutique_domaine_trgm_idx")
+  @@index([nom(ops: raw("gin_trgm_ops"))], type: Gin, map: "Boutique_nom_trgm_idx")
 }
 
 // ═════════════════════════════════════════════════════════════════════════════

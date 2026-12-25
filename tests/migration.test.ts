@@ -29,6 +29,8 @@ test("la migration n'ajoute que des objets, sans réécrire ni bloquer les grand
   assert.doesNotMatch(sql, /\bDROP\b/i);
   assert.doesNotMatch(sql, /ALTER COLUMN/i);
   assert.doesNotMatch(sql, /CREATE (UNIQUE )?INDEX[^;]*ON "(Entreprise|Etablissement|Boutique|Signalement|Evenement|DecisionJustice)"/i);
+  const index = readFileSync(path.join(DOSSIER, "monter-index.sql"), "utf8").replace(/^--.*$/gm, "");
+  assert.equal(index.match(/CREATE INDEX/g)?.length, index.match(/CREATE INDEX CONCURRENTLY IF NOT EXISTS/g)?.length, "un index sur une table pleine se pose sans bloquer");
   for (const m of sql.matchAll(/ALTER TABLE "(Entreprise|Etablissement|Mediateur)"([^;]+);/g)) {
     assert.doesNotMatch(m[2], /NOT NULL|DEFAULT/i, `colonne obligatoire ajoutée à ${m[1]}`);
   }
@@ -36,6 +38,9 @@ test("la migration n'ajoute que des objets, sans réécrire ni bloquer les grand
 
 test("aller, retour : le schéma concorde à chaque étape et aucune donnée d'origine ne change", () => {
   const depart = compter();
+  // Deux fois : une première tentative interrompue se reprend.
+  psqlFichier(base.nom, path.join(DOSSIER, "monter-index.sql"));
+  psqlFichier(base.nom, path.join(DOSSIER, "monter-index.sql"));
   psqlFichier(base.nom, path.join(DOSSIER, "monter.sql"));
   assert.match(pousserSchema(base.nom, APRES), /already in sync/, "monter.sql ne donne pas exactement le schéma actuel");
   assert.equal(compter(), depart);

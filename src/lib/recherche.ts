@@ -4,7 +4,8 @@
  */
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
-import { normaliserDomaine } from "./boutiques";
+import { RATTACHEMENTS_PROUVES, normaliserDomaine } from "./boutiques";
+import { estCommerce, familleActeur } from "./referentiels/familles";
 
 /** Un index trigramme ne sait rien faire d'un motif de moins de trois caractères. */
 export const LONGUEUR_MIN = 3;
@@ -85,4 +86,37 @@ export async function compterResultats(saisie: string, filtre: { secteur?: strin
     take: PLAFOND_COMPTE + 1,
   });
   return lignes.length;
+}
+
+// ── Boutiques ────────────────────────────────────────────────────────────────
+
+export type BoutiqueTrouvee = { domaine: string; slug: string; resume: string | null; demarche: boolean; vendeur: string | null; /** Faux pour le site d'une commune ou d'un lycée : il n'y a pas de vendeur. */ commerce: boolean };
+
+/**
+ * Les sites dont l'adresse ou le nom contient la saisie : l'adresse exacte
+ * d'abord, puis celles qui commencent ainsi.
+ *
+ * Le vendeur n'est cité que s'il est établi. Une piste non confirmée n'a pas sa
+ * place dans un résultat de recherche, où rien ne dit qu'elle en est une.
+ */
+export async function chercherBoutiques(saisie: string, limite = 40): Promise<BoutiqueTrouvee[]> {
+  const q = saisie.trim().toLowerCase();
+  const domaine = normaliserDomaine(q);
+  const cherche = domaine ?? q;
+  if (cherche.length < 2) return [];
+  const motif = (v: string) => `%${v.replace(/[\\%_]/g, "\\$&")}%`;
+  const lignes = await prisma.$queryRaw<(Omit<BoutiqueTrouvee, "commerce"> & Parameters<typeof familleActeur>[0] & { source: string | null })[]>`
+    SELECT b.domaine, b.slug, f.resume, coalesce(f.demarche, false) AS demarche, e.denomination AS vendeur, e.naf, e."nafNomenclature" AS nomenclature, e.naf25, e."categorieJuridique", b."rattachementSource" AS source
+    FROM (SELECT * FROM "Boutique" WHERE domaine ILIKE ${motif(cherche)} OR nom ILIKE ${motif(q)} LIMIT 400) b
+    LEFT JOIN "Entreprise" e ON e.id = b."entrepriseId" AND NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = 'ENTREPRISE' AND r."sujetCle" = e.siren AND r.portee = 'FICHE' AND r."leveLe" IS NULL)
+    LEFT JOIN "FichePublique" f ON f.type = 'BOUTIQUE' AND f.cle = b.domaine
+    WHERE NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = 'BOUTIQUE' AND r."sujetCle" = b.domaine AND r.portee = 'FICHE' AND r."leveLe" IS NULL)`;
+  const rang = (d: string) => (d === cherche ? 0 : d.startsWith(cherche) ? 1 : 2);
+  return lignes
+    .map(({ source, domaine, slug, resume, demarche, vendeur, ...acteur }) => {
+      const prouve = Boolean(source && RATTACHEMENTS_PROUVES.has(source) && vendeur);
+      return { domaine, slug, resume, demarche, vendeur: prouve ? vendeur : null, commerce: !prouve || estCommerce(familleActeur(acteur)) };
+    })
+    .sort((a, b) => rang(a.domaine) - rang(b.domaine) || Number(b.demarche) - Number(a.demarche) || a.domaine.length - b.domaine.length || a.domaine.localeCompare(b.domaine))
+    .slice(0, limite);
 }

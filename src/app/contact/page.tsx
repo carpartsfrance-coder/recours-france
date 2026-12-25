@@ -7,6 +7,7 @@ import { envoyerContact } from "./actions";
 export const metadata: Metadata = {
   title: "Nous contacter",
   description: "Écrire à Recours France : question sur un chiffre, rectification, suppression de données, presse.",
+  alternates: { canonical: "/contact" },
 };
 
 const SUJETS = [

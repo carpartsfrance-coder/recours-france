@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Démarches officielles disponibles",
   description:
     "Les démarches publiques ouvertes en parallèle d’un signalement Recours France : SignalConso, médiation de la consommation, Centre européen des consommateurs, voie judiciaire.",
+  alternates: { canonical: "/demarches-officielles" },
 };
 
 const DEMARCHES = [

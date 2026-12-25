@@ -177,6 +177,12 @@ test("un rapprochement automatique n’est pas une preuve de vendeur", () => {
   assert.equal(deciderPublication(pistes, SERVICES).etat, "CONSULTABLE");
   const humaine = magasin({ societes: new Map([[SIREN, societe(SIREN)]]) }, { entreprise: entreprise().e as never, entrepriseId: "e1", rattachementSource: "facture" });
   assert.deepEqual(deciderPublication(humaine, SERVICES).services, ["vendeur_distingue"]);
+  // Le métier d'une société supposée ne choisit ni le rayon, ni la démarche.
+  const salon = (rattachementSource: string, plus = {}) => B(magasin({ societes: new Map([[SIREN, societe(SIREN)]]) }, { entreprise: { ...entreprise().e, naf: "96.02A", secteur: "sante-bienetre", ...plus } as never, entrepriseId: "e1", rattachementSource }));
+  assert.deepEqual([salon("wikidata").secteur, salon("wikidata").famille], ["vente-distance", "vente-en-ligne"]);
+  assert.equal(salon("facture").secteur, "sante-bienetre");
+  // Une piste vers une commune suffit en revanche à ne pas présenter son site comme une boutique.
+  assert.equal(salon("wikidata", { categorieJuridique: "7210", naf: "84.11Z", secteur: "autre" }).commerce, false);
 });
 
 test("changement d’exploitant : deux périodes, l’interlocuteur dépend de la date d’achat", () => {

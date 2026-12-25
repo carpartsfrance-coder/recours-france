@@ -9,6 +9,7 @@
  * Il ne garde que le numéro concerné et le motif : ni nom, ni adresse.
  */
 import type { OrigineRetrait, PorteeRetrait, Prisma, PrismaClient, TypeSujet } from "@prisma/client";
+import { citantes } from "../publication/anneau";
 
 export type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -41,6 +42,8 @@ export async function retirer(client: Client, d: DemandeRetrait): Promise<string
     await toucher(client, d.type === "BOUTIQUE" ? "BOUTIQUE" : "ENTREPRISE", d.type === "ETABLISSEMENT" ? d.cle.slice(0, 9) : d.cle, "retrait", 0);
     return chemins;
   }
+  // Les fiches voisines qui la proposaient en lien, tant que sa place est connue.
+  if (d.type !== "ETABLISSEMENT") chemins.push(...(await citantes(client, d.type, d.cle)));
   if (d.type === "ENTREPRISE") {
     await effacerPublication(client, "ENTREPRISE", d.cle);
     // Les fiches qui la nomment se recomposent aussitôt : ses boutiques, et les

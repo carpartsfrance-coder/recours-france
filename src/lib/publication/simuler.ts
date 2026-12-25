@@ -8,8 +8,10 @@
 import type { PrismaClient } from "@prisma/client";
 import { LIBELLES_FAMILLE } from "../referentiels/familles";
 import { libelleSecteur } from "../referentiels/naf";
+import { simulerListes, type Niveau, type SimulationListes } from "./annuaire";
 import { deciderPublication, libelleMotif, SURSIS_BASCULE_JOURS, type Politique } from "./decider";
 import { neutraliser, regrouperDoublons, signature, textePrincipal } from "./doublons";
+import { versLigne, type Ligne } from "./ligne";
 import { composer, contexteCourant, precedentes, SOCIETES_AVEC_FAITS, type TypeSuivi } from "./reconstruire";
 
 const PAQUET = 250;
@@ -29,6 +31,8 @@ export type Simulation = {
   parSource: Record<string, { entrees: number; seule: number }>;
   parService: Record<string, number>;
   aCompleter: number;
+  /** Pages de liste. Vide sur un échantillon : elles se jugent au nombre total de fiches qu'elles listent. */
+  listes: SimulationListes | null;
   doublons: { fiches: number; groupes: number; part: number; plusGrands: string[][]; partGabarit: number };
   alertes: string[];
   dureeMs: number;
@@ -49,11 +53,12 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
   const contexte = await contexteCourant(client, maintenant, regle);
   const r: Simulation = {
     regle, calculeLe: maintenant.toISOString(), echantillon: o.echantillon ?? null, lues: { ENTREPRISE: 0, BOUTIQUE: 0 }, candidates: { ENTREPRISE: 0, BOUTIQUE: 0 }, societesEnBase: 0, avant: 0, apres: 0,
-    entrees: mouvements(), sortiesImmediates: mouvements(), sortiesATerme: mouvements(), parSource: {}, parService: {}, aCompleter: 0, doublons: { fiches: 0, groupes: 0, part: 0, plusGrands: [], partGabarit: 0 }, alertes: [], dureeMs: 0,
+    entrees: mouvements(), sortiesImmediates: mouvements(), sortiesATerme: mouvements(), parSource: {}, parService: {}, aCompleter: 0, listes: null, doublons: { fiches: 0, groupes: 0, part: 0, plusGrands: [], partGabarit: 0 }, alertes: [], dureeMs: 0,
   };
   const [{ n }] = await client.$queryRawUnsafe<{ n: number }[]>(`SELECT greatest(reltuples, 0)::int AS n FROM pg_class WHERE oid = '"Entreprise"'::regclass`);
   r.societesEnBase = n;
 
+  const proposees: Pick<Ligne, "type" | "secteur" | "departement" | "communeSlug">[] = [];
   const signatures: { cle: string; signature: Uint32Array; gabarit: Uint32Array }[] = [];
   const sources: Record<TypeSuivi, string> = {
     ENTREPRISE: `SELECT f.siren AS cle FROM (${SOCIETES_AVEC_FAITS}) f WHERE f.siren <> ''`,
@@ -76,7 +81,11 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
         const departement = c.type === "ENTREPRISE" ? (c.identite.departement ?? "") : "";
         r.lues[type]++;
         if (actuelle) r.avant++;
-        if (visee.etat === "INDEXABLE") r.apres++;
+        if (visee.etat === "INDEXABLE") {
+          r.apres++;
+          const l = versLigne(f, visee);
+          proposees.push({ type: l.type, secteur: l.secteur, departement: l.departement, communeSlug: l.communeSlug });
+        }
         if (visee.aEnrichir) r.aCompleter++;
         if (seche.etat === "INDEXABLE") {
           for (const s of seche.services) plus(r.parService, s);
@@ -94,6 +103,8 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
       o.surPaquet?.(i + paquet.length, cles.length);
     }
   }
+
+  if (!o.echantillon) r.listes = await simulerListes(client, proposees, { politique: regle, maintenant });
 
   const doublons = regrouperDoublons(signatures);
   const gabarit = regrouperDoublons(signatures.map((s) => ({ cle: s.cle, signature: s.gabarit })));
@@ -113,6 +124,7 @@ const SOURCES_SERVICE: Record<string, string[]> = {
   dossier_public: ["RECOURS_FRANCE"], decisions_publiques: ["JUDILIBRE", "AUTORITE"], rappel_securite: ["RAPPELCONSO"],
 };
 
+const NOMS_LISTES: Record<Niveau, string> = { secteur: "Secteurs", departement: "Secteur et département", commune: "Secteur et commune", boutiques: "Boutiques d’un secteur" };
 const nf = new Intl.NumberFormat("fr-FR");
 const virgule = (n: number) => String(n).replace(".", ",");
 /** Le rapport en clair, prêt à être relu par le propriétaire. */
@@ -132,6 +144,11 @@ export function rapport(r: Simulation): string {
   bloc("Entrées", r.entrees);
   bloc("Sorties immédiates", r.sortiesImmediates);
   bloc("Sorties à terme, si rien n’est trouvé", r.sortiesATerme);
+  if (r.listes) {
+    l.push("## Pages de l’annuaire", "", "| Liste | Proposées aujourd’hui | Entrées | Sorties | Proposées après | dont maintenues 180 jours |", "|---|---:|---:|---:|---:|---:|");
+    for (const [n, c] of Object.entries(r.listes) as [Niveau, SimulationListes[Niveau]][]) l.push(`| ${NOMS_LISTES[n]} | ${nf.format(c.avant)} | +${nf.format(c.entrees)} | −${nf.format(c.sorties)} | ${nf.format(c.apres)} | ${nf.format(c.enSursis)} |`);
+    l.push("");
+  }
   if (Object.keys(r.parSource).length) {
     l.push("## Ce que chaque source apporte", "", "| Source | Contribue à | Indispensable à |", "|---|---:|---:|");
     for (const [s, c] of Object.entries(r.parSource).sort((a, b) => b[1].entrees - a[1].entrees)) l.push(`| ${s} | ${nf.format(c.entrees)} | ${nf.format(c.seule)} |`);

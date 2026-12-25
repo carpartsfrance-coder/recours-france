@@ -7,6 +7,7 @@ import { SEUIL_TAUX } from "@/lib/publication/commun";
 export const metadata: Metadata = {
   title: "Aide",
   description: "Questions fréquentes sur le signalement d’un litige, la vérification, les avis et vos données.",
+  alternates: { canonical: "/aide" },
 };
 
 const QUESTIONS: { q: string; a: React.ReactNode }[] = [

@@ -9,7 +9,8 @@
 --
 -- Rien d'existant n'est modifié : des types, des tables et des colonnes
 -- facultatives s'ajoutent. Aucun index n'est posé sur « Entreprise » : sur treize
--- millions de lignes, il bloquerait les écritures pendant de longues minutes.
+-- millions de lignes, il bloquerait les écritures pendant de longues minutes. Les
+-- deux index ajoutés à « Boutique » sont dans monter-index.sql, à passer d'abord.
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';

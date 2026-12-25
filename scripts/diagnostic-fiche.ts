@@ -44,9 +44,6 @@ function sansSecret(url: string): string {
   catch { return "(adresse illisible)"; }
 }
 
-/** Les champs que `voisines()` sélectionne — mêmes colonnes, même coût. */
-const CHAMPS = { id: true, slug: true, denomination: true, commune: true };
-
 async function main() {
   console.log("Diagnostic d'une fiche entreprise — Recours France\n");
 
@@ -110,9 +107,6 @@ async function main() {
     if (!e) { console.error(`\nAucune entreprise pour « ${slug} ».`); return; }
     console.log(`\n${e.denomination} — secteur « ${e.secteur} », département ${e.departement}, commune « ${e.communeSlug} »\n`);
 
-    const hors = { siren: { not: e.siren } };
-    const actives = { etatAdministratif: "ACTIVE" as const };
-
     // On appelle le vrai code, pas une reconstitution.
     //
     // La première version de ce diagnostic réécrivait à la main les requêtes
@@ -122,8 +116,9 @@ async function main() {
     // fonctions du site après avoir posé `DATABASE_URL`, on mesure ce que la
     // page exécute, aux colonnes et aux jointures près.
     process.env.DATABASE_URL = url;
-    const { chargerEntreprise, detailEntreprise } = await import("../src/lib/fiche");
-    const { voisines } = await import("../src/lib/maillage");
+    const [{ lireFiche }, { composer }, { ciblesDe }, { lirePageDe }] = await Promise.all([
+      import("../src/lib/publication/lire"), import("../src/lib/publication/reconstruire"), import("../src/lib/publication/liens"), import("../src/lib/publication/annuaire"),
+    ]);
     const { prisma: prismaSite } = await import("../src/lib/db");
 
     const mesures: { nom: string; ms: number; lignes: number }[] = [];
@@ -143,17 +138,14 @@ async function main() {
       }
     };
 
-    await chrono("chargerEntreprise (métadonnées)", () => chargerEntreprise(slug));
-    await chrono("compte des signalements", () => prismaSite.signalement.count({ where: { entrepriseId: e.id, moderation: "PUBLIE" } }));
-    await chrono("chargerEntreprise (page)", () => chargerEntreprise(slug));
-    await chrono("detailEntreprise", () => detailEntreprise(e.id));
-    await chrono("signalements publiés", () => prismaSite.signalement.findMany({ where: { entrepriseId: e.id, moderation: "PUBLIE" }, orderBy: { creeLe: "desc" }, take: 10 }));
-    await chrono("signalements résolus", () => prismaSite.signalement.count({ where: { entrepriseId: e.id, moderation: "PUBLIE", resolutionConfirmee: true } }));
-    await chrono("boutique rattachée", () => prismaSite.boutique.findFirst({ where: { entrepriseId: e.id }, select: { slug: true, domaine: true } }));
-    await chrono("voisines (fonction complète)", async () => {
-      const v = await voisines({ siren: e.siren, secteur: e.secteur, departement: e.departement, commune: null, communeSlug: e.communeSlug });
-      return [...v.memeVille, ...v.memeDepartement, ...v.memeSecteur];
+    const lieu = { secteur: e.secteur ?? "autre", departement: e.departement ?? "" };
+    await chrono("fiche, telle que la page la lit", () => lireFiche(prismaSite, "ENTREPRISE", e.siren));
+    await chrono("fiche, recomposée depuis les faits", () => composer(prismaSite, "ENTREPRISE", [e.siren], new Date()));
+    await chrono("liens vers d’autres fiches", async () => {
+      const c = await ciblesDe(prismaSite, { type: "ENTREPRISE", cle: e.siren, chemin: `/entreprises/${slug}`, ...lieu });
+      return [...c.contacts, ...c.proches];
     });
+    await chrono("liste du département, page 1", async () => (await lirePageDe(prismaSite, { type: "ENTREPRISE", ...lieu }, 1))?.entrees);
 
     const classees = [...mesures].sort((a, b) => b.ms - a.ms);
     const total = mesures.reduce((s, m) => s + m.ms, 0);
@@ -167,22 +159,19 @@ async function main() {
     // Le chronomètre mesure l'aller-retour ; `EXPLAIN ANALYZE` mesure le
     // serveur seul. Depuis un poste distant, cinquante millisecondes de réseau
     // par requête suffisent à noyer la différence entre une requête à un
-    // milliseconde et une à quarante — d'où le plan, demandé pour chacune des
-    // quatre requêtes de voisinage, qui sont les seules à pouvoir déraper.
+    // milliseconde et une à quarante — d'où le plan, demandé pour les requêtes
+    // de liste et de voisinage, les seules dont le coût dépend du nombre de fiches.
     console.log("  Temps d'exécution côté serveur, et plan retenu :\n");
     const aExpliquer: [string, string, unknown[]][] = [
-      ["voisines — même ville",
-       `SELECT id FROM "Entreprise" WHERE "etatAdministratif"='ACTIVE' AND secteur=$1 AND departement=$2 AND "communeSlug"=$3 AND siren<>$4 ORDER BY denomination ASC LIMIT 8`,
-       [e.secteur, e.departement, e.communeSlug, e.siren]],
-      ["voisines — même département",
-       `SELECT id FROM "Entreprise" WHERE "etatAdministratif"='ACTIVE' AND secteur=$1 AND departement=$2 AND siren<>$3 ORDER BY denomination ASC LIMIT 8`,
-       [e.secteur, e.departement, e.siren]],
-      ["voisines — secteur, signalées",
-       `SELECT e.id FROM "Entreprise" e WHERE e."etatAdministratif"='ACTIVE' AND e.secteur=$1 AND e.siren<>$2 AND EXISTS (SELECT 1 FROM "Signalement" s WHERE s."entrepriseId"=e.id AND s.moderation='PUBLIE') LIMIT 8`,
-       [e.secteur, e.siren]],
-      ["voisines — secteur, avec site",
-       `SELECT id FROM "Entreprise" WHERE "etatAdministratif"='ACTIVE' AND secteur=$1 AND "siteWeb" IS NOT NULL AND siren<>$2 LIMIT 8`,
-       [e.secteur, e.siren]],
+      ["liste du département, milieu",
+       `SELECT type, cle FROM "FichePublique" WHERE type='ENTREPRISE' AND indexable AND secteur=$1 AND departement=$2 ORDER BY "communeSlug", "libelleTri", cle LIMIT 100 OFFSET 1000`,
+       [lieu.secteur, lieu.departement]],
+      ["fiches qui suivent sur l’anneau",
+       `SELECT chemin FROM "FichePublique" WHERE type='ENTREPRISE' AND indexable AND secteur=$1 AND departement=$2 AND anneau>=0 ORDER BY anneau, cle LIMIT 24`,
+       [lieu.secteur, lieu.departement]],
+      ["sociétés recensées dans la commune",
+       `SELECT siren FROM "Entreprise" WHERE "etatAdministratif"='ACTIVE' AND secteur=$1 AND departement=$2 AND "communeSlug"=$3 LIMIT 40`,
+       [e.secteur, e.departement, e.communeSlug]],
     ];
     for (const [nom, sql, params] of aExpliquer) {
       try {

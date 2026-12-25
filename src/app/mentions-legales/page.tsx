@@ -6,6 +6,7 @@ import { EDITEUR, HEBERGEUR, mentionsManquantes, siegeSocial } from "@/lib/edite
 export const metadata: Metadata = {
   title: "Mentions légales",
   description: "Éditeur, hébergement, propriété intellectuelle et sources de données de Recours France.",
+  alternates: { canonical: "/mentions-legales" },
 };
 
 /**

@@ -1,5 +1,6 @@
 /** Ce que l'annuaire, les liens et le plan de site ont besoin de savoir d'une fiche, sans l'ouvrir. */
 import type { Prisma } from "@prisma/client";
+import { nomDepartement, SECTEURS } from "../referentiels/naf";
 import { anneauDe, partitionDe } from "./commun";
 import type { Decision } from "./decider";
 import type { FicheComposee } from "./types";
@@ -15,10 +16,14 @@ export const cleTri = (nom: string): string => nom.normalize("NFD").replace(/[\u
 export function versLigne(f: FicheComposee, d: Decision): Ligne {
   const c = f.contenu;
   const verifiees = c.contacts.map((x) => x.verifieLe).sort();
+  // Un secteur ou un département sans page d'annuaire laisserait la fiche sans
+  // aucun lien : elle rejoint « Autres activités », ou la liste de son secteur.
+  const secteur = SECTEURS.some((s) => s.code === c.secteur) ? c.secteur : "autre";
+  const departement = c.type === "ENTREPRISE" && nomDepartement(c.identite.departement) ? c.identite.departement! : "";
   return {
     type: c.type, cle: c.cle, chemin: c.chemin, etat: d.etat as Ligne["etat"], indexable: d.robots.index, dansAnnuaire: d.dansAnnuaire, dansPlan: d.dansPlan, motifs: d.motifs, services: d.services, sourcesDecisives: d.sourcesDecisives, sursisJusquau: d.sursisJusquau?.toISOString() ?? null,
-    libelle: c.nom, libelleTri: cleTri(c.nom), commune: c.type === "ENTREPRISE" ? c.identite.commune : (c.vendeur?.commune ?? null), secteur: c.secteur, departement: c.type === "ENTREPRISE" ? (c.identite.departement ?? "") : "", communeSlug: c.type === "ENTREPRISE" ? (c.identite.communeSlug ?? "") : "",
-    famille: c.famille, resume: d.raisons.slice(0, 2).join(" · ") || null, anneau: anneauDe(`${c.type}:${c.cle}`), partition: partitionDe(`${c.type}:${c.cle}`), demarche: d.services.includes("parcours_verifie"), demarcheVerifieeLe: verifiees.length ? `${verifiees.at(-1)}T00:00:00.000Z` : null,
+    libelle: c.nom, libelleTri: cleTri(c.nom), commune: c.type === "ENTREPRISE" ? c.identite.commune : (c.vendeur?.commune ?? null), secteur, departement, communeSlug: c.type === "ENTREPRISE" && departement ? (c.identite.communeSlug ?? "") : "",
+    famille: c.famille, resume: d.raisons.slice(0, 2).join(" · ") || null, anneau: anneauDe(`${c.type}:${c.cle}`), partition: partitionDe(`${c.type}:${c.cle}`), demarche: d.robots.index && d.services.includes("parcours_verifie"), demarcheVerifieeLe: verifiees.length ? `${verifiees.at(-1)}T00:00:00.000Z` : null,
     numero: d.version, empreinte: f.empreinte, modifieeLe: d.modifieeLe.toISOString(), revoirLe: f.revoirLe ? `${f.revoirLe}T00:00:00.000Z` : null, politique: d.politique,
   };
 }

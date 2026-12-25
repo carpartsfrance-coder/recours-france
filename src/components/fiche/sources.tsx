@@ -23,7 +23,7 @@ export function Questions({ questions }: { questions: Question[] }) {
 export function Sources({ sources, officiel, erreur, modifieeLe }: { sources: SourceCitee[]; officiel: { libelle: string; url: string } | null; erreur: string; modifieeLe: string | null }) {
   return (
     <>
-      <div className="rff-tableau rff-tableau--pile">
+      {sources.length ? <div className="rff-tableau rff-tableau--pile">
         <table>
           <caption>{typo("D’où viennent les informations de cette fiche")}</caption>
           <thead>
@@ -39,7 +39,7 @@ export function Sources({ sources, officiel, erreur, modifieeLe }: { sources: So
             ))}
           </tbody>
         </table>
-      </div>
+      </div> : <p>{typo("Nous ne savons encore rien de vérifié sur ce site. Cette page donne les règles générales.")}</p>}
       <p className="rff-suite rff-suite--ligne">
         {officiel ? <LienSortant href={officiel.url} className="rff-lien">{typo(officiel.libelle)}</LienSortant> : null}
         <Link href="/methodologie" className="rff-lien">{typo("Notre méthode")}</Link>
