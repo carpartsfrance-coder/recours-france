@@ -69,6 +69,23 @@ export async function fusionner<L extends Record<string, unknown>>(tx: Tx, f: Fu
   return { crees: ecrites.filter((e) => e.cree).map((e) => e.cle), modifies: ecrites.filter((e) => !e.cree).map((e) => e.cle) };
 }
 
+/**
+ * Note que des lignes figurent encore dans la source.
+ *
+ * Une ligne inchangée n'est pas réécrite : sans cette marque, on ne la
+ * distinguerait pas d'une ligne que la source a supprimée. Elle ne compte pas
+ * comme une modification et ne fait rien reconstruire.
+ */
+export async function marquerVues<L extends Record<string, unknown>>(tx: Tx, table: string, cle: Record<string, string>, lignes: L[], lotId: string): Promise<void> {
+  if (lignes.length === 0) return;
+  const noms = Object.keys(cle);
+  await tx.$executeRawUnsafe(
+    `UPDATE ${q(table)} t SET "lotId" = $2 FROM jsonb_to_recordset($1::jsonb) AS s(${Object.entries(cle).map(([c, t]) => `${q(c)} ${t}`).join(", ")})
+     WHERE ${noms.map((c) => `t.${q(c)} = s.${q(c)}`).join(" AND ")} AND t."lotId" IS DISTINCT FROM $2`,
+    JSON.stringify(lignes.map((l) => Object.fromEntries(noms.map((c) => [c, l[c]])))), lotId,
+  );
+}
+
 /** SIREN retirés parmi ceux d'un paquet : aucun import ne doit les recréer. */
 export const NON_RETIREE = `NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = 'ENTREPRISE' AND r."sujetCle" = s.siren AND r.portee = 'FICHE' AND r."leveLe" IS NULL)`;
 

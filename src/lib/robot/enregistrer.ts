@@ -11,6 +11,7 @@ import { nomDepuisDomaine } from "../boutiques";
 import { versDate, versJour } from "../dates";
 import { ouvrirVerification } from "../faits/verifications";
 import { toucherPlusieurs, type Tx } from "../collecte/fusion";
+import { jugerDesignations, reconnaitre } from "../mediateurs";
 import { EXTRACTEUR, type Extraction, type Identite, type Role } from "./extraire";
 import { PISTES, rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
 import type { Visite } from "./visite";
@@ -239,26 +240,12 @@ async function enregistrerRelations(
   return { r, actuel };
 }
 
-const VIDES = /\b(le|la|les|l|du|de|des|d|mediateur|mediation|consommation|service|association|centre|asso)\b/g;
-const cleNom = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(VIDES, " ").replace(/[^a-z0-9]+/g, " ").trim();
-const hoteDe = (u: string | null): string | null => { try { return u ? new URL(/^https?:/.test(u) ? u : `https://${u}`).hostname.replace(/^www\./, "") : null; } catch { return null; } };
-
-/**
- * Le nom cité par le site doit se retrouver dans la liste officielle.
- *
- * Un médiateur inconnu de la commission n'est pas forcément faux — la liste
- * change — mais on ne l'affiche pas comme une voie de recours avant que
- * quelqu'un ait regardé. Et si deux pages du même site en nomment deux, on n'en
- * recommande aucun : une saisine au mauvais endroit est perdue.
- */
+/** Les médiateurs cités par les pages lues, comparés à la liste officielle. */
 async function enregistrerMediateurs(tx: Tx, domaine: string, siren: string | null, e: Extraction, pages: Pages, maintenant: Date, lotId: string | null): Promise<number> {
   const reference = e.mediateurs.length ? await tx.mediateur.findMany({ where: { retireLe: null } }) : [];
   const revus = new Set<string>();
   for (const c of e.mediateurs) {
-    const hote = hoteDe(c.url);
-    const nom = cleNom(c.nom);
-    const trouve = reference.find((x) => hote && hoteDe(x.siteWeb) === hote)
-      ?? reference.find((x) => nom.length >= 3 && [x.nom, x.organisme ?? "", ...x.alias].some((n) => cleNom(n) === nom)) ?? null;
+    const trouve = reconnaitre(reference, c);
     const cle = { domaine, siren: siren ?? "", destinataires: c.destinataires === "INCONNU" ? ("PARTICULIERS" as const) : c.destinataires, nomCite: c.nom.slice(0, 160) };
     const deja = await tx.designationMediateur.findUnique({ where: { domaine_siren_destinataires_nomCite: cle } });
     // Une décision humaine reste.
@@ -274,24 +261,5 @@ async function enregistrerMediateurs(tx: Tx, domaine: string, siren: string | nu
   await tx.designationMediateur.updateMany({ where: { ...vivantes, id: { notIn: [...revus] }, urlSource: { in: [...pages.relues] } }, data: { remplaceLe: maintenant } });
   await tx.designationMediateur.updateMany({ where: { ...vivantes, urlSource: { in: pages.inchangees } }, data: { verifieLe: maintenant } });
 
-  // L'état se juge sur tout ce que le site dit encore, pas sur la seule page
-  // relue aujourd'hui.
-  const toutes = await tx.designationMediateur.findMany({ where: { ...vivantes, destinataires: { not: "PROFESSIONNELS" } }, orderBy: { nomCite: "asc" } });
-  const contradiction = new Set(toutes.map((d) => d.mediateurId ?? cleNom(d.nomCite))).size > 1;
-  for (const d of toutes) {
-    const etat = contradiction ? "CONTRADICTOIRE" : d.mediateurId ? "CONFIRMEE" : "A_CONTROLER";
-    if (d.etat !== etat) await tx.designationMediateur.update({ where: { id: d.id }, data: { etat } });
-  }
-  const type = contradiction ? "MEDIATEUR_CONTRADICTOIRE" : toutes.some((d) => !d.mediateurId) ? "MEDIATEUR_INCONNU" : null;
-  await tx.verification.updateMany({
-    where: { sujetType: "DOMAINE", sujetCle: domaine, champ: "mediateur", etat: "OUVERTE", ...(type ? { type: { not: type } } : {}) },
-    data: { etat: "EXPIREE", decision: "Le site ne laisse plus de doute", traiteLe: maintenant, traitePar: "robot" },
-  });
-  if (!type) return 0;
-  const ouverte = await ouvrirVerification(tx, {
-    type, sujetType: "DOMAINE", sujetCle: domaine, champ: "mediateur", priorite: contradiction ? 20 : 45,
-    cause: contradiction ? "Le site cite plusieurs médiateurs différents" : "Le médiateur cité par le site n’a pas été retrouvé dans la liste officielle",
-    sources: toutes.map((d) => ({ source: `Site ${domaine}`, valeur: d.nomCite, url: d.urlSource, date: versJour(d.versionDu), preuve: d.preuve })), proposee: toutes.map((d) => d.nomCite),
-  });
-  return ouverte ? 1 : 0;
+  return (await jugerDesignations(tx, domaine, maintenant, "robot")) ? 1 : 0;
 }

@@ -13,7 +13,6 @@ import * as bodacc from "./bodacc";
 import { depuisApi, enregistrer } from "../connecteurs/bodacc";
 import * as inpi from "./inpi";
 import * as sirene from "./sirene";
-import * as mediateurs from "./mediateurs";
 import { detecterSite } from "./detection-site";
 import { normaliserDomaine } from "../boutiques";
 import { estRetiree, lever, retirer, toucher } from "../faits/retraits";
@@ -346,20 +345,6 @@ export async function synchroniserEntreprise(
     evenements: nbEvenements,
     etablissements: etablissements.length,
   };
-}
-
-// L'annuaire des médiateurs est mensuel : un cache en mémoire suffit.
-let cacheAnnuaire: { valeur: mediateurs.MediateurPublic[]; expire: number } | null = null;
-
-export async function chargerAnnuaire(): Promise<mediateurs.MediateurPublic[]> {
-  if (cacheAnnuaire && cacheAnnuaire.expire > Date.now()) return cacheAnnuaire.valeur;
-  try {
-    const valeur = await mediateurs.annuaireComplet();
-    cacheAnnuaire = { valeur, expire: Date.now() + 6 * 3_600_000 };
-    return valeur;
-  } catch {
-    return cacheAnnuaire?.valeur ?? [];
-  }
 }
 
 /** Recherche « à chaud » utilisée par l'annuaire et le formulaire de signalement. */

@@ -15,6 +15,7 @@ import type { Connecteur } from "../collecte/import";
 import { lireJson, ressourceDataGouv, telecharger, type OptionsTelechargement } from "../collecte/telecharger";
 import { bodacc, fenetreBodacc } from "./bodacc";
 import { comptesPublies } from "./comptes";
+import { mediateursOfficiels } from "./mediateurs";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
 
@@ -92,6 +93,14 @@ export async function etatJeu(base: string): Promise<{ le: string | null; lignes
   return { le: (d?.data_processed ?? d?.modified ?? null)?.slice(0, 10) ?? null, lignes: d?.records_count ?? null };
 }
 
+/** Un jeu repris en entier : inutile de le télécharger s'il n'a pas changé depuis la dernière fois. */
+const jeuEntier = (nom: string, base: () => string) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+  const millesime = (await etatJeu(base())).le ?? o.aujourdhui;
+  if (await dejaPris(client, nom, millesime)) return [];
+  const r = await exporterJeu(base(), path.join(o.dossier, nom), millesime, null, o);
+  return r.chemin ? [{ chemin: r.chemin, millesime, url: r.url, attendues: r.attendues, fenetre: null }] : [];
+};
+
 const baseBodacc = () => variable("BODACC_API_URL", "https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales");
 const baseEconomie = (jeu: string) => `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/${jeu}`;
 
@@ -149,6 +158,11 @@ export const SOURCES: Record<string, Source> = {
       const t = await telecharger(url, { dossier: path.join(o.dossier, "comptes", millesime), nom: "ratios.csv", surProgression: o.surProgression });
       return t.chemin ? [{ chemin: t.chemin, millesime, url, attendues: jeu.lignes, fenetre: null }] : [];
     },
+  },
+  "mediateurs-cecmc": {
+    connecteur: mediateursOfficiels as never, editeur: "CECMC, ministère de l’Économie", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
+    page: "https://data.economie.gouv.fr/explore/dataset/mediation-consommation-annuaire-des-mediateurs/",
+    obtenir: jeuEntier("mediateurs-cecmc", () => variable("MEDIATEURS_DATASET_URL", baseEconomie("mediation-consommation-annuaire-des-mediateurs"))),
   },
 };
 

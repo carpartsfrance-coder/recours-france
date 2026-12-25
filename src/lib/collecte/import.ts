@@ -41,6 +41,8 @@ export type Connecteur<L> = {
   couverture?(l: L): { departement?: string | null; annee?: string | null };
   appliquer(tx: Tx, lignes: L[], ctx: ContexteLot): Promise<Compteur>;
   finir?(client: PrismaClient, ctx: ContexteLot): Promise<void>;
+  /** La source republie le même contenu à une date plus récente : seules les dates de contrôle avancent. */
+  confirmer?(client: PrismaClient, ctx: ContexteLot): Promise<void>;
   seuils?: Partial<typeof SEUILS>;
 };
 
@@ -197,6 +199,23 @@ export function jugerControles(
   return motifs;
 }
 
+/**
+ * Un contenu déjà appliqué revient. Trois cas : c'est toujours lui qui est en
+ * place, et la source le confirme ; il a été remplacé, et la source y revient ;
+ * ou quelqu'un rejoue un vieux fichier, et il ne faut rien défaire.
+ */
+async function dejaConnu<L>(client: PrismaClient, c: Connecteur<L>, lot: Lot, millesime: string | null): Promise<Lot | "revenu"> {
+  if (lot.simulation || !c.complet || !millesime) return lot;
+  const enPlace = await client.lot.findFirst({ where: { source: c.nom, etat: "APPLIQUE", simulation: false }, orderBy: { finLe: "desc" } });
+  if (!enPlace?.millesime || millesime <= enPlace.millesime) return lot;
+  if (enPlace.id !== lot.id) return "revenu";
+  // La source a donné de ses nouvelles : elle n'est pas en panne, et il est
+  // inutile de retélécharger chaque nuit le même fichier.
+  const confirme = await client.lot.update({ where: { id: lot.id }, data: { millesime, finLe: new Date() } });
+  await c.confirmer?.(client, { lotId: lot.id, millesime, simulation: false, complet: true, trie: false });
+  return confirme;
+}
+
 /** Annule la transaction d'une simulation, en gardant ses décomptes. */
 class Simulation extends Error {
   constructor(public readonly compteur: Compteur) { super("simulation"); }
@@ -210,7 +229,12 @@ export async function importer<L>(client: PrismaClient, c: Connecteur<L>, chemin
     const simulation = o.simulation ?? false;
     const cle = `${c.nom}:${empreinte}${simulation ? ":simulation" : ""}`;
     let lot = await client.lot.findUnique({ where: { cle } });
-    if (lot && lot.etat === "APPLIQUE" && !o.forcer) return { lot, dejaApplique: true };
+    let reprendre = o.forcer ?? false;
+    if (lot && lot.etat === "APPLIQUE" && !reprendre) {
+      const suite = await dejaConnu(client, c, lot, o.millesime ?? null);
+      if (suite !== "revenu") return { lot: suite, dejaApplique: true };
+      reprendre = true;
+    }
     if (lot && lot.etat === "REFUSE" && !o.forcer) throw new ImportRefuse(lot);
     const neuf = { curseur: 0, lues: 0, rejetees: 0, rapprochees: 0, creees: 0, modifiees: 0, inchangees: 0, motif: null, finLe: null, dureeMs: null };
     if (!lot) {
@@ -222,11 +246,11 @@ export async function importer<L>(client: PrismaClient, c: Connecteur<L>, chemin
       });
     } else {
       const recommencer = simulation || lot.etat === "APPLIQUE" || lot.etat === "REFUSE";
-      lot = await client.lot.update({ where: { id: lot.id }, data: { ...(recommencer ? neuf : {}), etat: "EN_COURS", motif: null, battementLe: new Date() } });
+      lot = await client.lot.update({ where: { id: lot.id }, data: { ...(recommencer ? neuf : {}), ...(o.millesime ? { millesime: o.millesime } : {}), etat: "EN_COURS", motif: null, battementLe: new Date() } });
     }
     const depart = Date.now();
     try {
-      lot = await derouler(client, verrou, c, chemin, lot, o);
+      lot = await derouler(client, verrou, c, chemin, lot, { ...o, forcer: reprendre });
       return { lot, dejaApplique: false };
     } catch (e) {
       if (e instanceof ImportRefuse) throw e;

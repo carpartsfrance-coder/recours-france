@@ -15,7 +15,7 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] Environnement isolé, version de référence construite, inventaire figé, mesures de départ
 - [x] Diagnostic ([DIAGNOSTIC.md](DIAGNOSTIC.md))
 - [x] P0, partie commune : pannes en 503, SIREN inconnu en 404, retraits, connexions perdues
-- [ ] P0, partie visible : libellés, médiateur, boutiques (avec la recomposition des pages)
+- [x] P0, partie visible : libellés, médiateur, boutiques (avec la recomposition des pages)
 - [x] Modèle de faits, migration additive, retour arrière (`prisma/evolutions/2026-12-faits/`)
 - [x] P1 : imports Sirene, BODACC, INPI (`npm run collecte:importer -- <source> <fichier>`)
 - [x] P1 : analyses financières et parcours de réclamation (`src/lib/analyse`, `src/lib/parcours`)
