@@ -12,7 +12,7 @@ import { versDate, versJour } from "../dates";
 import { ouvrirVerification } from "../faits/verifications";
 import { toucherPlusieurs, type Tx } from "../collecte/fusion";
 import { EXTRACTEUR, type Extraction, type Identite, type Role } from "./extraire";
-import { rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
+import { PISTES, rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
 import type { Visite } from "./visite";
 
 const JOUR = 86_400_000;
@@ -119,7 +119,9 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
   if (exploitant && r?.etat === "CONFIRMEE") {
     const societe = await tx.entreprise.findUnique({ where: { siren: exploitant }, select: { id: true } });
     const lien = { entrepriseId: societe?.id ?? null, rattachementSource: r.changement?.du ? "bodacc" : "mentions-legales", rattachementLe: maintenant };
-    if (boutique && boutique.entreprise?.siren !== exploitant) await tx.boutique.update({ where: { id: boutique.id }, data: lien });
+    // Même société, mais jusqu'ici sur la foi d'une base contributive : le site
+    // vient de le prouver, et un prochain changement devra être daté.
+    if (boutique && (boutique.entreprise?.siren !== exploitant || PISTES.has(boutique.rattachementSource ?? "import"))) await tx.boutique.update({ where: { id: boutique.id }, data: lien });
     else if (!boutique && vend && societe) await tx.boutique.create({ data: { domaine: v.domaine, nom: nomDepuisDomaine(v.domaine), slug: v.domaine.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, ""), ...lien } });
     await tx.domaineWeb.update({ where: { domaine: v.domaine }, data: { verifie: true } });
   }

@@ -31,7 +31,7 @@ export type RattachementActuel = { siren: string; source: string | null };
  * Bases contributives : elles donnent une piste, pas une preuve. Le site qui
  * imprime son propre numéro l'emporte aussitôt sur elles.
  */
-const PISTES = new Set(["wikidata", "osm", "import", "robot"]);
+export const PISTES = new Set(["wikidata", "osm", "import", "robot"]);
 /** Décidé par une personne : le robot propose, il ne défait pas. */
 const HUMAINES = new Set(["manuel", "facture"]);
 /** Deux lectures à une semaine d'écart : une erreur de mise en ligne ne dure pas. */

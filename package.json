@@ -50,6 +50,7 @@
     "plan": "tsx scripts/publication/plan.ts",
     "essai:faits": "tsx scripts/essais/faits.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
+    "demo": "tsx scripts/essais/demonstration.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
     "mesure:performances": "tsx scripts/mesure/performances.ts"

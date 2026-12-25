@@ -59,6 +59,12 @@ describe("première visite", () => {
     assert.ok(documents.length >= 8 && documents.every((d) => !("texte" in d)), "on garde l’adresse et l’empreinte, pas le contenu");
   });
 
+  test("une page de contact de deux lignes se lit aussi", async () => {
+    s.sites["maison.fr"] = siteSimple("maison.fr", `<p>Site édité par ${rcs("Maison", B)}.</p>`, "", { "/contact": "<!doctype html><title>Contact</title><h1>Contact</h1><p>service.client@maison.fr</p><p>03 20 00 00 05</p>" })["maison.fr"];
+    await passage("maison.fr");
+    assert.deepEqual((await p().canalContact.findMany({ where: { domaine: "maison.fr", type: { in: ["EMAIL", "TELEPHONE"] } }, orderBy: { type: "asc" } })).map((c) => c.valeur), ["service.client@maison.fr", "03 20 00 00 05"]);
+  });
+
   test("une simulation n’écrit rien", async () => {
     const r = await traiterDomaine(p(), "pneus-exemple.fr", { reseau: s.reseau, attendre: async () => undefined, simulation: true });
     assert.ok(r.extraction!.canaux.length > 3);
@@ -199,6 +205,18 @@ describe("changement d’exploitant", () => {
     const r = await p().relationActeur.findMany({ where: { deType: "DOMAINE", role: "VENDEUR" }, orderBy: { versCle: "asc" } });
     assert.deepEqual(r.map((x) => [x.versCle, versJour(x.du), versJour(x.au)]), [[A, null, "2026-11-10"], [B, "2026-11-10", null]]);
     assert.equal((await p().signalement.findUniqueOrThrow({ where: { id: depot.id } })).entrepriseId, depot.entrepriseId, "un dossier reste chez celui qu’il vise");
+  });
+
+  test("une piste que le site confirme devient une preuve : la reprise suivante sera datée", async () => {
+    const a = await p().entreprise.findUniqueOrThrow({ where: { siren: A } });
+    await p().boutique.create({ data: { domaine: "pneus-exemple.fr", nom: "Pneus", slug: "pneus-exemple-fr", entrepriseId: a.id, rattachementSource: "import" } });
+    await passage("pneus-exemple.fr");
+    assert.equal((await p().boutique.findUniqueOrThrow({ where: { domaine: "pneus-exemple.fr" } })).rattachementSource, "mentions-legales");
+    await p().relationActeur.create({ data: { deType: "ENTREPRISE", deCle: B, role: "SUCCESSEUR", versType: "ENTREPRISE", versCle: A, etat: "CONFIRMEE", source: "BODACC", sourceRef: "A20261115-1", du: new Date("2026-11-10"), extracteur: "essai" } });
+    reprendre();
+    await passage("pneus-exemple.fr", 30);
+    const r = await p().relationActeur.findMany({ where: { deType: "DOMAINE", role: "VENDEUR" }, orderBy: { versCle: "asc" } });
+    assert.deepEqual(r.map((x) => [x.versCle, versJour(x.du), versJour(x.au)]), [[A, null, "2026-11-10"], [B, "2026-11-10", null]]);
   });
 
   test("un rattachement posé par une personne n’est jamais défait par le robot", async () => {

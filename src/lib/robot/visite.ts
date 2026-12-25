@@ -283,7 +283,9 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
     const empreinte = createHash("sha256").update(texte).digest("hex");
     if (type !== "ACCUEIL" && empreintes.has(empreinte)) return;
     empreintes.set(empreinte, r.url);
-    const vide = texte.length < 200;
+    // Une page courte n'est pas une page vide : un courriel et un téléphone
+    // tiennent en deux lignes.
+    const vide = texte.length < 200 && !PARLANT.test(texte);
     v.documents.push({
       ...commun, format: "html", titre: page.h1[0]?.slice(0, 150) ?? page.titres[0]?.slice(0, 150) ?? null, page, pages: [], empreinte, inchange: connu?.empreinte === empreinte,
       lisible: !vide, motif: vide ? "page vide sans JavaScript" : null,
@@ -317,6 +319,9 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
   }
   return terminer({ motif: echec || null });
 }
+
+/** Un courriel, un téléphone ou un numéro d'entreprise. */
+const PARLANT = /\S@\S+\.\w|\b0\d(?:[ .]?\d{2}){4}\b|\b\d{3} ?\d{3} ?\d{3}\b/;
 
 const conditions = (c: Connu | undefined): Record<string, string> => ({
   ...(c?.etag ? { "If-None-Match": c.etag } : {}),
