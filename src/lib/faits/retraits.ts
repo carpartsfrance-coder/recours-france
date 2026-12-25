@@ -43,9 +43,20 @@ export async function retirer(client: Client, d: DemandeRetrait): Promise<string
   }
   if (d.type === "ENTREPRISE") {
     await effacerPublication(client, "ENTREPRISE", d.cle);
-    // Les boutiques rattachées nomment la société : elles se recomposent aussitôt.
-    const boutiques = await client.boutique.findMany({ where: { entreprise: { siren: d.cle } }, select: { domaine: true } });
-    for (const b of boutiques) await toucher(client, "BOUTIQUE", b.domaine, "retrait de la société", 0);
+    // Les fiches qui la nomment se recomposent aussitôt : ses boutiques, et les
+    // sociétés qui lui ont vendu ou acheté une activité.
+    const [boutiques, relations] = await Promise.all([
+      client.boutique.findMany({ where: { entreprise: { siren: d.cle } }, select: { domaine: true } }),
+      client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: d.cle }, { deType: "ENTREPRISE", deCle: d.cle }] }, select: { deType: true, deCle: true, versCle: true } }),
+    ]);
+    const domaines = new Set([...boutiques.map((b) => b.domaine), ...relations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
+    const liees = await client.boutique.findMany({ where: { domaine: { in: [...domaines] } }, select: { domaine: true, slug: true } });
+    for (const b of liees) await toucher(client, "BOUTIQUE", b.domaine, "retrait de la société", 0);
+    const sirens = new Set(relations.flatMap((r) => (r.deType === "ENTREPRISE" ? [r.deCle, r.versCle] : [])));
+    sirens.delete(d.cle);
+    const societes = await client.entreprise.findMany({ where: { siren: { in: [...sirens] } }, select: { siren: true, slug: true } });
+    for (const s of societes) await toucher(client, "ENTREPRISE", s.siren, "retrait d’une société citée", 0);
+    chemins.push(...liees.map((b) => `/boutiques/${b.slug}`), ...societes.map((s) => `/entreprises/${s.slug}`));
     // Droit d'opposition : la ligne elle-même disparaît. Les dossiers des
     // consommateurs survivent, leur lien vers la fiche est simplement coupé.
     if (d.origine === "SIRENE" || d.origine === "OPPOSITION") await client.entreprise.deleteMany({ where: { siren: d.cle } });
@@ -54,7 +65,14 @@ export async function retirer(client: Client, d: DemandeRetrait): Promise<string
   } else {
     await toucher(client, "ENTREPRISE", d.cle.slice(0, 9), "retrait d’un établissement", 0);
   }
-  return chemins;
+  // Une sélection de l'accueil ou d'un secteur ne la montre plus non plus.
+  if (chemins.length) await client.selectionFiches.deleteMany({ where: { chemin: { in: cheminsPropres(d, chemins) } } });
+  return [...new Set(chemins)];
+}
+
+/** Le chemin du sujet lui-même : les autres pages citées restent en place. */
+function cheminsPropres(d: DemandeRetrait, chemins: string[]): string[] {
+  return d.type === "ENTREPRISE" ? chemins.filter((c) => c.endsWith(`-${d.cle}`)) : d.type === "BOUTIQUE" ? chemins.slice(0, 1) : [];
 }
 
 async function effacerPublication(client: Client, type: "ENTREPRISE" | "BOUTIQUE", cle: string) {

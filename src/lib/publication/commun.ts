@@ -1,0 +1,170 @@
+/**
+ * Ce que les fiches entreprise et boutique calculent de la même façon.
+ */
+import { createHash } from "node:crypto";
+import type { CanalContact, Fait } from "@prisma/client";
+import { mediateurRetenu, montrable, versCanal, type Designation, type MediateurProuve } from "../contacts";
+import { ajouterJours, ecartJours, versJour, type Jour } from "../dates";
+import type { Client, Restrictions } from "../faits/retraits";
+import { avecJustificatif } from "../format";
+import type { Canal, ServiceConstate } from "../parcours/parcours";
+import type { DossierBrut, EnControle, SocieteCitee } from "./charger";
+import type { Dossiers, DossierPublic, RegleVente, Societe, Taux } from "./types";
+
+export type { Client };
+
+/** Au moins vingt dossiers pour afficher un taux ou une médiane. Réglable, jamais sous dix. */
+export const SEUIL_TAUX = Math.max(10, Number(process.env.SEUIL_DOSSIERS ?? 20));
+/** Sous cet effectif, la répartition des motifs n'apprend rien et peut désigner quelqu'un. */
+const SEUIL_MOTIFS = 5;
+const DERNIERS_DOSSIERS = 6;
+
+// ── Empreinte ────────────────────────────────────────────────────────────────
+
+/**
+ * Ce qui bouge sans que la page change : dates de contrôle, fenêtres glissantes,
+ * homonymes, position exacte de la médiane d'un secteur. Le plan de site annonce
+ * une date de modification : elle ne doit pas avancer pour cela.
+ */
+const VOLATILES = new Set(["vuLe", "vuAu", "vuDu", "verifieLe", "echeanceLe", "montantsLe", "etatVuLe", "trenteJours", "douzeMois", "evolution", "homonymes", "forme", "cites", "mediane", "q1", "q3", "comparables", "groupe"]);
+
+const stable = (v: unknown): unknown => {
+  if (Array.isArray(v)) return v.map(stable);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).filter(([k, x]) => !VOLATILES.has(k) && x !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([k, x]) => [k, stable(x)]));
+  return v;
+};
+export const empreinteDe = (contenu: unknown): string => createHash("sha256").update(JSON.stringify(stable(contenu))).digest("hex").slice(0, 32);
+
+/**
+ * Une place fixe, tirée de la clé seule : elle ne dépend ni de l'ordre
+ * d'arrivée, ni des autres fiches. Une insertion ne déplace donc personne, ni
+ * dans le plan de site, ni sur l'anneau des liens.
+ */
+export const PARTITIONS = 4096;
+const hachage = (cle: string): Buffer => createHash("sha256").update(cle).digest();
+export const partitionDe = (cle: string): number => hachage(cle).readUInt16BE(0) >> 4;
+export const anneauDe = (cle: string): number => hachage(cle).readUInt32BE(4) >>> 1;
+
+// ── Noms ─────────────────────────────────────────────────────────────────────
+
+const FORMES = /\b(sarl|sas|sasu|sa|eurl|scop|snc|sci|selarl|societe|ste|ets|etablissements?|groupe|france|holding|and|et|co|cie)\b/g;
+/** Deux noms sont-ils le même, à la forme juridique et à l'accent près ? */
+export const cleNom = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(FORMES, " ").replace(/\s+/g, "");
+export const memeNom = (a: string, b: string): boolean => { const x = cleNom(a), y = cleNom(b); return x.length > 0 && x === y; };
+
+/** Une société qui s'est retirée n'est plus nommée nulle part ; un particulier non plus. */
+export function societe(siren: string, connues: Map<string, SocieteCitee>): Societe {
+  const s = connues.get(siren);
+  if (!s || s.retiree) return { siren: s?.retiree ? "" : siren, nom: null, chemin: null, active: null };
+  const physique = s.categorieJuridique === "1000";
+  return { siren, nom: physique ? (s.enseigne ?? null) : s.denomination, chemin: `/entreprises/${s.slug}`, active: s.active };
+}
+export const nommer = (s: Societe, defaut: string): string => s.nom ?? (s.siren ? `une société immatriculée sous le numéro ${s.siren.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3")}` : defaut);
+
+// ── Contacts, services, règles relevés sur un site ───────────────────────────
+
+export const canauxMontrables = (canaux: CanalContact[], maintenant: Date): Canal[] => canaux.filter((c) => montrable(c, maintenant)).map(versCanal);
+
+export function servicesDe(faits: Fait[]): ServiceConstate[] {
+  return faits.filter((f) => f.champ.startsWith("service.")).map((f) => {
+    const v = (f.valeur ?? {}) as { facturePar?: "vendeur" | "partenaire" | null; versionDu?: string | null };
+    return { service: f.champ.slice(8), facturePar: v.facturePar ?? null, preuve: f.preuve ?? "", url: f.urlSource ?? "", versionDu: v.versionDu ?? null, domaine: f.sujetCle };
+  }).sort((a, b) => a.service.localeCompare(b.service) || a.domaine.localeCompare(b.domaine));
+}
+export const offreDe = (faits: Fait[]): string | null => { const o = faits.find((f) => f.champ === "offre")?.valeur; return typeof o === "string" ? o : null; };
+
+const LIBELLES_REGLE: Record<string, string> = {
+  "retractation.delai": "Délai de rétractation annoncé",
+  "retour.frais": "Frais de retour",
+  "livraison.delai": "Délai de livraison annoncé",
+  "remboursement.delai": "Délai de remboursement annoncé",
+  "garantie.commerciale": "Garantie commerciale",
+  "resiliation.preavis": "Préavis de résiliation",
+  "reclamation.delai": "Délai de réponse annoncé",
+};
+export function reglesDe(regles: unknown, url: string, versionDu: Jour | null): RegleVente[] {
+  if (!Array.isArray(regles)) return [];
+  return (regles as { cle: string; valeur: unknown }[]).flatMap((r) => (LIBELLES_REGLE[r.cle] && r.valeur ? [{ cle: r.cle, libelle: LIBELLES_REGLE[r.cle], valeur: String(r.valeur), url, versionDu }] : []));
+}
+
+export function mediateurDes(designations: Designation[], maintenant: Date, repli: MediateurProuve | null): { mediateur: MediateurProuve | null; contradiction: boolean } {
+  const r = mediateurRetenu(designations, maintenant);
+  return r.mediateur || r.contradiction ? r : { mediateur: repli, contradiction: false };
+}
+
+const MESSAGES_CONTROLE: Record<string, string> = {
+  exploitant: "Le site déclare depuis peu une autre société. Nous vérifions avant de modifier cette fiche : fiez-vous au SIREN écrit sur votre facture.",
+  mediateur: "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.",
+};
+export const messagesEnControle = (questions: EnControle[]): string[] => [...new Set(questions.flatMap((q) => MESSAGES_CONTROLE[q.champ] ?? []))];
+
+// ── Dossiers de Recours France ───────────────────────────────────────────────
+
+const REPONDU = new Set(["REPONSE_SANS_SOLUTION", "PROMESSE_NON_TENUE", "REFUS_MOTIVE", "SOLUTION_PARTIELLE"]);
+const mediane = (l: number[]): number => { const t = [...l].sort((a, b) => a - b); const m = t.length >> 1; return t.length % 2 ? t[m] : (t[m - 1] + t[m]) / 2; };
+const taux = (oui: number, sur: number): Taux | null => (sur >= SEUIL_TAUX ? { pourcent: Math.round((oui / sur) * 100), sur } : null);
+
+const repondu = (d: DossierBrut): boolean => d.reponseDeclaree || (d.etatProfessionnel !== null && REPONDU.has(d.etatProfessionnel));
+/** Une pièce, une réponse, ou une situation décrite par des choix précis. */
+const etaye = (d: DossierBrut): boolean => avecJustificatif(d.niveauVerification) || repondu(d) || d.resolutionConfirmee || (d.demande !== null && d.etatProfessionnel !== null);
+
+/** La même personne, pour le même motif et la même date : une seule fois. */
+export function sansDoublons(dossiers: DossierBrut[]): DossierBrut[] {
+  const vus = new Map<string, DossierBrut>();
+  for (const d of [...dossiers].sort((a, b) => Number(etaye(b)) - Number(etaye(a)) || a.creeLe.getTime() - b.creeLe.getTime())) {
+    const cle = `${d.email.trim().toLowerCase()}|${d.categorie}|${versJour(d.dateFaits)}`;
+    if (!vus.has(cle)) vus.set(cle, d);
+  }
+  return [...vus.values()].sort((a, b) => b.creeLe.getTime() - a.creeLe.getTime() || a.reference.localeCompare(b.reference));
+}
+
+export function resumerDossiers(bruts: DossierBrut[], aujourdhui: Jour): Dossiers {
+  const l = sansDoublons(bruts);
+  const age = (d: DossierBrut) => ecartJours(versJour(d.creeLe)!, aujourdhui);
+  const annee = l.filter((d) => age(d) <= 365);
+  const avant = l.filter((d) => age(d) > 365 && age(d) <= 730);
+  // Un taux de réponse n'a de sens que si le professionnel a été contacté, et
+  // s'il a eu trente jours pour répondre.
+  const transmis = annee.filter((d) => d.contactPrealable !== null && d.contactPrealable !== "AUCUN" && age(d) >= 30);
+  const delai = (d: DossierBrut, fin: Date | null): number | null => (fin ? Math.max(0, ecartJours(versJour(d.creeLe)!, versJour(fin)!)) : null);
+  const dansLeDelai = transmis.filter((d) => { const j = delai(d, d.reponseDeclareeLe); return j !== null ? j <= 30 : d.etatProfessionnel !== null && REPONDU.has(d.etatProfessionnel); });
+  const issues = annee.filter((d) => d.resolutionConfirmee || d.statut === "NON_RESOLU");
+  const delais = annee.flatMap((d) => (d.reponseDeclaree ? [delai(d, d.reponseDeclareeLe)] : [])).filter((x): x is number => x !== null);
+  const delaisSolution = annee.flatMap((d) => (d.resolutionConfirmee ? [delai(d, d.resolutionConfirmeeLe)] : [])).filter((x): x is number => x !== null);
+  const montants = annee.flatMap((d) => (d.montant === null ? [] : [Number(d.montant)]));
+  const parMotif = new Map<string, number>();
+  for (const d of l) parMotif.set(d.categorie, (parMotif.get(d.categorie) ?? 0) + 1);
+  return {
+    total: l.length, douzeMois: annee.length, trenteJours: l.filter((d) => age(d) <= 30).length,
+    avecPiece: l.filter((d) => avecJustificatif(d.niveauVerification)).length, etayes: l.filter(etaye).length,
+    resolus: l.filter((d) => d.resolutionConfirmee).length,
+    sansRetour: annee.filter((d) => !repondu(d) && !d.resolutionConfirmee && age(d) >= 30).length,
+    motifs: l.length < SEUIL_MOTIFS ? [] : [...parMotif].map(([categorie, nombre]) => ({ categorie, nombre })).sort((a, b) => b.nombre - a.nombre || a.categorie.localeCompare(b.categorie)),
+    reponse30j: taux(dansLeDelai.length, transmis.length),
+    solutions: taux(issues.filter((d) => d.resolutionConfirmee).length, issues.length),
+    delaiReponse: delais.length >= SEUIL_TAUX ? { mediane: mediane(delais), effectif: delais.length } : null,
+    delaiSolution: delaisSolution.length >= SEUIL_TAUX ? { mediane: mediane(delaisSolution), effectif: delaisSolution.length } : null,
+    montants: montants.length >= SEUIL_TAUX ? { demandeMedian: mediane(montants), effectif: montants.length } : null,
+    evolution: annee.length >= SEUIL_TAUX && avant.length >= SEUIL_TAUX ? { avant: avant.length, apres: annee.length } : null,
+    derniers: l.slice(0, DERNIERS_DOSSIERS).map((d): DossierPublic => ({
+      reference: d.reference, categorie: d.categorie, faitsLe: versJour(d.dateFaits)!, creeLe: versJour(d.creeLe)!, demande: d.demande, etatProfessionnel: d.etatProfessionnel, relances: d.relances,
+      niveau: d.niveauVerification, statut: d.statut, resolutionConfirmee: d.resolutionConfirmee, montant: d.montantPublic && d.montant !== null ? Number(d.montant) : null,
+    })),
+  };
+}
+
+/** Les jours où ces dossiers changeront de colonne sans que personne n'y touche. */
+export const echeancesDossiers = (dossiers: DossierBrut[]): Jour[] => dossiers.flatMap((d) => [30, 31, 366, 731].map((n) => ajouterJours(versJour(d.creeLe)!, n)));
+
+/** Le premier jour, après aujourd'hui, où la fiche devra être relue. */
+export const prochaine = (jours: (Jour | null | undefined)[], aujourdhui: Jour): Jour | null => jours.filter((j): j is Jour => Boolean(j) && j! > aujourdhui).sort()[0] ?? null;
+
+// ── Retraits ─────────────────────────────────────────────────────────────────
+
+/** Corrections décidées par une personne : elles passent devant l'import. */
+export function corriger<T extends object>(ligne: T, corrections: Fait[], permis: readonly (keyof T & string)[]): T {
+  const siennes = corrections.filter((c) => (permis as readonly string[]).includes(c.champ) && c.etat !== "RETIRE");
+  return siennes.length === 0 ? ligne : { ...ligne, ...Object.fromEntries(siennes.map((c) => [c.champ, c.valeur])) };
+}
+
+export const champMasque = (r: Restrictions, champ: string): boolean => r.champs.has(champ);

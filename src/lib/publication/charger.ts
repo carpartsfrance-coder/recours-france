@@ -1,0 +1,332 @@
+/**
+ * Lire en base tout ce qu'il faut pour composer un paquet de fiches.
+ *
+ * Une page faisait trente-six requêtes. Ici, chaque table est lue une seule
+ * fois pour deux cents fiches : c'est ce qui permet d'en recomposer des
+ * centaines de milliers dans la nuit. Aucun appel extérieur, aucune écriture.
+ */
+import type { AnnonceLegale, CanalContact, CompteAnnuel, DecisionAdministrative, DecisionJustice, Evenement, ExerciceComptable, Fait, Prisma, ProcedureCollective, Qualification, RappelProduit, RelationActeur, Verification, VersionCgv } from "@prisma/client";
+import { designationsDe, type Designation } from "../contacts";
+import { groupeDe, type GroupeCalcule, type Voisines } from "../analyse/comparaison";
+import type { Exercice, Poste } from "../analyse/finances";
+import { versJour } from "../dates";
+import { LIBRE, restrictions, type Client, type Restrictions } from "../faits/retraits";
+import type { Origine } from "./types";
+
+/** Établissements montrés sur une fiche ; les autres sont comptés. */
+const ETABLISSEMENTS_MONTRES = 12;
+/** Une grande enseigne a des milliers d'annonces : les plus récentes suffisent à la page. */
+const ANNONCES_LUES = 80;
+
+/** Une question ouverte dans l'administration : la fiche ne tranche pas. */
+export type EnControle = Pick<Verification, "sujetType" | "sujetCle" | "champ" | "type">;
+const questionsOuvertes = (client: Client, ou: Prisma.VerificationWhereInput[]) =>
+  ou.length === 0 ? Promise.resolve([] as EnControle[]) : client.verification.findMany({ where: { etat: "OUVERTE", OR: ou }, select: { sujetType: true, sujetCle: true, champ: true, type: true } });
+
+export type EntrepriseBrute = Prisma.EntrepriseGetPayload<{ include: { mediateur: true; boutiques: { select: { domaine: true; slug: true; nom: true; rattachementSource: true; rattachementLe: true; derniereActivite: true } } } }>;
+export type SocieteCitee = { siren: string; denomination: string; enseigne: string | null; slug: string; commune: string | null; active: boolean; categorieJuridique: string | null; retiree: boolean };
+export type EtablissementBrut = { entrepriseId: string; siret: string; estSiege: boolean; enseigne: string | null; enseignes: string[]; adresse: string | null; codePostal: string | null; commune: string | null; actif: boolean; dateCreation: Date | null; dateFermeture: Date | null; statutDiffusion: string | null; ouverts: number; fermes: number };
+export type AnnonceBrute = Omit<AnnonceLegale, "lotId" | "empreinte" | "collecteLe" | "parution"> & { siren: string; role: string };
+
+const CHAMPS_DOSSIER = {
+  reference: true, categorie: true, demande: true, etatProfessionnel: true, relances: true, dateFaits: true, creeLe: true, closLe: true, niveauVerification: true, statut: true, contactPrealable: true,
+  reponseDeclaree: true, reponseDeclareeLe: true, resolutionConfirmee: true, resolutionConfirmeeLe: true, montant: true, montantPublic: true, email: true,
+} satisfies Prisma.SignalementSelect;
+export type DossierBrut = Prisma.SignalementGetPayload<{ select: typeof CHAMPS_DOSSIER }>;
+
+export type DonneesEntreprise = {
+  e: EntrepriseBrute;
+  restrictions: Restrictions;
+  origine: Origine;
+  etablissements: EtablissementBrut[];
+  siretsMasques: Set<string>;
+  exercices: ExerciceComptable[];
+  anciensComptes: CompteAnnuel[];
+  annonces: AnnonceBrute[];
+  anciensEvenements: Evenement[];
+  procedures: ProcedureCollective[];
+  relations: RelationActeur[];
+  canaux: CanalContact[];
+  designations: Designation[];
+  conditions: VersionCgv[];
+  faitsDesSites: Fait[];
+  corrections: Fait[];
+  enControle: EnControle[];
+  qualifications: Qualification[];
+  rappels: RappelProduit[];
+  decisions: DecisionJustice[];
+  sanctions: DecisionAdministrative[];
+  dossiers: DossierBrut[];
+  groupes: GroupeCalcule[];
+  homonymes: { siren: string; denomination: string; commune: string | null; slug: string; active: boolean }[];
+  /** Boutiques ouvertes pour les sites de cette société, par domaine. */
+  boutiques: Map<string, { slug: string; domaine: string }>;
+  societes: Map<string, SocieteCitee>;
+  sourcesLe: SourcesLe;
+};
+
+export type BoutiqueBrute = Prisma.BoutiqueGetPayload<{ include: { entreprise: { include: { mediateur: true } } } }>;
+export type DonneesBoutique = {
+  b: BoutiqueBrute;
+  restrictions: Restrictions;
+  origine: Origine;
+  relations: RelationActeur[];
+  canaux: CanalContact[];
+  designations: Designation[];
+  conditions: VersionCgv[];
+  faits: Fait[];
+  corrections: Fait[];
+  enControle: EnControle[];
+  rappels: RappelProduit[];
+  procedures: ProcedureCollective[];
+  dossiers: DossierBrut[];
+  societes: Map<string, SocieteCitee>;
+};
+
+/** Date du dernier lot appliqué, par source : c'est ce que « à jour au » veut dire. */
+export type SourcesLe = Map<string, Date>;
+
+/** Adresses d'essai : la RFC 2606 réserve ces domaines, et l'équipe peut ajouter les siennes. */
+const ESSAIS = new Set((process.env.COURRIELS_ESSAI ?? "").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean));
+export const estEssai = (email: string): boolean => /@(example\.(com|net|org)|[^@]*\.(test|example))$/i.test(email) || ESSAIS.has(email.toLowerCase());
+
+const regrouper = <T>(lignes: T[], cle: (l: T) => string): Map<string, T[]> => {
+  const m = new Map<string, T[]>();
+  for (const l of lignes) {
+    const k = cle(l);
+    const deja = m.get(k);
+    if (deja) deja.push(l); else m.set(k, [l]);
+  }
+  return m;
+};
+
+export async function sourcesLe(client: Client): Promise<SourcesLe> {
+  const lignes = await client.lot.groupBy({ by: ["source"], where: { etat: "APPLIQUE" }, _max: { finLe: true } });
+  return new Map(lignes.flatMap((l) => (l._max.finLe ? [[l.source, l._max.finLe] as const] : [])));
+}
+
+async function societesCitees(client: Client, sirens: Iterable<string>): Promise<Map<string, SocieteCitee>> {
+  const liste = [...new Set(sirens)].filter((s) => /^\d{9}$/.test(s));
+  if (liste.length === 0) return new Map();
+  const [lignes, retraits] = await Promise.all([
+    client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, categorieJuridique: true } }),
+    restrictions(client, "ENTREPRISE", liste),
+  ]);
+  return new Map(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+}
+
+const POSTES: Poste[] = ["chiffreAffaires", "margeBrute", "ebe", "resultatExploitation", "resultatNet", "totalBilan", "capitauxPropres", "tresorerie", "stocks", "creancesClients", "dettesFinancieres", "dettesFournisseurs", "bfr", "caf"];
+
+export function versExercice(x: ExerciceComptable): Exercice {
+  return {
+    cloture: versJour(x.dateCloture)!, perimetre: x.perimetre, typeBilan: x.typeBilan, dureeMois: x.dureeMois, devise: x.devise, confidentialite: x.confidentialite,
+    depotLe: versJour(x.depotLe), publicationLe: x.depotAnnule ? null : versJour(x.publicationLe), depotReference: x.depotAnnule ? null : x.depotReference, depotUrl: x.depotAnnule ? null : x.depotUrl,
+    sourceMontants: x.sourceMontants, montantsLe: versJour(x.montantsLe),
+    valeurs: Object.fromEntries(POSTES.flatMap((p) => (x[p as keyof ExerciceComptable] === null ? [] : [[p, Number(x[p as keyof ExerciceComptable])]]))),
+    ...(x.ratios ? { ratios: x.ratios as Record<string, number> } : {}),
+  };
+}
+
+/** Les groupes de comparaison utiles à des exercices : une seule lecture pour tout le paquet. */
+async function groupesDe(client: Client, demandes: { naf: string | null; exercices: ExerciceComptable[] }[]): Promise<Map<string, GroupeCalcule[]>> {
+  const cles = new Set<string>();
+  for (const d of demandes) for (const x of d.exercices) { const g = groupeDe(d.naf, versExercice(x)); if (g) cles.add(g); }
+  if (cles.size === 0) return new Map();
+  const lignes = await client.comparaisonSecteur.findMany({ where: { groupe: { in: [...cles] } }, select: { groupe: true, indicateur: true, effectif: true, voisines: true, libelle: true } });
+  return regrouper(lignes.map((l) => ({ ...l, voisines: l.voisines as unknown as Voisines })), (l) => l.groupe);
+}
+
+export async function chargerEntreprises(client: Client, sirens: string[]): Promise<Map<string, DonneesEntreprise>> {
+  const lignes = await client.entreprise.findMany({
+    where: { siren: { in: [...new Set(sirens)] } },
+    include: { mediateur: true, boutiques: { select: { domaine: true, slug: true, nom: true, rattachementSource: true, rattachementLe: true, derniereActivite: true }, orderBy: { domaine: "asc" }, take: 30 } },
+  });
+  if (lignes.length === 0) return new Map();
+  const cles = lignes.map((l) => l.siren);
+  const ids = lignes.map((l) => l.id);
+  // Une personne physique porte son propre nom : on ne dresse pas la liste de ses homonymes.
+  const societes = lignes.filter((l) => l.categorieJuridique !== "1000");
+
+  const [
+    limites, etablissements, exercices, anciensComptes, annonces, anciensEvenements, procedures, relations, corrections, qualifications, rappels, decisions, sanctions, dossiers, homonymes, dates, comptesOrigine,
+  ] = await Promise.all([
+    restrictions(client, "ENTREPRISE", cles),
+    client.$queryRawUnsafe<EtablissementBrut[]>(
+      `SELECT * FROM (
+         SELECT x."entrepriseId", x.siret, x."estSiege", x.enseigne, x.enseignes, x.adresse, x."codePostal", x.commune, x.actif, x."dateCreation", x."dateFermeture", x."statutDiffusion",
+           row_number() OVER (PARTITION BY x."entrepriseId" ORDER BY x."estSiege" DESC, x.actif DESC, x."dateFermeture" DESC NULLS LAST, x.commune, x.siret) AS rang,
+           (count(*) FILTER (WHERE x.actif) OVER (PARTITION BY x."entrepriseId"))::int AS ouverts, (count(*) FILTER (WHERE NOT x.actif) OVER (PARTITION BY x."entrepriseId"))::int AS fermes
+         FROM "Etablissement" x WHERE x."entrepriseId" = ANY($1::text[])
+       ) t WHERE rang <= ${ETABLISSEMENTS_MONTRES} ORDER BY t."entrepriseId", rang`,
+      ids,
+    ),
+    client.exerciceComptable.findMany({ where: { siren: { in: cles } }, orderBy: { dateCloture: "desc" } }),
+    client.compteAnnuel.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { exercice: "desc" } }),
+    client.$queryRawUnsafe<AnnonceBrute[]>(
+      `SELECT s.siren, t.* FROM unnest($1::text[]) AS s(siren) CROSS JOIN LATERAL (
+         SELECT a.id, a.bulletin, a.numero, a."datePublication", a."typeAvis", a.famille, a.nature, a."dateEffet", a.tribunal, a."viseId", a.contenu, a.etat, a.url, p.role
+         FROM "PartieAnnonce" p JOIN "AnnonceLegale" a ON a.id = p."annonceId" WHERE p.siren = s.siren ORDER BY a."datePublication" DESC, a.id DESC LIMIT ${ANNONCES_LUES}
+       ) t`,
+      cles,
+    ),
+    client.evenement.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 60 * ids.length }),
+    client.procedureCollective.findMany({ where: { siren: { in: cles } }, orderBy: { derniereEtapeLe: "desc" } }),
+    client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
+    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE", remplaceLe: null } }),
+    client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
+    client.rappelEntreprise.findMany({ where: { siren: { in: cles }, etat: "CONFIRMEE" }, include: { rappel: true } }),
+    client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
+    client.decisionAdministrative.findMany({ where: { siren: { in: cles }, rapprochement: "CONFIRMEE", controle: "VALIDE" }, orderBy: { publieeLe: "desc" } }),
+    client.signalement.findMany({ where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, entrepriseId: true }, orderBy: { creeLe: "desc" } }),
+    societes.length === 0 ? [] : client.$queryRawUnsafe<{ pour: string; siren: string; denomination: string; commune: string | null; slug: string; active: boolean }[]>(
+      `SELECT s.siren AS pour, h.* FROM unnest($1::text[], $2::text[]) AS s(siren, nom) CROSS JOIN LATERAL (
+         SELECT * FROM (SELECT siren, denomination, commune, slug, "etatAdministratif" = 'ACTIVE' AS active FROM "Entreprise" WHERE denomination = s.nom AND siren <> s.siren LIMIT 200) t
+         ORDER BY active DESC, siren LIMIT 4) h`,
+      societes.map((l) => l.siren), societes.map((l) => l.denomination),
+    ),
+    sourcesLe(client),
+    client.signalement.groupBy({ by: ["entrepriseId"], where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, _count: { _all: true } }),
+  ]);
+
+  // ── Les sites de ces sociétés ──────────────────────────────────────────────
+  const domainesDe = new Map<string, Set<string>>();
+  // Un site quitté reste dans l'histoire de la société, plus dans ses contacts.
+  const domainesTenus = new Map<string, Set<string>>();
+  const deDomaine = relations.filter((r) => r.deType === "DOMAINE" && r.versType === "ENTREPRISE");
+  const tenu = new Set(deDomaine.filter((r) => !r.au).map((r) => `${r.versCle}|${r.deCle}`));
+  const quitte = new Set(deDomaine.filter((r) => r.au && !tenu.has(`${r.versCle}|${r.deCle}`)).map((r) => `${r.versCle}|${r.deCle}`));
+  for (const l of lignes) {
+    const siens = new Set(l.boutiques.map((b) => b.domaine));
+    for (const r of deDomaine) if (r.versCle === l.siren) siens.add(r.deCle);
+    domainesDe.set(l.siren, siens);
+    domainesTenus.set(l.siren, new Set([...siens].filter((x) => !quitte.has(`${l.siren}|${x}`))));
+  }
+  const domaines = [...new Set([...domainesDe.values()].flatMap((s) => [...s]))];
+  const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];
+  if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
+  const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren)];
+  const [canaux, designations, conditions, faitsDesSites, boutiques, citees, groupes, sirets, enControle] = await Promise.all([
+    client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
+    designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
+    domaines.length ? client.versionCgv.findMany({ where: { domaine: { in: domaines }, remplaceLe: null }, orderBy: [{ versionDu: "desc" }, { verifieLe: "desc" }] }) : [],
+    domaines.length ? client.fait.findMany({ where: { sujetType: "DOMAINE", sujetCle: { in: domaines }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }) : [],
+    domaines.length ? client.boutique.findMany({ where: { domaine: { in: domaines } }, select: { domaine: true, slug: true } }) : [],
+    societesCitees(client, cites),
+    groupesDe(client, lignes.map((l) => ({ naf: l.naf, exercices: exercices.filter((x) => x.siren === l.siren) }))),
+    restrictions(client, "ETABLISSEMENT", etablissements.map((x) => x.siret)),
+    questionsOuvertes(client, [{ sujetType: "ENTREPRISE", sujetCle: { in: cles } }, ...(domaines.length ? [{ sujetType: "DOMAINE" as const, sujetCle: { in: domaines } }] : [])]),
+  ]);
+
+  const parEntreprise = <T extends { entrepriseId: string | null }>(l: T[]) => regrouper(l, (x) => x.entrepriseId ?? "");
+  const parSiren = <T extends { siren: string | null }>(l: T[]) => regrouper(l, (x) => x.siren ?? "");
+  const etablissementsPar = regrouper(etablissements, (x) => x.entrepriseId);
+  const exercicesPar = parSiren(exercices);
+  const comptesPar = parEntreprise(anciensComptes);
+  const annoncesPar = parSiren(annonces);
+  const evenementsPar = parEntreprise(anciensEvenements);
+  const proceduresPar = parSiren(procedures);
+  const relationsPar = new Map<string, RelationActeur[]>(cles.map((s) => [s, []]));
+  const anciensDe = new Map<string, string[]>();
+  for (const x of quitte) { const [s, dom] = x.split("|"); anciensDe.set(dom, [...(anciensDe.get(dom) ?? []), s]); }
+  for (const r of relations) {
+    const pour = new Set([r.versType === "ENTREPRISE" ? r.versCle : "", r.deType === "ENTREPRISE" ? r.deCle : "", ...(r.deType === "DOMAINE" && !r.au ? (anciensDe.get(r.deCle) ?? []) : [])]);
+    for (const s of pour) relationsPar.get(s)?.push(r);
+  }
+  const correctionsPar = regrouper(corrections, (x) => x.sujetCle);
+  const qualificationsPar = parSiren(qualifications);
+  const rappelsPar = parSiren(rappels);
+  const decisionsPar = parEntreprise(decisions);
+  const sanctionsPar = parSiren(sanctions);
+  const dossiersPar = parEntreprise(dossiers);
+  const homonymesPar = regrouper(homonymes, (x) => x.pour);
+  const compte = new Map(comptesOrigine.map((c) => [c.entrepriseId, c._count._all]));
+  const boutiquePar = new Map(boutiques.map((b) => [b.domaine, b]));
+
+  return new Map(lignes.map((e) => {
+    const siens = domainesDe.get(e.siren)!;
+    const tenus = domainesTenus.get(e.siren)!;
+    const sesExercices = exercicesPar.get(e.siren) ?? [];
+    const sesGroupes = new Set(sesExercices.map((x) => groupeDe(e.naf, versExercice(x))));
+    return [e.siren, {
+      e,
+      restrictions: limites.get(e.siren) ?? LIBRE,
+      origine: { signalements: compte.get(e.id) ?? 0, decisions: decisionsPar.get(e.id)?.length ?? 0, comptes: comptesPar.get(e.id)?.length ?? 0, evenements: evenementsPar.get(e.id)?.length ?? 0, rattachee: true },
+      etablissements: etablissementsPar.get(e.id) ?? [],
+      siretsMasques: new Set([...sirets].filter(([, r]) => r.fiche || r.adresse).map(([s]) => s)),
+      exercices: sesExercices,
+      anciensComptes: comptesPar.get(e.id) ?? [],
+      annonces: annoncesPar.get(e.siren) ?? [],
+      anciensEvenements: evenementsPar.get(e.id) ?? [],
+      procedures: proceduresPar.get(e.siren) ?? [],
+      relations: relationsPar.get(e.siren) ?? [],
+      canaux: canaux.filter((c) => (c.siren === e.siren && !quitte.has(`${e.siren}|${c.domaine}`)) || (c.siren === null && tenus.has(c.domaine))),
+      designations: designations.filter((d) => (d.siren === e.siren && !quitte.has(`${e.siren}|${d.domaine}`)) || (d.siren === "" && tenus.has(d.domaine))),
+      conditions: conditions.filter((c) => tenus.has(c.domaine)),
+      faitsDesSites: faitsDesSites.filter((f) => tenus.has(f.sujetCle)),
+      corrections: correctionsPar.get(e.siren) ?? [],
+      enControle: enControle.filter((v) => (v.sujetType === "ENTREPRISE" ? v.sujetCle === e.siren : siens.has(v.sujetCle))),
+      qualifications: qualificationsPar.get(e.siren) ?? [],
+      rappels: (rappelsPar.get(e.siren) ?? []).map((r) => r.rappel),
+      decisions: decisionsPar.get(e.id) ?? [],
+      sanctions: sanctionsPar.get(e.siren) ?? [],
+      dossiers: (dossiersPar.get(e.id) ?? []).filter((d) => !estEssai(d.email)),
+      groupes: [...sesGroupes].flatMap((g) => (g ? (groupes.get(g) ?? []) : [])),
+      homonymes: homonymesPar.get(e.siren) ?? [],
+      boutiques: new Map([...siens].flatMap((d) => (boutiquePar.has(d) ? [[d, boutiquePar.get(d)!] as const] : []))),
+      societes: citees,
+      sourcesLe: dates,
+    }];
+  }));
+}
+
+export async function chargerBoutiques(client: Client, domaines: string[]): Promise<Map<string, DonneesBoutique>> {
+  const lignes = await client.boutique.findMany({ where: { domaine: { in: [...new Set(domaines)] } }, include: { entreprise: { include: { mediateur: true } } } });
+  if (lignes.length === 0) return new Map();
+  const cles = lignes.map((l) => l.domaine);
+  const [limites, enControle, relations, canaux, designations, conditions, faits, dossiers, comptes] = await Promise.all([
+    restrictions(client, "BOUTIQUE", cles),
+    questionsOuvertes(client, [{ sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles } }]),
+    client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: cles }, versType: "ENTREPRISE" } }),
+    client.canalContact.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
+    designationsDe(client as Parameters<typeof designationsDe>[0], [{ domaine: { in: cles } }]),
+    client.versionCgv.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ versionDu: "desc" }, { verifieLe: "desc" }] }),
+    client.fait.findMany({ where: { sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }),
+    client.signalement.findMany({ where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, boutiqueId: true }, orderBy: { creeLe: "desc" } }),
+    client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),
+  ]);
+  const sirens = [...new Set([...relations.map((r) => r.versCle), ...lignes.flatMap((l) => (l.entreprise ? [l.entreprise.siren] : []))])];
+  const [societes, procedures, rappels] = await Promise.all([
+    societesCitees(client, sirens),
+    sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
+    sirens.length ? client.rappelEntreprise.findMany({ where: { siren: { in: sirens }, etat: "CONFIRMEE" }, include: { rappel: true } }) : [],
+  ]);
+  const relationsPar = regrouper(relations, (r) => r.deCle);
+  const canauxPar = regrouper(canaux, (c) => c.domaine);
+  const designationsPar = regrouper(designations, (d) => d.domaine);
+  const conditionsPar = regrouper(conditions, (c) => c.domaine);
+  const faitsPar = regrouper(faits, (f) => f.sujetCle);
+  const dossiersPar = regrouper(dossiers, (d) => d.boutiqueId ?? "");
+  const compte = new Map(comptes.map((c) => [c.boutiqueId, c._count._all]));
+  const estCorrection = (f: Fait) => f.source === "RECOURS_FRANCE" && f.sourceRef === "correction" && f.controle === "VALIDE";
+
+  return new Map(lignes.map((b) => {
+    const siens = new Set([...(relationsPar.get(b.domaine) ?? []).map((r) => r.versCle), ...(b.entreprise ? [b.entreprise.siren] : [])]);
+    const sesFaits = faitsPar.get(b.domaine) ?? [];
+    return [b.domaine, {
+      b,
+      restrictions: limites.get(b.domaine) ?? LIBRE,
+      origine: { signalements: compte.get(b.id) ?? 0, decisions: 0, comptes: 0, evenements: 0, rattachee: b.entrepriseId !== null },
+      relations: relationsPar.get(b.domaine) ?? [],
+      canaux: canauxPar.get(b.domaine) ?? [],
+      designations: designationsPar.get(b.domaine) ?? [],
+      conditions: conditionsPar.get(b.domaine) ?? [],
+      faits: sesFaits.filter((f) => f.sujetType === "DOMAINE" && f.source === "SITE"),
+      corrections: sesFaits.filter(estCorrection),
+      enControle: enControle.filter((v) => v.sujetCle === b.domaine),
+      procedures: procedures.filter((p) => siens.has(p.siren)),
+      rappels: rappels.filter((r) => siens.has(r.siren)).map((r) => r.rappel),
+      dossiers: (dossiersPar.get(b.id) ?? []).filter((d) => !estEssai(d.email)),
+      societes,
+    }];
+  }));
+}

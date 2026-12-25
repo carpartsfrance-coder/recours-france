@@ -245,9 +245,11 @@ export function construireParcours(e: {
       reunir: canal?.justificatifs.length ? canal.justificatifs : modele.reunir,
       etapes: [
         `Réunissez ${modele.reunir.join(", ")}.`,
-        canal
-          ? `Écrivez à ${qui.interlocuteur} par ${LIBELLES_CANAL[canal.type] ?? "le contact indiqué"} et demandez ${demander}.`
-          : `Écrivez à ${chezLui ? e.nom : "ce professionnel"} et demandez ${demander}. Gardez une copie datée.`,
+        canal?.type === "TELEPHONE"
+          ? `Appelez ${qui.interlocuteur}, puis confirmez par écrit : demandez ${demander}.`
+          : canal
+            ? `Écrivez à ${qui.interlocuteur} par ${LIBELLES_CANAL[canal.type] ?? "le contact indiqué"} et demandez ${demander}.`
+            : `Écrivez à ${chezLui ? e.nom : "ce professionnel"} et demandez ${demander}. Gardez une copie datée.`,
         "Sans réponse satisfaisante, envoyez un courrier recommandé, puis saisissez le médiateur que le professionnel a désigné.",
       ],
       canal: canal ?? null,
@@ -273,3 +275,38 @@ export const PRIVE_PUBLIC = {
   prive: "Votre récit, votre adresse électronique et vos justificatifs restent privés.",
   public: "Le type de problème, la date, la solution demandée et l’état du litige deviennent publics, seulement si vous validez la publication.",
 };
+
+/** Pour ceux qui ne vendent pas à des consommateurs : une autre porte, et une seule. */
+export type Orientation = { titre: string; texte: string; lien: { libelle: string; url: string } };
+const SERVICE_PUBLIC: Orientation = {
+  titre: "Ce n’est pas un commerce",
+  texte: "Un désaccord avec un service public ne passe ni par un signalement de consommation, ni par un médiateur de la consommation. Écrivez d’abord au service concerné et gardez une copie. Sans réponse, le Défenseur des droits peut vous aider gratuitement.",
+  lien: { libelle: "Contacter le Défenseur des droits", url: "https://www.defenseurdesdroits.fr/" },
+};
+const ORIENTATIONS: Partial<Record<Famille, Orientation>> = {
+  collectivite: SERVICE_PUBLIC,
+  administration: SERVICE_PUBLIC,
+  "enseignement-public": SERVICE_PUBLIC,
+  "protection-sociale": SERVICE_PUBLIC,
+  association: {
+    titre: "Une association n’est pas une boutique",
+    texte: "Pour une adhésion, un don ou une cotisation, écrivez au bureau de l’association et joignez votre bulletin d’adhésion et la preuve du paiement. Si elle vous a vendu un produit ou une prestation payante, vous pouvez préparer une réclamation comme pour un commerce.",
+    lien: { libelle: "Comprendre les démarches officielles", url: "/demarches-officielles" },
+  },
+  copropriete: {
+    titre: "Un syndicat de copropriétaires",
+    texte: "Il réunit les propriétaires d’un immeuble. Pour des charges ou des travaux, écrivez au syndic : son nom figure sur vos appels de fonds.",
+    lien: { libelle: "Comprendre les démarches officielles", url: "/demarches-officielles" },
+  },
+  "societe-civile-immobiliere": {
+    titre: "Une société civile immobilière",
+    texte: "Elle possède un ou plusieurs biens et n’a pas de clients au sens du droit de la consommation. Pour un logement loué, regardez votre bail : l’agence ou le bailleur qui y figure est votre interlocuteur.",
+    lien: { libelle: "Comprendre les démarches officielles", url: "/demarches-officielles" },
+  },
+  "organisation-professionnelle": {
+    titre: "Une organisation professionnelle ou syndicale",
+    texte: "Elle représente ses membres et ne vend pas à des particuliers. Pour un problème avec un professionnel, cherchez le nom écrit sur votre facture.",
+    lien: { libelle: "Chercher une entreprise", url: "/entreprises" },
+  },
+};
+export const orientation = (famille: Famille): Orientation | null => ORIENTATIONS[famille] ?? null;

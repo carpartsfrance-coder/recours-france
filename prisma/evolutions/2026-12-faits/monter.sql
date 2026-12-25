@@ -636,6 +636,7 @@ CREATE TABLE "FichePublique" (
     "modifieeLe" TIMESTAMP(3) NOT NULL,
     "premiereEligibiliteLe" TIMESTAMP(3),
     "decideeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "revoirLe" TIMESTAMP(3),
     "politique" TEXT NOT NULL DEFAULT 'services',
 
     CONSTRAINT "FichePublique_pkey" PRIMARY KEY ("type","cle")
@@ -654,6 +655,15 @@ CREATE TABLE "VersionFiche" (
     "creeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
     CONSTRAINT "VersionFiche_pkey" PRIMARY KEY ("id")
+);
+
+-- CreateTable
+CREATE TABLE "PurgeAttente" (
+    "chemin" TEXT NOT NULL,
+    "creeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "essais" INTEGER NOT NULL DEFAULT 0,
+
+    CONSTRAINT "PurgeAttente_pkey" PRIMARY KEY ("chemin")
 );
 
 -- CreateTable
@@ -951,10 +961,16 @@ CREATE INDEX "FichePublique_demarcheVerifieeLe_idx" ON "FichePublique"("demarche
 CREATE INDEX "FichePublique_versionId_idx" ON "FichePublique"("versionId");
 
 -- CreateIndex
+CREATE INDEX "FichePublique_revoirLe_idx" ON "FichePublique"("revoirLe");
+
+-- CreateIndex
 CREATE INDEX "VersionFiche_publicationId_idx" ON "VersionFiche"("publicationId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "VersionFiche_type_cle_numero_key" ON "VersionFiche"("type", "cle", "numero");
+
+-- CreateIndex
+CREATE INDEX "PurgeAttente_creeLe_idx" ON "PurgeAttente"("creeLe");
 
 -- CreateIndex
 CREATE INDEX "Publication_etat_creeLe_idx" ON "Publication"("etat", "creeLe");

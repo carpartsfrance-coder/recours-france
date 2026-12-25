@@ -146,6 +146,9 @@ DROP TABLE "FichePublique";
 DROP TABLE "VersionFiche";
 
 -- DropTable
+DROP TABLE "PurgeAttente";
+
+-- DropTable
 DROP TABLE "Publication";
 
 -- DropTable
