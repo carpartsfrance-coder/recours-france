@@ -40,15 +40,21 @@
     "collecter:decisions": "tsx scripts/collecter-decisions.ts",
     "synchro:prod": "bash scripts/synchro-prod.sh",
     "verifier:prod": "bash scripts/verifier-prod.sh",
-    "avancement": "node scripts/avancement.mjs"
+    "avancement": "node scripts/avancement.mjs",
+    "test": "node --import tsx --test 'tests/**/*.test.ts'",
+    "essai:inventaire": "tsx scripts/essais/inventaire.ts",
+    "mesure:relever": "tsx scripts/mesure/relever.ts",
+    "mesure:explorer": "tsx scripts/mesure/explorer.ts",
+    "mesure:performances": "tsx scripts/mesure/performances.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
-    "next": "^16.3.1",
+    "next": "~16.4.6",
     "nodemailer": "^7.0.9",
+    "parse5": "^8.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "zod": "^4.4.3"
