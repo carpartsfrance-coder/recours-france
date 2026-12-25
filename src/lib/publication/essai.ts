@@ -32,7 +32,7 @@ export function selonVariante(f: FicheComposee, v: Variante): FicheComposee {
   if (v.enrichie) return f;
   const c = f.contenu;
   const nu = c.type === "ENTREPRISE"
-    ? { ...c, contacts: [], services: [], offre: null, qualifications: [], rappels: [], finances: c.finances && { ...c.finances, positions: [] }, questions: [], reponse: c.reponse.filter((r) => ["dossiers", "comptes", "depot", "anciennete", "etablissements"].includes(r.cle)) }
+    ? { ...c, contacts: [], services: [], offre: null, qualifications: [], qualificationsAutres: 0, rappels: [], finances: c.finances && { ...c.finances, positions: [] }, questions: [], reponse: c.reponse.filter((r) => ["dossiers", "comptes", "depot", "anciennete", "etablissements"].includes(r.cle)) }
     : { ...c, contacts: [], services: [], offre: null, regles: [], conditions: null, rappels: [], questions: [], reponse: c.reponse.filter((r) => ["vendeur", "choix", "piste", "dossiers"].includes(r.cle)) };
   const contenu = { ...nu, ...(nu.type === "ENTREPRISE" ? titrerEntreprise(nu) : titrerBoutique(nu)) };
   return { ...f, contenu, empreinte: empreinteDe(contenu) };

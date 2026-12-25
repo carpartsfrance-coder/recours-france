@@ -279,7 +279,7 @@ function Verifier({ c, aujourdhui }: { c: ContenuEntreprise; aujourdhui: Jour })
         <>
           <h3 className="rff-h3">{typo("Qualifications pour vos travaux")}</h3>
           <p>{typo("Une qualification vaut pour des travaux précis et pour des dates. Elle doit couvrir le jour où vous avez signé le devis.")}</p>
-          <Qualifications liste={c.qualifications} aujourdhui={aujourdhui} />
+          <Qualifications liste={c.qualifications} autres={c.qualificationsAutres} aujourdhui={aujourdhui} />
         </>
       ) : null}
       {c.rappels.length ? <><h3 className="rff-h3">{typo("Produits rappelés")}</h3><Rappels liste={c.rappels} /></> : null}

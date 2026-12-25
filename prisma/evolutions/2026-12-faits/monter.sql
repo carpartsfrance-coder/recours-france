@@ -520,6 +520,7 @@ CREATE TABLE "Qualification" (
     "au" DATE NOT NULL,
     "url" TEXT,
     "etat" "EtatFait" NOT NULL DEFAULT 'CONNU',
+    "ligneLe" DATE,
     "collecteLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "verifieLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "lotId" TEXT,

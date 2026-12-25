@@ -198,6 +198,8 @@ export type ContenuEntreprise = Commun & {
   successions: { sens: "repris" | "cede"; societe: Societe; objet: string | null; le: Jour | null; preuve: Preuve }[];
   etablissements: { ouverts: number; fermes: number; liste: EtablissementPublic[] };
   qualifications: QualificationPublique[];
+  /** Au-delà de ce que la page montre : on dit combien, et où les trouver. */
+  qualificationsAutres: number;
   rappels: RappelPublic[];
   decisions: DecisionPublique[];
   sanctions: DecisionPublique[];

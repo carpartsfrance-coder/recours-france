@@ -11,11 +11,13 @@ import path from "node:path";
 import type { PrismaClient } from "@prisma/client";
 import { ajouterJours, versDate, type Jour } from "../dates";
 import { variable } from "../sources/http";
+import { etatDataFair, exporterDataFair } from "../collecte/datafair";
 import type { Connecteur } from "../collecte/import";
 import { lireJson, ressourceDataGouv, telecharger, type OptionsTelechargement } from "../collecte/telecharger";
 import { bodacc, fenetreBodacc } from "./bodacc";
 import { comptesPublies } from "./comptes";
 import { mediateursOfficiels } from "./mediateurs";
+import { COLONNES_RGE, rge } from "./rge";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
 
@@ -39,7 +41,7 @@ export type Source = {
   editeur: string;
   licence: string;
   page: string;
-  cadence: "quotidienne" | "mensuelle" | "trimestrielle";
+  cadence: "quotidienne" | "hebdomadaire" | "mensuelle" | "trimestrielle";
   /** Au-delà, l'administration signale que la source n'a plus donné de nouvelles. */
   toleranceJours: number;
   /** Ce qu'il reste à vérifier sur le fichier réel avant la première écriture. */
@@ -52,6 +54,10 @@ const jeuSirene = "base-sirene-des-entreprises-et-de-leurs-etablissements-siren-
 
 /** Vrai si ce fichier, dans cette version, a déjà été appliqué : inutile d'en reprendre deux gigaoctets. */
 const dejaPris = async (client: PrismaClient, source: string, millesime: string) => (await client.lot.count({ where: { source, millesime, etat: "APPLIQUE", simulation: false } })) > 0;
+
+/** Une source qui change chaque jour, mais qu'il suffit de reprendre de temps en temps. */
+const tropTot = async (client: PrismaClient, source: string, jours: number) =>
+  (await client.lot.count({ where: { source, etat: "APPLIQUE", simulation: false, finLe: { gt: new Date(Date.now() - jours * 86_400_000) } } })) > 0;
 
 const stockSirene = (nom: string, source: string, motif: RegExp) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
   const r = await ressourceDataGouv(jeuSirene, motif);
@@ -157,6 +163,18 @@ export const SOURCES: Record<string, Source> = {
       const url = `${base}/exports/csv?delimiter=%3B&list_separator=%2C&quote_all=false&with_bom=false`;
       const t = await telecharger(url, { dossier: path.join(o.dossier, "comptes", millesime), nom: "ratios.csv", surProgression: o.surProgression });
       return t.chemin ? [{ chemin: t.chemin, millesime, url, attendues: jeu.lignes, fenetre: null }] : [];
+    },
+  },
+  rge: {
+    connecteur: rge as never, editeur: "ADEME", licence: "Licence ouverte 2.0", cadence: "hebdomadaire", toleranceJours: 21,
+    page: "https://data.ademe.fr/datasets/historique-rge", aConfirmer: "adresse du jeu et noms des colonnes, lus dans le programme qui le produit",
+    async obtenir(client, o) {
+      if (await tropTot(client, "rge", 6)) return [];
+      const base = variable("RGE_DATASET_URL", "https://data.ademe.fr/data-fair/api/v1/datasets/historique-rge");
+      const millesime = (await etatDataFair(base)).le ?? o.aujourdhui;
+      if (await dejaPris(client, "rge", millesime)) return [];
+      const r = await exporterDataFair(base, path.join(o.dossier, "rge"), millesime, { colonnes: COLONNES_RGE, tri: "siret", surProgression: o.surProgression });
+      return r.chemin ? [{ chemin: r.chemin, millesime, url: r.url, attendues: r.attendues, fenetre: null }] : [];
     },
   },
   "mediateurs-cecmc": {

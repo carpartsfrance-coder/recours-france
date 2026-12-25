@@ -216,6 +216,9 @@ async function dejaConnu<L>(client: PrismaClient, c: Connecteur<L>, lot: Lot, mi
   return confirme;
 }
 
+/** Un vieux stock appliqué après un récent ferait revivre ce que la source a corrigé. */
+const plusAncien = (a: string | null, b: string | null | undefined): boolean => Boolean(a && b && /^\d{4}-\d{2}/.test(a) && /^\d{4}-\d{2}/.test(b) && a < b);
+
 /** Annule la transaction d'une simulation, en gardant ses décomptes. */
 class Simulation extends Error {
   constructor(public readonly compteur: Compteur) { super("simulation"); }
@@ -273,9 +276,10 @@ async function derouler<L>(client: PrismaClient, verrou: Verrou, c: Connecteur<L
   if (!controles) {
     controles = await controler(c, chemin, o.surProgression);
     const precedent = c.complet
-      ? await client.lot.findFirst({ where: { source: c.nom, etat: "APPLIQUE", id: { not: lot.id } }, orderBy: { finLe: "desc" }, select: { controles: true } })
+      ? await client.lot.findFirst({ where: { source: c.nom, etat: "APPLIQUE", id: { not: lot.id } }, orderBy: { finLe: "desc" }, select: { controles: true, millesime: true } })
       : null;
     const motifs = jugerControles(controles, (precedent?.controles as Controles | null) ?? null, { complet: c.complet, attendues: o.attendues, seuils: c.seuils });
+    if (plusAncien(lot.millesime, precedent?.millesime)) motifs.unshift(`fichier du ${lot.millesime}, plus ancien que celui déjà en place (${precedent!.millesime})`);
     const accepte = motifs.length === 0 || o.forcer;
     lot = await maj({ controles: { ...controles, alertes: [...controles.alertes, ...motifs] }, etat: accepte ? "EN_COURS" : "REFUSE", motif: accepte ? null : motifs.join(" — ").slice(0, 500) });
     if (!accepte) throw new ImportRefuse(await maj({ finLe: new Date(), dureeMs: Date.now() - depart }));

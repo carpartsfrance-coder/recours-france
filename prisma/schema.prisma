@@ -1640,19 +1640,22 @@ model DesignationMediateur {
 /// Qualification RGE d'un établissement, pour un domaine de travaux et une
 /// période. C'est la date du devis qui compte, donc l'historique est gardé.
 model Qualification {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   siren      String
   siret      String
   organisme  String
   code       String
   nom        String
   domaine    String
-  du         DateTime @db.Date
-  au         DateTime @db.Date
+  du         DateTime  @db.Date
+  au         DateTime  @db.Date
   url        String?
-  etat       EtatFait @default(CONNU)
-  collecteLe DateTime @default(now())
-  verifieLe  DateTime @default(now())
+  etat       EtatFait  @default(CONNU)
+  /// Jour où la source a écrit la ligne d'historique qui prouve `au`. Une
+  /// ligne plus ancienne, lue après, ne la remplace pas.
+  ligneLe    DateTime? @db.Date
+  collecteLe DateTime  @default(now())
+  verifieLe  DateTime  @default(now())
   lotId      String?
 
   @@unique([siret, organisme, code, domaine, du])

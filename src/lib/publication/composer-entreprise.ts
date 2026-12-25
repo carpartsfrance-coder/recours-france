@@ -18,6 +18,7 @@ import { mediateurPublie } from "../mediation";
 import { familleActeur, vendAuxParticuliers } from "../referentiels/familles";
 import { libelleNaf } from "../referentiels/naf";
 import { libelleJuridique } from "../referentiels/natures-juridiques";
+import { nomOrganisme, periodesContinues } from "../referentiels/rge";
 import { evenementsRestants, exercicesAnciens, jugementsAnciens, texteAncien } from "./anciens";
 import { versExercice, type DonneesEntreprise } from "./charger";
 import { echeancesEvenement, echeancesProcedure, evenementImportant, preuveBodacc, procedurePublique, relaisDe } from "./evenements";
@@ -99,7 +100,10 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
 
   // ── Le reste des faits ─────────────────────────────────────────────────────
   const communeDe = new Map(d.etablissements.map((x) => [x.siret, x.commune ? communeEnTitre(x.commune) : null]));
-  const qualifications = d.qualifications.map((q) => ({ nom: q.nom, domaine: q.domaine, organisme: q.organisme, du: versJour(q.du)!, au: versJour(q.au)!, url: q.url, siret: q.siret, commune: communeDe.get(q.siret) ?? null }));
+  const toutesQualifications = periodesContinues(d.qualifications.map((q) => ({ ...q, du: versJour(q.du)!, au: versJour(q.au)! })))
+    .map((q) => ({ nom: q.nom, domaine: q.domaine, organisme: nomOrganisme(q.organisme), du: q.du, au: q.au, url: q.url, siret: q.siret, commune: communeDe.get(q.siret) ?? (q.siret === e.siretSiege ? commune : null) }))
+    .sort((a, b) => Number(b.au >= aujourdhui) - Number(a.au >= aujourdhui) || b.au.localeCompare(a.au) || a.domaine.localeCompare(b.domaine) || a.siret.localeCompare(b.siret));
+  const qualifications = toutesQualifications.slice(0, QUALIFICATIONS_MAX);
   const rappels = d.rappels.filter((r) => r.etat === "CONNU").map((r) => ({ reference: r.reference, libelle: r.libelle, marque: r.marque, motif: r.motif, risques: r.risques, consigne: r.consigne, publieLe: versJour(r.publieLe), url: r.url })).sort((a, b) => (b.publieLe ?? "").localeCompare(a.publieLe ?? "")).slice(0, 10);
   const decisions = d.decisions.flatMap(decisionPublique).slice(0, 10);
   const sanctions = d.sanctions.filter((s) => !s.finLe || versJour(s.finLe)! >= aujourdhui).map((s): DecisionPublique => ({ le: versJour(s.dateDecision ?? s.publieeLe), juridiction: s.source, objet: s.objet, role: s.portee ?? "entreprise visée", issue: s.type, url: s.url, suites: s.suites }));
@@ -126,7 +130,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     forme: FORME, type: "ENTREPRISE", cle: e.siren, chemin: `/entreprises/${e.slug}`, nom, famille, secteur: e.secteur ?? "autre",
     raisonSociale, autresNoms, personnePhysique: physique, identite,
     homonymes: d.homonymes.filter((h) => !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} ${aCommune(communeEnTitre(h.commune))}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
-    contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, rappels, decisions, sanctions,
+    contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, qualificationsAutres: toutesQualifications.length - qualifications.length, rappels, decisions, sanctions,
     evenement, relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
     enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
@@ -145,6 +149,9 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     ], aujourdhui),
   };
 }
+
+/** Une société de service présente partout en a des centaines : la page montre les plus récentes. */
+const QUALIFICATIONS_MAX = 40;
 
 /** Au-delà, des comptes ne décrivent plus l'entreprise d'aujourd'hui. */
 export const FRAICHEUR_COMPTES_JOURS = 5 * 365;

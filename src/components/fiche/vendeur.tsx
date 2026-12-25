@@ -5,7 +5,7 @@ import { formatSiren, formatSiret } from "@/lib/format";
 import type { ExploitantBoutique, QualificationPublique, RappelPublic, RegleVente, SiteLie } from "@/lib/publication/types";
 import type { SocieteConnue } from "@/lib/referentiels/siren";
 import { typo } from "@/lib/typographie";
-import { LienSortant, Source } from "./commun";
+import { LienSortant, Repli, Source } from "./commun";
 import { ComparerNumero } from "./numero";
 
 /** Le numéro à retrouver sur la facture, et de quoi le comparer. */
@@ -76,12 +76,25 @@ export function Exploitants({ liste, titre }: { liste: ExploitantBoutique[]; tit
   );
 }
 
+const VISIBLES = 8;
+
 /** Une qualification vaut pour des travaux, un établissement et des dates : les trois sont écrits. */
-export function Qualifications({ liste, aujourdhui }: { liste: QualificationPublique[]; aujourdhui: Jour }) {
+export function Qualifications({ liste, autres = 0, aujourdhui }: { liste: QualificationPublique[]; autres?: number; aujourdhui: Jour }) {
+  const suite = liste.slice(VISIBLES);
+  return (
+    <>
+      <TableauQualifications liste={liste.slice(0, VISIBLES)} aujourdhui={aujourdhui} titre="Qualifications RGE publiées par l’ADEME" />
+      {suite.length ? <Repli titre={`Voir ${suite.length} autre${suite.length > 1 ? "s" : ""} qualification${suite.length > 1 ? "s" : ""}`}><TableauQualifications liste={suite} aujourdhui={aujourdhui} titre="Suite des qualifications" /></Repli> : null}
+      {autres ? <p className="rff-source">{typo(`${autres.toLocaleString("fr-FR")} autre${autres > 1 ? "s" : ""}, plus ancienne${autres > 1 ? "s" : ""} ou d’autres établissements : `)}<LienSortant href="https://france-renov.gouv.fr/annuaire-rge">{typo("annuaire officiel France Rénov’")}</LienSortant>.</p> : null}
+    </>
+  );
+}
+
+function TableauQualifications({ liste, titre, aujourdhui }: { liste: QualificationPublique[]; titre: string; aujourdhui: Jour }) {
   return (
     <div className="rff-tableau rff-tableau--pile">
       <table>
-        <caption>{typo("Qualifications RGE publiées par l’ADEME")}</caption>
+        <caption>{typo(titre)}</caption>
         <thead>
           <tr><th scope="col">Travaux couverts</th><th scope="col">Valable</th><th scope="col">Établissement</th></tr>
         </thead>
@@ -92,7 +105,7 @@ export function Qualifications({ liste, aujourdhui }: { liste: QualificationPubl
               <tr key={`${q.siret}${q.nom}${q.domaine}${q.du}`}>
                 <th scope="row">{typo(q.domaine)}<span className="rff-petit">{q.url ? <LienSortant href={q.url}>{typo(`${q.nom}, ${q.organisme}`)}</LienSortant> : typo(`${q.nom}, ${q.organisme}`)}</span></th>
                 <td data-l={typo("Valable : ")}>{typo(`du ${jourLong(q.du)} au ${jourLong(q.au)}`)}{finie ? <span className="rff-petit">{typo("Terminée")}</span> : null}</td>
-                <td>{q.commune ?? "Siège"}<span className="rff-petit">{formatSiret(q.siret)}</span></td>
+                <td>{q.commune ?? typo("Commune non précisée")}<span className="rff-petit">{formatSiret(q.siret)}</span></td>
               </tr>
             );
           })}
