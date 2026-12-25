@@ -4,19 +4,20 @@ import { prisma } from "@/lib/db";
 /**
  * Comptage des consultations de fiche.
  *
- * Le compteur était incrémenté pendant le rendu de la page. Une écriture en
- * base à chaque affichage force Next à rendre la fiche à chaque visite : la
- * mise en cache devenait impossible, et treize millions de pages exploitées
- * par un robot auraient produit autant de transactions. Le décompte est
- * d'ailleurs faux dès qu'une page est mise en cache, puisqu'il ne mesure plus
- * que les rendus.
+ * Le navigateur signale la consultation ici, et les incréments sont regroupés :
+ * cent visiteurs sur cent fiches font une écriture, pas cent.
  *
- * Le navigateur signale donc la consultation ici, et les incréments sont
- * regroupés : cent visiteurs sur cent fiches font une écriture, pas cent.
+ * Le compteur passait par Prisma, qui datait la fiche du jour à chaque visite.
+ * Or cette date servait de date de modification dans le plan de site et rangeait
+ * la liste des boutiques : une fiche paraissait « mise à jour » parce qu'un
+ * robot l'avait lue. L'écriture est désormais directe et ne touche que le
+ * compteur, plus un décompte par jour — le seul qui permette de dire « les plus
+ * consultées ce mois-ci » sans inventer un classement.
  */
 export const dynamic = "force-dynamic";
 
-const ATTENTE = new Map<string, number>();
+type Attente = { type: "ENTREPRISE" | "BOUTIQUE"; cle: string; n: number };
+const ATTENTE = new Map<string, Attente>();
 let dernierVidage = Date.now();
 
 const DELAI_VIDAGE = 30_000;
@@ -24,37 +25,55 @@ const SEUIL_VIDAGE = 200;
 
 async function vider() {
   if (ATTENTE.size === 0) return;
-  const lot = [...ATTENTE.entries()];
+  const lot = [...ATTENTE.values()];
   ATTENTE.clear();
   dernierVidage = Date.now();
-  await Promise.all(
-    lot.map(([siren, n]) =>
-      prisma.entreprise
-        .update({ where: { siren }, data: { vues: { increment: n } } })
-        // Une fiche disparue entre-temps ne doit pas faire échouer le lot.
-        .catch(() => undefined),
-    ),
-  );
+  const lignes = JSON.stringify(lot);
+  const source = `jsonb_to_recordset($1::jsonb) AS x(type text, cle text, n int)`;
+  // Une fiche disparue entre-temps ne doit pas faire échouer le lot : la
+  // jointure l'écarte d'elle-même.
+  await prisma
+    .$transaction([
+      prisma.$executeRawUnsafe(`UPDATE "Entreprise" e SET vues = e.vues + x.n FROM ${source} WHERE x.type = 'ENTREPRISE' AND e.siren = x.cle`, lignes),
+      prisma.$executeRawUnsafe(`UPDATE "Boutique" b SET vues = b.vues + x.n FROM ${source} WHERE x.type = 'BOUTIQUE' AND b.domaine = x.cle`, lignes),
+      prisma.$executeRawUnsafe(
+        `INSERT INTO "ConsultationJour" (type, cle, jour, nombre)
+         SELECT x.type::"TypeFiche", x.cle, current_date, x.n FROM ${source}
+         WHERE (x.type = 'ENTREPRISE' AND EXISTS (SELECT 1 FROM "Entreprise" e WHERE e.siren = x.cle))
+            OR (x.type = 'BOUTIQUE' AND EXISTS (SELECT 1 FROM "Boutique" b WHERE b.domaine = x.cle))
+         ON CONFLICT (type, cle, jour) DO UPDATE SET nombre = "ConsultationJour".nombre + EXCLUDED.nombre`,
+        lignes,
+      ),
+    ])
+    .catch(() => undefined);
 }
 
+/** Les robots qui exécutent du JavaScript ne sont pas des visiteurs. */
+const ROBOTS = /bot|crawl|spider|slurp|inspectiontool|lighthouse|headless|preview/i;
+
 export async function POST(requete: Request) {
-  let siren: unknown;
+  let corps: { siren?: unknown; domaine?: unknown };
   try {
-    ({ siren } = await requete.json());
+    corps = await requete.json();
   } catch {
     return NextResponse.json({ erreur: "corps illisible" }, { status: 400 });
   }
-  if (typeof siren !== "string" || !/^\d{9}$/.test(siren)) {
-    return NextResponse.json({ erreur: "siren attendu" }, { status: 400 });
-  }
+  const { siren, domaine } = corps ?? {};
+  const cible: Omit<Attente, "n"> | null =
+    typeof siren === "string" && /^\d{9}$/.test(siren)
+      ? { type: "ENTREPRISE", cle: siren }
+      : typeof domaine === "string" && domaine.length <= 253 && /^[a-z0-9.-]+$/.test(domaine)
+        ? { type: "BOUTIQUE", cle: domaine }
+        : null;
+  if (!cible) return NextResponse.json({ erreur: "siren ou domaine attendu" }, { status: 400 });
+  if (ROBOTS.test(requete.headers.get("user-agent") ?? "")) return new NextResponse(null, { status: 204 });
 
-  ATTENTE.set(siren, (ATTENTE.get(siren) ?? 0) + 1);
+  const cle = `${cible.type}:${cible.cle}`;
+  ATTENTE.set(cle, { ...cible, n: (ATTENTE.get(cle)?.n ?? 0) + 1 });
 
   // Pas de minuterie : elle survivrait mal à un redémarrage et compliquerait
   // les tests. Le vidage se déclenche sur la requête suivante.
-  if (ATTENTE.size >= SEUIL_VIDAGE || Date.now() - dernierVidage > DELAI_VIDAGE) {
-    await vider();
-  }
+  if (ATTENTE.size >= SEUIL_VIDAGE || Date.now() - dernierVidage > DELAI_VIDAGE) await vider();
 
   return new NextResponse(null, { status: 204 });
 }

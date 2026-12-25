@@ -16,6 +16,7 @@ import * as mediateurs from "./mediateurs";
 import * as siteOfficiel from "./site-officiel";
 import { detecterSite } from "./detection-site";
 import { ADHESION_DECLAREE } from "../mediation";
+import { estRetiree, lever, retirer, toucher } from "../faits/retraits";
 import type { Prisma, Source } from "@prisma/client";
 
 export type ResultatSync = {
@@ -76,21 +77,18 @@ export async function synchroniserEntreprise(
   }
   if (!base) return null;
 
-  // Opposition à la diffusion : la fiche ne doit pas exister. Si elle a été
-  // créée avant que l'entreprise n'exerce son droit, on la retire ici. Les
-  // signalements survivent (relation en SetNull) : c'est la fiche publique
-  // qu'on supprime, pas les dossiers des consommateurs.
+  // Opposition à la diffusion : la fiche ne doit pas exister, et ne doit pas
+  // revenir au prochain import. Les signalements survivent (relation en
+  // SetNull) : c'est la fiche publique qu'on retire, pas les dossiers des
+  // consommateurs.
   if (!recherche.estDiffusible(base)) {
-    const retiree = await prisma.entreprise.deleteMany({ where: { siren } });
-    journal.push({
-      source: "recherche-entreprises",
-      statut: "ignore",
-      message: retiree.count
-        ? "Opposition à la diffusion : fiche retirée."
-        : "Opposition à la diffusion : aucune fiche créée.",
-    });
+    await retirer(prisma, { type: "ENTREPRISE", cle: siren, origine: "SIRENE", motif: "Opposition à la diffusion exercée auprès de l’Insee" });
     return null;
   }
+  // La source dit aujourd'hui que l'entreprise est diffusible : le retrait posé
+  // par elle tombe. Ceux qu'une personne ou la modération a décidés restent.
+  await lever(prisma, { type: "ENTREPRISE", cle: siren, origine: "SIRENE" }, "De nouveau diffusible dans Sirene");
+  if (await estRetiree(prisma, "ENTREPRISE", siren)) return null;
 
   const champs = recherche.versEntreprise(base);
   // Une dénomination vide signe un entrepreneur individuel : l'identité est
@@ -269,13 +267,9 @@ export async function synchroniserEntreprise(
     journal.push({ source: "inpi", statut: "inactif", message: "identifiants INPI absents" });
   }
 
-  // ── 5. Médiateur de la consommation ──────────────────────────────────────
-  try {
-    await rattacherMediateur(entreprise.id, champs.secteur);
-    journal.push({ source: "mediateurs", statut: "ok" });
-  } catch (e) {
-    journal.push({ source: "mediateurs", statut: "erreur", message: String(e) });
-  }
+  // Le médiateur n'est pas déduit du secteur : c'est au professionnel de le
+  // désigner, et une bonne démarche envoyée au mauvais médiateur est perdue.
+  // Il n'est donc retenu que lu sur le site de l'entreprise, plus bas.
 
   // ── 6. Site officiel de l'entreprise ─────────────────────────────────────
   // Aucun registre public ne publie l'adresse d'un site : sans détection, ce
@@ -375,6 +369,8 @@ export async function synchroniserEntreprise(
     });
   }
 
+  await toucher(prisma, "ENTREPRISE", siren, "synchronisation demandée", 20);
+
   return {
     siren,
     entrepriseId: entreprise.id,
@@ -383,23 +379,6 @@ export async function synchroniserEntreprise(
     evenements: nbEvenements,
     etablissements: etablissements.length,
   };
-}
-
-/** Rattache un médiateur présumé compétent d'après le secteur d'activité. */
-async function rattacherMediateur(entrepriseId: string, secteur: string | null) {
-  const entreprise = await prisma.entreprise.findUnique({ where: { id: entrepriseId } });
-  if (!entreprise || entreprise.mediateurId) return;
-
-  const annuaire = await chargerAnnuaire();
-  const candidats = mediateurs.candidatsPourSecteur(annuaire, secteur);
-  if (!candidats.length) return;
-
-  const choisi = candidats[0];
-  const enregistre = await enregistrerMediateur(choisi);
-  await prisma.entreprise.update({
-    where: { id: entrepriseId },
-    data: { mediateurId: enregistre.id, syncMediateurs: new Date() },
-  });
 }
 
 async function confirmerMediateurDeclare(entrepriseId: string, extrait: string) {
