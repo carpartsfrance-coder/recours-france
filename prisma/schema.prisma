@@ -225,6 +225,22 @@ model Entreprise {
   mediateurId             String?
   mediateurAdhesionDepuis String?
 
+  // ── Ajouts de décembre 2026, tous facultatifs ──────────────────────────────
+  /// Nomenclature du code porté par `naf`. Vide = NAF rév. 2, l'état d'origine.
+  nafNomenclature String?
+  /// Code NAF 2025, dès qu'une source officielle le donne.
+  naf25           String?
+  naf25Depuis     DateTime? @db.Date
+  /// Statut de diffusion Sirene : O, ou P pour une diffusion partielle.
+  statutDiffusion String?
+  /// Famille d'acteur : garage, vente en ligne, commune… Indépendante des codes.
+  famille         String?
+  anneeEffectif   Int?
+  /// Dernier changement connu de Sirene : un flux plus ancien ne l'écrase pas.
+  sireneTraiteLe  DateTime?
+  lotSireneId     String?
+  sireneMillesime String?
+
   @@index([denomination])
   @@index([departement])
   @@index([naf])
@@ -270,6 +286,13 @@ model Etablissement {
 
   source    Source   @default(SIRENE)
   verifieLe DateTime @default(now())
+
+  // ── Ajouts de décembre 2026, tous facultatifs ──────────────────────────────
+  enseignes       String[]
+  naf25           String?
+  statutDiffusion String?
+  sireneTraiteLe  DateTime?
+  lotId           String?
 
   @@index([entrepriseId])
 }
@@ -406,6 +429,14 @@ model Mediateur {
 
   source    Source   @default(MEDIATEURS)
   verifieLe DateTime @default(now())
+
+  /// Présence constatée sur la liste officielle, à cette date. Vide = jamais
+  /// contrôlée, quoi que dise `agrementCecmc`.
+  cecmcVerifieLe DateTime?
+  cecmcUrl       String?
+  /// Autres écritures du même nom, pour reconnaître une désignation.
+  alias          String[]
+  retireLe       DateTime?
 
   entreprises Entreprise[]
 }
@@ -909,4 +940,1080 @@ model Boutique {
   signalements Signalement[]
 
   @@index([entrepriseId])
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+// Base de faits vérifiables (décembre 2026)
+//
+// Tout ce qui suit est additif : aucune table ni colonne d'origine n'est
+// modifiée, et l'ancienne version du site continue de tourner sur cette base.
+//
+// Deux choix structurants :
+//
+//  — les tables désignent une société par son SIREN et un établissement par son
+//    SIRET, en texte, et non par la clé interne `Entreprise.id`. Une annonce
+//    peut ainsi être reçue avant la fiche, et un import complet n'a pas de
+//    jointure à faire pour savoir de qui il parle. Un SIREN qui commence par
+//    zéro garde son zéro ;
+//  — les attributs que Sirene fournit pour treize millions de sociétés restent
+//    en colonnes sur `Entreprise`, avec le lot dont ils viennent. En faire
+//    treize millions de fois vingt lignes de faits n'apporterait rien d'autre
+//    que du volume. Les faits en lignes servent à ce qui est rare, daté, et
+//    vient de sources différentes.
+// ═════════════════════════════════════════════════════════════════════════════
+
+/// Ce que l'on sait d'une valeur. Un champ vide ne veut jamais dire « non
+/// déposé », « aucun jugement » ou « service inexistant » : il faut un état.
+enum EtatFait {
+  /// Valeur connue, y compris zéro.
+  CONNU
+  NON_APPLICABLE
+  /// Cherché dans un périmètre précis, et non trouvé.
+  NON_TROUVE
+  /// Confidentialité confirmée par la source, jamais supposée.
+  CONFIDENTIEL
+  SOURCE_INDISPONIBLE
+  /// Valide à sa date, mais plus revérifié dans le délai prévu.
+  ANCIEN
+  CONTRADICTOIRE
+  A_CONTROLER
+  RETIRE
+}
+
+enum ControleFait {
+  /// Retenu par une règle reproductible.
+  AUTOMATIQUE
+  EN_ATTENTE
+  VALIDE
+  REFUSE
+  EXPIRE
+}
+
+enum TypeSujet {
+  ENTREPRISE
+  ETABLISSEMENT
+  BOUTIQUE
+  DOMAINE
+  ENSEIGNE
+  MARQUE
+  PLATEFORME
+  DOCUMENT
+}
+
+/// À qui s'adresse un document ou un contact. Des conditions réservées aux
+/// professionnels ne doivent jamais être présentées à un particulier.
+enum Destinataires {
+  PARTICULIERS
+  PROFESSIONNELS
+  TOUS
+  INCONNU
+}
+
+// ── Collecte : lots, reprises, erreurs ───────────────────────────────────────
+
+enum EtatLot {
+  EN_COURS
+  /// Arrêté proprement ou par une panne : reprend au curseur.
+  INTERROMPU
+  /// Contrôles passés, rien d'appliqué encore.
+  VALIDE
+  APPLIQUE
+  /// Contrôles refusés : rien n'a été appliqué.
+  REFUSE
+  ECHEC
+}
+
+/// Une exécution d'import. Trace ce qui a été lu, d'où, et ce que cela a changé.
+model Lot {
+  id     String @id @default(cuid())
+  source String
+  /// Même source, même millésime, même fenêtre, même empreinte : même lot.
+  cle    String @unique
+
+  millesime    String?
+  fenetreDebut DateTime?
+  fenetreFin   DateTime?
+  url          String?
+  empreinte    String?
+  taille       BigInt?
+  simulation   Boolean   @default(false)
+
+  etat    EtatLot @default(EN_COURS)
+  motif   String?
+  /// Point de reprise : la dernière ligne dont l'effet est enregistré.
+  curseur Int     @default(0)
+
+  attendues   Int?
+  lues        Int   @default(0)
+  rejetees    Int   @default(0)
+  rapprochees Int   @default(0)
+  creees      Int   @default(0)
+  modifiees   Int   @default(0)
+  inchangees  Int   @default(0)
+  /// Schéma, doublons, couverture par département et par année.
+  controles   Json?
+
+  debutLe     DateTime  @default(now())
+  battementLe DateTime  @default(now())
+  finLe       DateTime?
+  dureeMs     Int?
+  octetsRecus BigInt?
+
+  @@index([source, etat, debutLe])
+}
+
+/// Un seul travail à la fois par source. Le verrou expire : un processus tué ne
+/// bloque pas la tâche du lendemain.
+model VerrouTache {
+  nom      String   @id
+  jeton    String
+  prisLe   DateTime @default(now())
+  expireLe DateTime
+}
+
+/// Ligne refusée ou échouée, avec de quoi la rejouer.
+model ErreurCollecte {
+  id      String @id @default(cuid())
+  source  String
+  lotId   String
+  cle     String
+  ligne   Int?
+  /// Le strict nécessaire au rejeu. Jamais de donnée privée.
+  donnees Json?
+  motif   String
+
+  rejouable            Boolean   @default(true)
+  tentatives           Int       @default(0)
+  prochaineTentativeLe DateTime?
+  resolueLe            DateTime?
+  creeLe               DateTime  @default(now())
+
+  @@unique([lotId, cle])
+  @@index([source, resolueLe, prochaineTentativeLe])
+}
+
+/// Fiches à recalculer. Écrite dans la même transaction que la donnée qui
+/// change : une fiche ne peut pas être oubliée entre les deux.
+model FicheTouchee {
+  type     TypeFiche
+  cle      String
+  raison   String
+  /// Plus petit = plus urgent. Retraits 0, changement d'exploitant 10, reste 50.
+  priorite Int       @default(50)
+  lotId    String?
+  creeLe   DateTime  @default(now())
+  prisLe   DateTime?
+
+  @@id([type, cle])
+  @@index([priorite, creeLe])
+}
+
+// ── Faits, relations, retraits ───────────────────────────────────────────────
+
+/// Une observation : qui, quoi, dans quel périmètre, d'après qui, et où le lire.
+model Fait {
+  id        String    @id @default(cuid())
+  sujetType TypeSujet
+  /// SIREN (9), SIRET (14) ou domaine. Toujours du texte.
+  sujetCle  String
+  champ     String
+  /// Ce à quoi la valeur s'applique : « service:montage », « exercice:2025-12-31/social ».
+  perimetre String    @default("")
+  valeur    Json?
+  unite     String?
+  etat      EtatFait  @default(CONNU)
+
+  effetDu                 DateTime?
+  effetAu                 DateTime?
+  publieLe                DateTime?
+  collecteLe              DateTime  @default(now())
+  verifieLe               DateTime?
+  prochaineVerificationLe DateTime?
+
+  source          String
+  sourceRef       String
+  urlSource       String?
+  /// Localisateur précis : référence d'annonce, page d'un PDF, extrait court.
+  preuve          String?
+  empreintePreuve String?
+  extracteur      String
+
+  controle    ControleFait @default(AUTOMATIQUE)
+  controleLe  DateTime?
+  controlePar String?
+  motif       String?
+
+  lotId      String?
+  /// Vide tant que l'observation est celle qui vaut pour cette source.
+  remplaceLe DateTime?
+
+  @@unique([sujetType, sujetCle, champ, perimetre, source, sourceRef])
+  @@index([source, etat])
+  @@index([prochaineVerificationLe])
+  @@index([controle])
+  @@index([lotId])
+}
+
+enum RoleRelation {
+  EDITEUR
+  EXPLOITANT
+  VENDEUR
+  VENDEUR_TIERS
+  PLATEFORME
+  HEBERGEUR
+  PAIEMENT
+  PRESTATAIRE
+  FRANCHISEUR
+  FRANCHISE
+  ENSEIGNE
+  MARQUE
+  SUCCESSEUR
+}
+
+enum EtatRelation {
+  CONFIRMEE
+  PROBABLE
+  A_CONTROLER
+  CONTRADICTOIRE
+  REFUSEE
+  RETIREE
+}
+
+/// Lien daté entre deux acteurs. Une société peut reprendre un site sans
+/// reprendre les dossiers de la précédente : c'est la période qui fait foi.
+model RelationActeur {
+  id        String       @id @default(cuid())
+  deType    TypeSujet
+  deCle     String
+  role      RoleRelation
+  versType  TypeSujet
+  versCle   String
+  perimetre String       @default("")
+
+  du   DateTime?
+  au   DateTime?
+  etat EtatRelation @default(A_CONTROLER)
+
+  source     String
+  sourceRef  String
+  urlSource  String?
+  preuve     String?
+  extracteur String
+  collecteLe DateTime  @default(now())
+  verifieLe  DateTime?
+  lotId      String?
+
+  @@unique([deType, deCle, role, versType, versCle, perimetre, source, sourceRef])
+  @@index([versType, versCle])
+  @@index([lotId])
+}
+
+enum PorteeRetrait {
+  FICHE
+  ADRESSE
+  CHAMP
+}
+
+enum OrigineRetrait {
+  /// Statut de diffusion Sirene.
+  SIRENE
+  OPPOSITION
+  RECTIFICATION
+  MODERATION
+}
+
+/// Ce qui ne doit plus paraître. Ces lignes survivent aux imports et aux
+/// retours en arrière : c'est ce qui empêche une donnée retirée de revenir.
+model RetraitDiffusion {
+  id        String         @id @default(cuid())
+  sujetType TypeSujet
+  sujetCle  String
+  portee    PorteeRetrait
+  champ     String         @default("")
+  origine   OrigineRetrait
+  motif     String
+
+  effetLe   DateTime  @default(now())
+  leveLe    DateTime?
+  leveMotif String?
+  auteur    String?
+
+  @@unique([sujetType, sujetCle, portee, champ, origine])
+}
+
+// ── Annonces légales et procédures ───────────────────────────────────────────
+
+enum TypeAvisLegal {
+  INITIAL
+  RECTIFICATIF
+  ANNULATION
+}
+
+enum EtatAnnonce {
+  ACTIVE
+  RECTIFIEE
+  ANNULEE
+  A_CONTROLER
+}
+
+/// Une annonce du BODACC, réduite aux champs utiles.
+///
+/// Les dépôts de comptes n'y figurent pas : ils vont directement dans
+/// `ExerciceComptable`. Seuls leurs rectificatifs et annulations sont gardés
+/// ici, pour s'appliquer même s'ils arrivent avant l'annonce qu'ils visent.
+model AnnonceLegale {
+  /// Bulletin, parution et numéro : « C-20260121-801 ».
+  id              String        @id
+  bulletin        String
+  parution        String
+  numero          Int
+  datePublication DateTime      @db.Date
+  typeAvis        TypeAvisLegal @default(INITIAL)
+  famille         String
+  nature          String?
+  dateEffet       DateTime?     @db.Date
+  tribunal        String?
+  viseId          String?
+  contenu         Json
+  etat            EtatAnnonce   @default(ACTIVE)
+  empreinte       String
+  url             String?
+  lotId           String?
+  collecteLe      DateTime      @default(now())
+
+  parties PartieAnnonce[]
+
+  @@index([viseId])
+  @@index([famille, datePublication])
+  @@index([lotId])
+}
+
+/// Qui est qui dans l'annonce. Citer une société sans dire son rôle ferait d'un
+/// acquéreur un cédant, ou d'un repreneur une société en liquidation.
+model PartieAnnonce {
+  id           String        @id @default(cuid())
+  annonce      AnnonceLegale @relation(fields: [annonceId], references: [id], onDelete: Cascade)
+  annonceId    String
+  siren        String
+  role         String
+  denomination String?
+
+  @@unique([annonceId, siren, role])
+  @@index([siren])
+}
+
+/// Procédure collective reconstituée à partir de ses annonces, dans l'ordre des
+/// faits et non dans celui de leur réception.
+model ProcedureCollective {
+  id        String    @id @default(cuid())
+  siren     String
+  /// Première annonce connue de la procédure.
+  ouverture String
+  ouverteLe DateTime? @db.Date
+
+  phase            String
+  derniereEtapeLe  DateTime  @db.Date
+  derniereAnnonce  String
+  tribunal         String?
+  enCours          Boolean
+  /// Faux si une étape manque : on ne publie alors que des faits datés.
+  suiviComplet     Boolean   @default(true)
+  declarationAvant DateTime? @db.Date
+  etapes           Json
+  professionnels   Json?
+  calculeLe        DateTime  @default(now())
+
+  @@unique([siren, ouverture])
+  @@index([siren])
+}
+
+// ── Comptes ──────────────────────────────────────────────────────────────────
+
+enum PerimetreComptes {
+  SOCIAL
+  CONSOLIDE
+}
+
+enum TypeBilan {
+  COMPLET
+  SIMPLIFIE
+  CONSOLIDE
+  BANQUE
+  ASSURANCE
+  INCONNU
+}
+
+enum ConfidentialiteComptes {
+  PUBLIC
+  /// Le bilan est public, pas le compte de résultat.
+  RESULTAT_CONFIDENTIEL
+  CONFIDENTIEL
+  INCONNUE
+}
+
+/// Un exercice, pour un périmètre. Comptes sociaux et consolidés d'une même
+/// année sont deux lignes : ils ne décrivent pas la même chose.
+///
+/// Tous les montants sont en unités de la devise, jamais en milliers.
+model ExerciceComptable {
+  id          String           @id @default(cuid())
+  siren       String
+  dateCloture DateTime         @db.Date
+  perimetre   PerimetreComptes
+  typeBilan   TypeBilan        @default(INCONNU)
+  dureeMois   Int?
+  devise      String           @default("EUR")
+
+  confidentialite ConfidentialiteComptes @default(INCONNUE)
+
+  /// Dépôt au registre et parution au BODACC : deux dates, deux sources.
+  depotLe        DateTime? @db.Date
+  publicationLe  DateTime? @db.Date
+  depotReference String?
+  depotUrl       String?
+  depotAnnule    Boolean   @default(false)
+
+  chiffreAffaires      Decimal? @db.Decimal(20, 2)
+  margeBrute           Decimal? @db.Decimal(20, 2)
+  ebe                  Decimal? @db.Decimal(20, 2)
+  resultatExploitation Decimal? @db.Decimal(20, 2)
+  resultatNet          Decimal? @db.Decimal(20, 2)
+  totalBilan           Decimal? @db.Decimal(20, 2)
+  capitauxPropres      Decimal? @db.Decimal(20, 2)
+  tresorerie           Decimal? @db.Decimal(20, 2)
+  stocks               Decimal? @db.Decimal(20, 2)
+  creancesClients      Decimal? @db.Decimal(20, 2)
+  dettesFinancieres    Decimal? @db.Decimal(20, 2)
+  dettesFournisseurs   Decimal? @db.Decimal(20, 2)
+  bfr                  Decimal? @db.Decimal(20, 2)
+  caf                  Decimal? @db.Decimal(20, 2)
+  /// Ratios publiés tels quels par la source, séparés des données de bilan.
+  ratios               Json?
+
+  sourceMontants String?
+  montantsRef    String?
+  montantsLe     DateTime?
+  /// Monte d'un cran à chaque correction reçue.
+  version        Int       @default(1)
+
+  lotDepotId    String?
+  lotMontantsId String?
+  collecteLe    DateTime @default(now())
+  verifieLe     DateTime @default(now())
+
+  @@unique([siren, dateCloture, perimetre])
+  @@index([depotReference])
+  @@index([perimetre, dateCloture])
+}
+
+/// Médiane et quartiles d'un groupe comparable, avec les valeurs voisines de
+/// chaque rang : elles suffisent à retirer exactement la société comparée de
+/// son propre groupe, sans relire le groupe entier.
+model ComparaisonSecteur {
+  groupe     String
+  indicateur String
+  effectif   Int
+  /// Trois tableaux de valeurs voisines, un par quartile.
+  voisines   Json
+  libelle    String
+  filtres    Json
+  calculeLe  DateTime @default(now())
+
+  @@id([groupe, indicateur])
+}
+
+// ── Sites professionnels, documents, contacts ────────────────────────────────
+
+/// Un hôte à visiter, avec ses propres limites.
+model DomaineWeb {
+  domaine    String   @id
+  origine    String
+  /// Faux tant que rien ne prouve à qui est ce site.
+  verifie    Boolean  @default(false)
+  urlFinale  String?
+  statutHttp Int?
+  https      Boolean?
+  robotsEtat String?
+
+  delaiMs      Int @default(3000)
+  maxDocuments Int @default(12)
+  profondeur   Int @default(2)
+
+  dernierPassageLe  DateTime?
+  prochainPassageLe DateTime?
+  priorite          Int       @default(50)
+  echecs            Int       @default(0)
+  suspenduJusquau   DateTime?
+  motifSuspension   String?
+  creeLe            DateTime  @default(now())
+
+  @@index([prochainPassageLe, priorite])
+}
+
+enum TypeDocument {
+  ACCUEIL
+  MENTIONS_LEGALES
+  CONTACT
+  CGV
+  LIVRAISON
+  RETOURS
+  GARANTIE
+  RESILIATION
+  PAIEMENT
+  MEDIATION
+  AIDE
+  AUTRE
+}
+
+/// Une version d'un document public. Le texte n'est pas conservé : l'empreinte
+/// suffit à savoir s'il a changé, et l'adresse à le relire.
+model DocumentPublic {
+  id            String        @id @default(cuid())
+  domaine       String
+  url           String
+  type          TypeDocument
+  destinataires Destinataires @default(INCONNU)
+  format        String        @default("html")
+  titre         String?
+  /// Date que le document se donne à lui-même.
+  versionDu     DateTime?     @db.Date
+  empreinte     String
+  octets        Int           @default(0)
+  etag          String?
+  modifieLeHttp String?
+  statutHttp    Int           @default(200)
+  lisible       Boolean       @default(true)
+  motif         String?
+
+  premierVuLe DateTime  @default(now())
+  verifieLe   DateTime  @default(now())
+  remplaceLe  DateTime?
+  lotId       String?
+
+  @@unique([url, empreinte])
+  @@index([domaine, type])
+}
+
+enum TypeCanal {
+  FORMULAIRE
+  EMAIL
+  TELEPHONE
+  ADRESSE_RECLAMATION
+  ADRESSE_RETOUR
+  ESPACE_CLIENT
+  SUIVI
+  RESILIATION
+  PAGE_AIDE
+}
+
+/// Un moyen de joindre le bon interlocuteur, pour un service et un public
+/// précis, avec la phrase qui le prouve.
+model CanalContact {
+  id            String        @id @default(cuid())
+  domaine       String
+  /// Le professionnel qui répond derrière ce canal, quand il est établi.
+  siren         String?
+  /// « vente », « montage », « abonnement »… tel que le site distingue ses services.
+  service       String        @default("vente")
+  destinataires Destinataires @default(PARTICULIERS)
+  type          TypeCanal
+  motifs        String[]
+  valeur        String
+  libelle       String?
+  horaires      String?
+  cout          String?
+  justificatifs String[]
+  piecesJointes String?
+  etapes        String[]
+  delaiAnnonce  String?
+
+  documentId String?
+  urlSource  String
+  preuve     String
+  versionDu  DateTime? @db.Date
+  extracteur String
+
+  etat       EtatFait     @default(CONNU)
+  controle   ControleFait @default(AUTOMATIQUE)
+  collecteLe DateTime     @default(now())
+  verifieLe  DateTime     @default(now())
+  /// Au-delà, le contact n'est plus recommandé tant qu'il n'est pas revérifié.
+  echeanceLe DateTime
+  remplaceLe DateTime?
+  lotId      String?
+
+  @@unique([domaine, service, destinataires, type, valeur])
+  @@index([siren])
+  @@index([echeanceLe])
+}
+
+/// Ce que les conditions d'un site annoncent, version par version. Des règles
+/// courtes et localisées ; jamais la copie du texte.
+model VersionCgv {
+  id            String        @id @default(cuid())
+  domaine       String
+  siren         String?
+  destinataires Destinataires
+  versionDu     DateTime?     @db.Date
+  documentId    String?
+  url           String
+  empreinte     String
+  /// { cle, valeur, portee, preuve } : chaque règle avec son extrait.
+  regles        Json
+  extracteur    String
+  etat          EtatFait      @default(CONNU)
+  controle      ControleFait  @default(AUTOMATIQUE)
+  collecteLe    DateTime      @default(now())
+  verifieLe     DateTime      @default(now())
+  remplaceLe    DateTime?
+  lotId         String?
+
+  @@unique([domaine, destinataires, empreinte])
+  @@index([siren])
+}
+
+/// Médiateur désigné par le professionnel lui-même. Jamais déduit du secteur.
+model DesignationMediateur {
+  id            String        @id @default(cuid())
+  domaine       String        @default("")
+  siren         String        @default("")
+  destinataires Destinataires @default(PARTICULIERS)
+  nomCite       String
+  urlCitee      String?
+  adresseCitee  String?
+  mediateurId   String?
+  /// Le nom cité figure-t-il sur la liste officielle, et vérifié quand.
+  referenceLe   DateTime?
+  etat          EtatRelation  @default(A_CONTROLER)
+
+  documentId String?
+  urlSource  String?
+  preuve     String?
+  versionDu  DateTime? @db.Date
+  extracteur String
+  collecteLe DateTime  @default(now())
+  verifieLe  DateTime  @default(now())
+  remplaceLe DateTime?
+  lotId      String?
+
+  @@unique([domaine, siren, destinataires, nomCite])
+  @@index([siren])
+}
+
+// ── Sources sectorielles ─────────────────────────────────────────────────────
+
+/// Qualification RGE d'un établissement, pour un domaine de travaux et une
+/// période. C'est la date du devis qui compte, donc l'historique est gardé.
+model Qualification {
+  id         String   @id @default(cuid())
+  siren      String
+  siret      String
+  organisme  String
+  code       String
+  nom        String
+  domaine    String
+  du         DateTime @db.Date
+  au         DateTime @db.Date
+  url        String?
+  etat       EtatFait @default(CONNU)
+  collecteLe DateTime @default(now())
+  verifieLe  DateTime @default(now())
+  lotId      String?
+
+  @@unique([siret, organisme, code, domaine, du])
+  @@index([siren])
+}
+
+model RappelProduit {
+  reference     String    @id
+  libelle       String
+  marque        String?
+  modeles       String?
+  categorie     String?
+  gtins         String[]
+  lots          String[]
+  distributeurs String?
+  motif         String?
+  risques       String?
+  consigne      String?
+  publieLe      DateTime? @db.Date
+  finLe         DateTime? @db.Date
+  url           String?
+  etat          EtatFait  @default(CONNU)
+  collecteLe    DateTime  @default(now())
+  verifieLe     DateTime  @default(now())
+  lotId         String?
+
+  liens RappelEntreprise[]
+}
+
+/// Rattachement démontré d'un rappel à une société. Une marque commune ne
+/// suffit pas : sans preuve, la ligne attend un contrôle et ne paraît pas.
+model RappelEntreprise {
+  rappel    RappelProduit @relation(fields: [rappelRef], references: [reference], onDelete: Cascade)
+  rappelRef String
+  siren     String
+  role      String
+  etat      EtatRelation  @default(A_CONTROLER)
+  preuve    String?
+  creeLe    DateTime      @default(now())
+
+  @@id([rappelRef, siren, role])
+  @@index([siren])
+}
+
+/// Décision publiée par une administration. Rien ne paraît sans validation.
+model DecisionAdministrative {
+  id            String       @id
+  source        String
+  type          String
+  entiteCitee   String
+  siren         String?
+  rapprochement EtatRelation @default(A_CONTROLER)
+  objet         String
+  portee        String?
+  dateDecision  DateTime?    @db.Date
+  publieeLe     DateTime?    @db.Date
+  /// Fin de la publication officielle : au-delà, nous retirons aussi.
+  finLe         DateTime?    @db.Date
+  suites        String?
+  url           String
+  controle      ControleFait @default(EN_ATTENTE)
+  collecteLe    DateTime     @default(now())
+  verifieLe     DateTime     @default(now())
+  lotId         String?
+
+  @@index([siren])
+  @@index([controle])
+}
+
+/// Tendances générales issues de données anonymes. Aucun SIREN, par conception.
+model IndicateurAgrege {
+  source     String
+  cle        String
+  periode    String
+  valeur     Decimal  @db.Decimal(20, 4)
+  effectif   Int?
+  unite      String
+  lotId      String?
+  collecteLe DateTime @default(now())
+
+  @@id([source, cle, periode])
+}
+
+/// Couples de codes observés dans les fichiers officiels à double codification.
+/// Un ancien code peut en donner plusieurs : on garde les effectifs, pas un choix.
+model CorrespondanceNaf {
+  ancien    String
+  nouveau   String
+  effectif  Int
+  millesime String
+  calculeLe DateTime @default(now())
+
+  @@id([ancien, nouveau])
+  @@index([nouveau])
+}
+
+/// Succession entre deux établissements. Ce n'est pas une cession de société.
+model SuccessionEtablissement {
+  siretPrecedent String
+  siretSuivant   String
+  date           DateTime @db.Date
+  transfertSiege Boolean  @default(false)
+  continuite     Boolean  @default(false)
+  lotId          String?
+  collecteLe     DateTime @default(now())
+
+  @@id([siretPrecedent, siretSuivant, date])
+  @@index([siretSuivant])
+}
+
+// ── Publication : une seule décision, lue par toutes les surfaces ────────────
+
+enum TypeFiche {
+  ENTREPRISE
+  BOUTIQUE
+  ANNUAIRE
+}
+
+enum EtatPublication {
+  /// Répond 200, proposée aux moteurs.
+  INDEXABLE
+  /// Répond 200, `noindex` explorable, en file d'enrichissement.
+  CONSULTABLE
+  /// Répond 410 : la fiche a existé et ne doit plus paraître.
+  RETIREE
+}
+
+/// La décision en vigueur pour une page, et ce qu'il faut pour la relier.
+///
+/// Une société absente de cette table n'est pas exclue : elle est consultable,
+/// calculée à la volée depuis son identité, et attend d'être enrichie.
+model FichePublique {
+  type   TypeFiche
+  /// SIREN, domaine de boutique, ou chemin d'une page d'annuaire.
+  cle    String
+  chemin String    @unique
+
+  etat             EtatPublication
+  indexable        Boolean         @default(false)
+  dansAnnuaire     Boolean         @default(false)
+  dansPlan         Boolean         @default(false)
+  motifs           String[]
+  /// Les services concrets rendus par la page.
+  services         String[]
+  /// Sources sans lesquelles la fiche ne serait plus éligible.
+  sourcesDecisives String[]
+  /// Fin du sursis accordé quand une collecte manque.
+  sursisJusquau    DateTime?
+
+  libelle            String
+  libelleTri         String
+  commune            String?
+  secteur            String    @default("autre")
+  departement        String    @default("")
+  communeSlug        String    @default("")
+  famille            String    @default("")
+  resume             String?
+  /// Position sur l'anneau du maillage : stable, calculée depuis la clé.
+  anneau             Int
+  /// Partition du plan de site : stable, calculée depuis la clé.
+  partition          Int
+  /// Vrai si une démarche a été vérifiée chez ce professionnel.
+  demarche           Boolean   @default(false)
+  demarcheVerifieeLe DateTime?
+  /// Effectifs d'une page d'annuaire.
+  recensees          Int?
+  proposees          Int?
+
+  versionId             String?
+  numero                Int       @default(1)
+  /// Empreinte du contenu utile. Le reste (liens voisins, dates de contrôle)
+  /// peut changer sans que la page soit « modifiée ».
+  empreinte             String
+  /// Dernier changement utile de la page. Seule date écrite dans le plan de site.
+  modifieeLe            DateTime
+  premiereEligibiliteLe DateTime?
+  decideeLe             DateTime  @default(now())
+  politique             String    @default("services")
+
+  @@id([type, cle])
+  @@index([type, indexable, secteur, departement, communeSlug, libelleTri, cle])
+  @@index([type, indexable, secteur, departement, anneau])
+  @@index([type, demarche, secteur, anneau])
+  @@index([type, dansPlan, partition, cle])
+  @@index([demarcheVerifieeLe])
+  @@index([versionId])
+}
+
+/// Contenu public préparé. La page ne lit que cela.
+model VersionFiche {
+  id            String    @id @default(cuid())
+  type          TypeFiche
+  cle           String
+  numero        Int
+  contenu       Json
+  empreinte     String
+  decision      Json
+  publicationId String?
+  creeLe        DateTime  @default(now())
+
+  @@unique([type, cle, numero])
+  @@index([publicationId])
+}
+
+enum EtatPublicationLot {
+  PREPAREE
+  /// Variation anormale : attend un accord explicite.
+  BLOQUEE
+  ACTIVE
+  ANNULEE
+}
+
+/// Activation d'un ensemble de versions, en une fois, réversible en une fois.
+model Publication {
+  id        String             @id @default(cuid())
+  etat      EtatPublicationLot @default(PREPAREE)
+  raison    String
+  politique String
+  fiches    Int                @default(0)
+  modifiees Int                @default(0)
+  entrees   Int                @default(0)
+  sorties   Int                @default(0)
+  retraits  Int                @default(0)
+  motifs    Json?
+  creeLe    DateTime           @default(now())
+  activeeLe DateTime?
+  annuleeLe DateTime?
+
+  @@index([etat, creeLe])
+}
+
+/// Listes courtes de l'accueil et des secteurs, calculées à l'avance.
+model SelectionFiches {
+  nom       String
+  rang      Int
+  chemin    String
+  libelle   String
+  detail    String?
+  valeur    Int?
+  calculeLe DateTime @default(now())
+
+  @@id([nom, rang])
+}
+
+/// Consultations réelles par jour. Remplace l'incrément sur la fiche, qui
+/// passait pour une mise à jour de l'entreprise.
+model ConsultationJour {
+  type   TypeFiche
+  cle    String
+  jour   DateTime  @db.Date
+  nombre Int       @default(0)
+
+  @@id([type, cle, jour])
+  @@index([jour])
+}
+
+// ── Plan de site ─────────────────────────────────────────────────────────────
+
+enum EtatJeuPlan {
+  PREPARE
+  ACTIF
+  ARCHIVE
+  REFUSE
+}
+
+/// Un ensemble cohérent de fichiers. L'index ne change qu'une fois tous les
+/// enfants validés, et l'ensemble précédent reste restaurable.
+model JeuPlan {
+  id        String      @id @default(cuid())
+  etat      EtatJeuPlan @default(PREPARE)
+  fichiers  Int         @default(0)
+  adresses  Int         @default(0)
+  octets    BigInt      @default(0)
+  controles Json?
+  creeLe    DateTime    @default(now())
+  activeLe  DateTime?
+
+  contenus FichierPlan[]
+}
+
+model FichierPlan {
+  jeu       JeuPlan   @relation(fields: [jeuId], references: [id], onDelete: Cascade)
+  jeuId     String
+  nom       String
+  adresses  Int
+  octets    Int
+  /// Plus récente des dates utiles contenues.
+  modifieLe DateTime?
+  empreinte String
+  /// XML compressé.
+  contenu   Bytes
+
+  @@id([jeuId, nom])
+}
+
+// ── Contrôle humain ──────────────────────────────────────────────────────────
+
+enum EtatVerification {
+  OUVERTE
+  VALIDEE
+  REFUSEE
+  CORRIGEE
+  EXPIREE
+}
+
+/// File de vérification : un fait litigieux, ses sources côte à côte, et la
+/// décision prise.
+model Verification {
+  id             String    @id @default(cuid())
+  type           String
+  sujetType      TypeSujet
+  sujetCle       String
+  champ          String    @default("")
+  /// Pourquoi la machine n'a pas tranché.
+  cause          String
+  /// [{ source, valeur, url, preuve, date }]
+  sources        Json
+  valeurActuelle Json?
+  valeurProposee Json?
+  /// Table et identifiant de la ligne en attente.
+  cible          String?
+  cibleId        String?
+
+  etat       EtatVerification @default(OUVERTE)
+  priorite   Int              @default(50)
+  reexamenLe DateTime?
+  decision   String?
+  traiteLe   DateTime?
+  traitePar  String?
+  creeLe     DateTime         @default(now())
+
+  @@unique([type, sujetType, sujetCle, champ, cibleId])
+  @@index([etat, priorite, creeLe])
+}
+
+// ── Mesure d'impact ──────────────────────────────────────────────────────────
+
+/// Groupe attribué à une fiche pour la durée d'un essai. Figé avant le départ,
+/// et jamais dépendant du visiteur.
+model AffectationEssai {
+  essai  String
+  type   TypeFiche
+  cle    String
+  groupe String
+  grappe String
+  strate String
+  panel  Boolean   @default(false)
+  graine String
+  figeLe DateTime  @default(now())
+
+  @@id([essai, type, cle])
+  @@index([essai, groupe])
+}
+
+/// Un contrôle d'indexation, à sa vraie date. Rien n'est déduit : ce qui n'a
+/// pas été observé reste inconnu.
+model MesureIndexation {
+  id        String   @id @default(cuid())
+  essai     String?
+  jalon     String?
+  chemin    String
+  mesureeLe DateTime
+  origine   String
+
+  verdict         String?
+  couverture      String?
+  googleCanonical String?
+  userCanonical   String?
+  lastCrawlTime   DateTime?
+  pageFetchState  String?
+  robotsTxtState  String?
+  indexingState   String?
+
+  @@unique([chemin, mesureeLe, origine])
+  @@index([essai, jalon])
+}
+
+/// Performances de recherche importées, par page et par jour.
+model MesureRecherche {
+  chemin      String
+  jour        DateTime @db.Date
+  impressions Int
+  clics       Int
+  position    Float?
+
+  @@id([chemin, jour])
+  @@index([jour])
+}
+
+/// Événements internes comptés, sans aucun contenu ni identité.
+model EvenementAgrege {
+  jour    DateTime @db.Date
+  nom     String
+  famille String   @default("")
+  groupe  String   @default("")
+  nombre  Int      @default(0)
+
+  @@id([jour, nom, famille, groupe])
 }
