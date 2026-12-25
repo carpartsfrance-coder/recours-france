@@ -115,7 +115,7 @@ export default async function Contact({
                   Retrouver et supprimer mon signalement
                 </Link>
                 <Link href="/methodologie" style={{ fontSize: 13.5 }}>
-                  Méthodologie et calcul des indices
+                  D’où viennent les informations d’une fiche
                 </Link>
                 <Link href="/entreprises" style={{ fontSize: 13.5 }}>
                   Signaler une erreur sur une fiche

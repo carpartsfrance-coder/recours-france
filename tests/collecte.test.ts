@@ -221,6 +221,18 @@ describe("Sirene", () => {
     assert.deepEqual([apres.nombreEtablissements, apres.communeSlug], [2, "aix-en-provence"]);
   });
 
+  test("un siège à l’étranger : sa ville et son pays, sans département resté de l’ancien siège", async () => {
+    await importer(base.prisma, uniteLegales, unites(serie(1, 2)));
+    await importer(base.prisma, etablissements, csv(fichier(), COLONNES_ETABLISSEMENTS, [etablissement(1, "00011"), etablissement(2, "00011")]));
+    const ailleurs = { codePostalEtablissement: "", libelleCommuneEtablissement: "", codeCommuneEtablissement: "", numeroVoieEtablissement: "", typeVoieEtablissement: "", libelleVoieEtablissement: "HOLLYHILL INDUSTRIAL ESTATE", dateDernierTraitementEtablissement: "2026-09-01T00:00:00" };
+    await importer(base.prisma, etablissementsJour, csv(fichier(), [...COLONNES_ETABLISSEMENTS, "libelleCommuneEtrangerEtablissement", "libellePaysEtrangerEtablissement"], [
+      etablissement(1, "00029", { ...ailleurs, libelleCommuneEtrangerEtablissement: "CORK", libellePaysEtrangerEtablissement: "IRLANDE" }),
+      etablissement(2, "00029", { ...ailleurs, libelleCommuneEtrangerEtablissement: "LUXEMBOURG", libellePaysEtrangerEtablissement: "LUXEMBOURG" }),
+    ]));
+    const lieux = await base.prisma.entreprise.findMany({ where: { siren: { in: [siren(1), siren(2)] } }, orderBy: { siren: "asc" }, select: { adresseSiege: true, commune: true, codePostal: true, communeSlug: true, departement: true } });
+    assert.deepEqual(lieux.map((l) => Object.values(l)), [["HOLLYHILL INDUSTRIAL ESTATE", "CORK (IRLANDE)", null, null, null], ["HOLLYHILL INDUSTRIAL ESTATE", "LUXEMBOURG", null, null, null]]);
+  });
+
   test("départements : Corse, outre-mer, zéro de tête", () => {
     assert.deepEqual([departementDe("2A004"), departementDe("2B033"), departementDe("97411"), departementDe("01004"), departementDe("", "06000"), departementDe("", "20000"), departementDe("", "")], ["2A", "2B", "974", "01", "06", null, null]);
   });

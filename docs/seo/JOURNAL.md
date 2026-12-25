@@ -26,7 +26,8 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] Chaîne de la nuit : collecte, robot, fiches, cache, compteurs, plan de site (`npm run nuit`)
 - [x] P2 : autres sources (médiateurs, RGE, RappelConso, registre national, SignalConso, DGCCRF, anciens noms, NAF 2025)
 - [x] Matrice des champs : source, rythme, couverture, place à l'écran ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.md), `npm run mesure:champs`)
-- [ ] P2 : administration (file de vérification), mesure d'impact
+- [x] P2 : administration : vérifications, atelier d'une fiche, données et publication (`/admin/verifications`, `/admin/fiches`, `/admin/donnees`)
+- [ ] P2 : mesure d'impact
 - [ ] Tests bloquants, démonstration, charge, captures
 - [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`, `docs/seo/PROTOCOLE.md`)
 
@@ -53,6 +54,10 @@ référence ; les cases ci-dessous suivent son ordre.
 | 25 déc. | Un ancien nom est gardé dix ans, et compte cinq ans pour proposer la fiche à Google | au-delà, plus aucune facture ne se conteste |
 | 25 déc. | Une holding n'est ni une banque, ni un prestataire | son code d'activité la rangeait chez les banques |
 | 25 déc. | L'ancien code NAF n'est jamais deviné après janvier 2027 | la table de passage s'apprend du dernier stock à double codification |
+| 25 déc. | Une décision humaine n'est défaite ni par le robot ni par un import ; si la source change vraiment, la question revient | c'est la demande du cahier des charges |
+| 25 déc. | Un masque vaut sur la société, ses sites, la recherche et les courriers | sinon la donnée retirée d'une page reparaît sur l'autre |
+| 25 déc. | Une page gardée ne sert plus au-delà de vingt-quatre heures (`expireTime`) | une fiche peu lue montrait à Google l'état de la visite précédente |
+| 25 déc. | Une ville absente n'exclut pas une fiche qui rend service | bien des vendeurs en ligne ont leur siège à l'étranger |
 | 25 déc. | Un fichier complet plus ancien que celui en place est refusé (`--forcer` pour passer outre) | un rejeu ne doit pas ramener des fermetures annulées |
 
 ## Ce qui a été vérifié
@@ -74,6 +79,24 @@ référence ; les cases ci-dessous suivent son ordre.
 | SignalConso, DGCCRF | 6 | idem |
 | NAF 2025, anciens noms, numéros en double | 12 | idem |
 | Matrice des champs | 7 | idem |
+| Décisions humaines, administration, masques | 34 | idem |
+| Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
+
+**Avant et après, sur le même stock** (7 053 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
+de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)) :
+
+| | Avant | Après |
+|---|---:|---:|
+| Sociétés à proposer à Google, atteintes par un lien | 104 sur 285 (36,5 %) | 283 sur 283 (100 %) |
+| Boutiques à proposer, atteintes | 40 sur 194 (20,6 %) | 146 sur 146 (100 %) |
+| Adresses du plan de site atteintes aussi par un lien | 577 sur 911 | 866 sur 866 |
+| Clics depuis l'accueil, société (moitié / 95 % / au plus) | 4 / 5 / 5 | 3 / 4 / 4 |
+| Pages de liste en `noindex` | 518 sur 930 | 176 sur 594 |
+| Numéros de page hors bornes servis en 200 | oui | aucun sur 1 548 essayés |
+
+Les 48 boutiques en moins sont des sites de mairies, d'écoles ou de sociétés civiles : elles restent consultables. Sans
+nouvelle donnée, 410 des 429 fiches proposées ne le restent que 180 jours, le temps d'être complétées : la collecte est
+donc la condition de tout le reste.
 
 Parcours complet du site d'essai par les seuls liens HTML, sans JavaScript (120 053 sociétés fictives, 18 minutes) :
 38 751 pages ouvertes, aucun lien cassé ; 27 491 sociétés et 1 891 boutiques à proposer à Google, **toutes atteintes**,

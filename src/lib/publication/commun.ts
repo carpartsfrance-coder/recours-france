@@ -93,12 +93,11 @@ export function mediateurDes(designations: Designation[], maintenant: Date, repl
   return r.mediateur || r.contradiction ? r : { mediateur: repli, contradiction: false };
 }
 
-const MEDIATEUR_INCERTAIN = "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.";
-/** Une question d'administration ne regarde pas le lecteur, sauf si elle change ce qu'il doit faire. */
+/** Une question d'administration ne regarde pas le lecteur, sauf si elle change ce qu'il doit faire. Le bloc « Médiateur » dit déjà quand le site en cite plusieurs. */
 const MESSAGES_CONTROLE: Partial<Record<string, string>> = {
   CHANGEMENT_EXPLOITANT: "Le site déclare depuis peu une autre société. Nous vérifions avant de modifier cette fiche : fiez-vous au SIREN écrit sur votre facture.",
   RATTACHEMENT_SITE: "Nous vérifions quelle société vend sur ce site. D’ici là, fiez-vous au SIREN écrit sur votre facture.",
-  MEDIATEUR_INCONNU: MEDIATEUR_INCERTAIN, MEDIATEUR_CONTRADICTOIRE: MEDIATEUR_INCERTAIN,
+  MEDIATEUR_INCONNU: "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.",
 } satisfies Partial<Record<TypeDeQuestion, string>>;
 export const messagesEnControle = (questions: EnControle[]): string[] => [...new Set(questions.flatMap((q) => MESSAGES_CONTROLE[q.type] ?? []))];
 

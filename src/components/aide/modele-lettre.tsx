@@ -26,7 +26,7 @@ export function ModeleLettre({
     <figure className="rf-modele">
       <figcaption className="rf-modele__tete">
         <span>{intitule}</span>
-        <CopierTexte texte={texte} />
+        <div style={{ flex: "none" }}><CopierTexte texte={texte} /></div>
       </figcaption>
       <pre className="rf-modele__corps">{texte}</pre>
       {note ? <p className="rf-modele__note">{note}</p> : null}

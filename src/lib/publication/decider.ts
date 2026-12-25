@@ -14,7 +14,7 @@ import { aDesMontants } from "../analyse/finances";
 import { absolu } from "../adresse";
 import { ajouterJours, ecartJours, jourLong, versJour, type Jour } from "../dates";
 import { boutiqueIndexable, ficheIndexable } from "../indexation";
-import { LIBELLES_FAMILLE, vendAuxParticuliers, type Famille } from "../referentiels/familles";
+import { vendAuxParticuliers, type Famille } from "../referentiels/familles";
 import { memeNom, partitionDe, PARTITIONS } from "./commun";
 import { ancienNomUtile, recente } from "./composer-entreprise";
 import type { ContenuBoutique, ContenuEntreprise, FicheComposee } from "./types";
@@ -52,7 +52,7 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   inconnue: "Aucune entreprise ne porte ce numéro",
   indisponible: "Base de données momentanément injoignable",
   alias: "Ancienne adresse : renvoi définitif vers la bonne",
-  "identite-incomplete": "Nom, activité ou commune manquants",
+  "identite-incomplete": "Nom ou SIREN manquant",
   "sans-clientele": "Ne vend pas à des particuliers",
   "pas-une-boutique": "Site institutionnel ou associatif, sans vente",
   "site-eteint": "Site sans activité depuis plus de trois ans",
@@ -189,7 +189,8 @@ function refusDefinitif(c: ContenuEntreprise | ContenuBoutique, aujourdhui: Jour
   }
   const i = c.identite;
   if (c.autreNumero?.active && !i.active) return "numero-double";
-  return c.nom.length < 2 || !/^\d{9}$/.test(i.siren) || !(i.activite ?? LIBELLES_FAMILLE[c.famille]) || !(i.commune || i.adresseMasquee) ? "identite-incomplete" : null;
+  // Une ville absente n'est pas un doute sur l'identité : bien des vendeurs en ligne ont leur siège à l'étranger.
+  return c.nom.length < 2 || !/^\d{9}$/.test(i.siren) ? "identite-incomplete" : null;
 }
 
 /** La règle du 30 septembre 2026, rejouée telle quelle. */

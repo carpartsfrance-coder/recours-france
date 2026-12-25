@@ -1526,7 +1526,7 @@ button {
   font-size: 13px;
   line-height: 1.7;
 }
-.rf-pied .rf-logo + .rf-pied__texte {
+.rf-pied img + .rf-pied__texte {
   margin-top: 14px;
 }
 .rf-pied__barre {
@@ -5937,7 +5937,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-etats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .rff-ligne { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--f-texte); }
 .rff-ligne > span:not(:last-child)::after { content: "·"; margin: 0 8px; color: var(--f-mention); }
-.rff-bloc { white-space: nowrap; }
+.rff-bloc, .rff-ligne > span:first-child { white-space: nowrap; }
 .rff-ligne strong { font-weight: 650; color: var(--f-encre); font-variant-numeric: tabular-nums; }
 .rff-ligne .rfe-copier { vertical-align: -3px; }
 .rff-officiel { margin-top: 6px; font-size: 15px; color: var(--f-second); }
@@ -5977,7 +5977,8 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-evenement > div { min-width: 0; }
 .rff-evenement p:not(.rff-source) { max-width: 82ch; color: var(--f-texte); }
 .rff-evenement .rff-evenement__t { font-size: 17px; font-weight: 700; color: var(--f-titre); }
-.rff-evenement__t time { font-size: 14px; font-weight: 500; color: var(--f-second); white-space: nowrap; margin-left: 6px; }
+.rff-evenement__t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.rff-evenement__t time { font-size: 14px; font-weight: 500; color: var(--f-second); white-space: nowrap; }
 .rff-evenement .rff-evenement__c { margin-top: 4px; font-weight: 600; color: var(--f-encre); }
 .rff-evenement__pied { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; margin-top: 8px; font-size: 14.5px; font-weight: 600; }
 .rff-evenement--grave .rff-source { color: #6B5432; }

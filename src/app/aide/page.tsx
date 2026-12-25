@@ -167,7 +167,7 @@ export default function Aide() {
                   Vos droits de consommateur
                 </Link>
                 <Link href="/methodologie" style={{ fontSize: 13.5 }}>
-                  Méthodologie et calcul des indices
+                  D’où viennent les informations d’une fiche
                 </Link>
                 <Link href="/charte-de-moderation" style={{ fontSize: 13.5 }}>
                   Charte de modération

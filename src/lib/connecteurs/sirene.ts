@@ -16,7 +16,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { jourValide } from "../dates";
 import { lever, retirer } from "../faits/retraits";
-import { slugEntreprise } from "../format";
+import { slugEntreprise, villeEtrangere } from "../format";
 import type { Brut } from "../collecte/fichiers";
 import { A_DES_FAITS, NON_RETIREE, fusionner, toucherPlusieurs, type Tx } from "../collecte/fusion";
 import type { Compteur, Connecteur, ContexteLot } from "../collecte/import";
@@ -311,7 +311,10 @@ export const etablissements: Connecteur<EtablissementSirene> = {
     if (!SIREN.test(siren)) return { rejet: motifSiren(siren) };
     if (!/^\d{14}$/.test(siret) || !siret.startsWith(siren)) return { rejet: "SIRET invalide ou étranger au SIREN" };
     const oppose = b.v("statutDiffusionEtablissement").toUpperCase() === "P";
-    const [cp, commune] = [vide(b.v("codePostalEtablissement")), vide(b.v("libelleCommuneEtablissement"))];
+    const cp = vide(b.v("codePostalEtablissement"));
+    // Hors de France, la ville et le pays sont dans deux autres colonnes. Le lieu n'a alors ni département ni page de commune.
+    const francaise = vide(b.v("libelleCommuneEtablissement"));
+    const commune = francaise ?? villeEtrangere(vide(b.v("libelleCommuneEtrangerEtablissement")), vide(b.v("libellePaysEtrangerEtablissement")));
     const voie = [b.v("numeroVoieEtablissement"), b.v("indiceRepetitionEtablissement"), b.v("typeVoieEtablissement"), b.v("libelleVoieEtablissement")]
       .map(vide).filter(Boolean).join(" ");
     const actif = b.v("etatAdministratifEtablissement") !== "F";
@@ -323,7 +326,7 @@ export const etablissements: Connecteur<EtablissementSirene> = {
       adresse: oppose ? null : voie || null,
       codePostal: cp,
       commune,
-      communeSlug: commune ? slugCommune(commune) : null,
+      communeSlug: francaise ? slugCommune(francaise) : null,
       departement: departementDe(b.v("codeCommuneEtablissement"), cp ?? ""),
       naf: a.naf, naf25: a.naf25, actif,
       dateCreation: jourValide(b.v("dateCreationEtablissement")),
@@ -379,7 +382,7 @@ async function ecrireSieges(tx: Tx, societes: EtablissementSirene[][], ctx: Cont
   const lignes = societes.map((l) => {
     const siege = l.filter((e) => e.estSiege).sort((a, b) => Number(b.actif) - Number(a.actif) || (b.sireneTraiteLe ?? "").localeCompare(a.sireneTraiteLe ?? ""))[0];
     return {
-      siren: l[0].siren, aSiege: Boolean(siege), siretSiege: siege?.siret ?? null, adresse: siege?.adresse ?? null, codePostal: siege?.codePostal ?? null,
+      siren: l[0].siren, aSiege: Boolean(siege), situe: Boolean(siege?.commune), siretSiege: siege?.siret ?? null, adresse: siege?.adresse ?? null, codePostal: siege?.codePostal ?? null,
       commune: siege?.commune ?? null, communeSlug: siege?.communeSlug ?? null, departement: siege?.departement ?? null, enseigne: siege?.enseignes[0] ?? null,
       // Les nouveautés quotidiennes ne montrent qu'une partie des lieux : compter
       // sur elles ferait passer un réseau de cent magasins à deux.
@@ -391,19 +394,19 @@ async function ecrireSieges(tx: Tx, societes: EtablissementSirene[][], ctx: Cont
     `UPDATE "Entreprise" e SET
        "siretSiege" = CASE WHEN s."aSiege" THEN s."siretSiege" ELSE e."siretSiege" END,
        "adresseSiege" = CASE WHEN s."aSiege" THEN s.adresse ELSE e."adresseSiege" END,
-       "codePostal" = CASE WHEN s."aSiege" THEN coalesce(s."codePostal", e."codePostal") ELSE e."codePostal" END,
-       commune = CASE WHEN s."aSiege" THEN coalesce(s.commune, e.commune) ELSE e.commune END,
-       "communeSlug" = CASE WHEN s."aSiege" THEN coalesce(s."communeSlug", e."communeSlug") ELSE e."communeSlug" END,
-       departement = CASE WHEN s."aSiege" THEN coalesce(s.departement, e.departement) ELSE e.departement END,
+       "codePostal" = CASE WHEN s.situe THEN s."codePostal" ELSE e."codePostal" END,
+       commune = CASE WHEN s.situe THEN s.commune ELSE e.commune END,
+       "communeSlug" = CASE WHEN s.situe THEN s."communeSlug" ELSE e."communeSlug" END,
+       departement = CASE WHEN s.situe THEN s.departement ELSE e.departement END,
        enseigne = coalesce(s.enseigne, e.enseigne),
        "nombreEtablissements" = coalesce(s.total, e."nombreEtablissements"),
        "nombreEtablissementsOuverts" = coalesce(s.ouverts, e."nombreEtablissementsOuverts"),
        "syncSirene" = now(), "majLe" = now()
-     FROM jsonb_to_recordset($1::jsonb) AS s(siren text, "aSiege" boolean, "siretSiege" text, adresse text, "codePostal" text, commune text,
+     FROM jsonb_to_recordset($1::jsonb) AS s(siren text, "aSiege" boolean, situe boolean, "siretSiege" text, adresse text, "codePostal" text, commune text,
        "communeSlug" text, departement text, enseigne text, total int, ouverts int)
      WHERE e.siren = s.siren AND (
-       (s."aSiege" AND (e."siretSiege", e."adresseSiege", e."codePostal", e.commune, e.departement)
-          IS DISTINCT FROM (s."siretSiege", s.adresse, coalesce(s."codePostal", e."codePostal"), coalesce(s.commune, e.commune), coalesce(s.departement, e.departement)))
+       (s."aSiege" AND (e."siretSiege", e."adresseSiege") IS DISTINCT FROM (s."siretSiege", s.adresse))
+       OR (s.situe AND (e."codePostal", e.commune, e.departement) IS DISTINCT FROM (s."codePostal", s.commune, s.departement))
        OR (e.enseigne, e."nombreEtablissements", e."nombreEtablissementsOuverts")
           IS DISTINCT FROM (coalesce(s.enseigne, e.enseigne), coalesce(s.total, e."nombreEtablissements"), coalesce(s.ouverts, e."nombreEtablissementsOuverts")))
      RETURNING e.siren`,

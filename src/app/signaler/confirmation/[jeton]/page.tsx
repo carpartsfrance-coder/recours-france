@@ -424,8 +424,8 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
         <div className="rf-carte" style={{ padding: "22px 24px" }}>
           <div style={{ fontSize: 17, fontWeight: 700 }}>Suivez l’entreprise</div>
           <p className="rf-texte rf-mt-8" style={{ fontSize: 13.5 }}>
-            Recevez une alerte lorsqu’un événement légal est publié sur {nomEntreprise} ou lorsque son indice
-            évolue : dépôt de comptes, changement de siège, procédure collective.
+            Recevez une alerte lorsqu’un événement légal est publié sur {nomEntreprise} : dépôt de comptes,
+            changement de siège, procédure collective.
           </p>
           {entreprise ? (
             <p className="rf-mt-12">

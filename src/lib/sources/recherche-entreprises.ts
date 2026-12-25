@@ -4,6 +4,7 @@
  * état administratif, effectifs, dirigeants, comptes agrégés.
  * https://recherche-entreprises.api.gouv.fr/docs
  */
+import { villeEtrangere } from "../format";
 import { appelJson, dateOuNull, variable} from "./http";
 import { NATURES_JURIDIQUES } from "../referentiels/natures-juridiques";
 import { libelleNaf, rangerActivite, secteurDepuisNaf } from "../referentiels/naf";
@@ -15,6 +16,8 @@ type Siege = {
   adresse?: string | null;
   code_postal?: string | null;
   libelle_commune?: string | null;
+  libelle_commune_etranger?: string | null;
+  libelle_pays_etranger?: string | null;
   departement?: string | null;
   region?: string | null;
   latitude?: string | null;
@@ -187,7 +190,7 @@ export function versEntreprise(r: ResultatRecherche) {
     numeroTva: (Array.isArray(r.tva) ? r.tva[0] : r.tva) ?? null,
     adresseSiege: siege.adresse?.trim() ?? null,
     codePostal: siege.code_postal ?? null,
-    commune: siege.libelle_commune ?? null,
+    commune: siege.libelle_commune ?? villeEtrangere(siege.libelle_commune_etranger ?? null, siege.libelle_pays_etranger ?? null),
     departement: siege.departement ?? null,
     region: siege.region ?? null,
     latitude: siege.latitude ? Number(siege.latitude) : null,
@@ -224,7 +227,7 @@ export function versEtablissements(r: ResultatRecherche) {
       enseigne: e.nom_commercial?.trim() ?? null,
       adresse: e.adresse?.trim() ?? null,
       codePostal: e.code_postal ?? null,
-      commune: e.libelle_commune ?? null,
+      commune: e.libelle_commune ?? villeEtrangere(e.libelle_commune_etranger ?? null, e.libelle_pays_etranger ?? null),
       departement: e.departement ?? null,
       ...activiteDuLieu(e.activite_principale),
       actif: e.etat_administratif !== "F",

@@ -316,7 +316,7 @@ function annuaireDe(c: ContenuEntreprise): Renvoi[] {
   const secteur = libelleSecteur(c.secteur);
   const l: [string | null, string][] = [
     [i.departement && i.commune && i.communeSlug ? cheminCommune(c.secteur, i.departement, i.communeSlug) : null, `${secteur} ${aCommune(i.commune ?? "")}`],
-    [i.departement ? cheminDepartement(c.secteur, i.departement) : null, `${secteur}, ${i.departement ? nomDepartement(i.departement) : ""}`],
+    [i.departement ? cheminDepartement(c.secteur, i.departement) : null, `${secteur}, ${i.departement ? `${nomDepartement(i.departement)} (${i.departement})` : ""}`],
     [cheminSecteur(c.secteur), `${secteur} en France`],
   ];
   return l.flatMap(([href, libelle]) => (href ? [{ href, libelle }] : []));

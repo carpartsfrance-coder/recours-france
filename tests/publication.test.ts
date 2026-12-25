@@ -129,6 +129,18 @@ test("au changement de règle, une fiche déjà sur Google garde sa place 180 jo
   assert.equal(deciderPublication(legacy, SERVICES).etat, "CONSULTABLE");
 });
 
+test("un siège à l’étranger, sans commune française, n’exclut pas une fiche qui rend service", () => {
+  const champs = { adresseSiege: "HOLLYHILL INDUSTRIAL ESTATE", codePostal: null, commune: "CORK (IRLANDE)", communeSlug: null, departement: null };
+  const f = fiche({ canaux: [canal(DOMAINE)] }, champs);
+  assert.deepEqual([deciderPublication(f, SERVICES).etat, E(f).identite.adresse], ["INDEXABLE", "HOLLYHILL INDUSTRIAL ESTATE, CORK (IRLANDE)"]);
+  assert.match(E(f).titre + E(f).description, /Cork \(Irlande\)/);
+  // Une ville perdue de vue ne fait pas sortir d'un coup une fiche déjà sur Google.
+  const sansVille = fiche({}, { commune: null, communeSlug: null, departement: null, codePostal: null, adresseSiege: null });
+  const legacy = { ...sansVille, origine: { ...sansVille.origine, comptes: 1 } };
+  const d = deciderPublication(legacy, { ...SERVICES, precedente: avant(deciderPublication(legacy, ORIGINE), legacy) });
+  assert.deepEqual([d.etat, d.motifs[0]], ["INDEXABLE", "sursis"]);
+});
+
 test("la règle d’origine ne s’élargit pas avec les nouvelles données", () => {
   const riche = fiche({ canaux: [canal(DOMAINE)], exercices: ["2023", "2024", "2025"].map((a) => exercice(`${a}-12-31`, { chiffreAffaires: 1_000_000 })) });
   assert.equal(deciderPublication(riche, ORIGINE).etat, "CONSULTABLE");
