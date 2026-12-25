@@ -1,0 +1,101 @@
+/** La chaîne de la nuit : l'ordre, les pannes isolées, ce qui reste éteint, une seule à la fois. */
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { after, before, beforeEach, test } from "node:test";
+import type { Source } from "../src/lib/connecteurs";
+import { baseNeuve, type BaseEssai } from "./aide/base";
+import { annonce, siren } from "./aide/fichiers";
+
+let base: BaseEssai;
+let nuit: (typeof import("../src/lib/nuit"))["nuit"];
+let taches: typeof import("../src/lib/taches");
+let bodacc: Source;
+let dossier: string;
+const LE = new Date("2026-12-20T03:00:00Z");
+
+before(async () => {
+  base = await baseNeuve();
+  process.env.DATABASE_URL = base.url;
+  for (const v of ["COLLECTE_AUTO", "ROBOT_ACTIF", "SECRET_INTERNE", "ALERTE_EMAIL", "MAIL_REPLY_TO"]) delete process.env[v];
+  process.env.REGLE_INDEXATION = "services";
+  ({ nuit } = await import("../src/lib/nuit"));
+  taches = await import("../src/lib/taches");
+  bodacc = (await import("../src/lib/connecteurs")).SOURCES.bodacc;
+  dossier = await mkdtemp(path.join(os.tmpdir(), "nuit-"));
+});
+after(async () => {
+  const { prisma } = await import("../src/lib/db");
+  await prisma.$disconnect();
+  await base.fermer();
+});
+beforeEach(() => base.prisma.$executeRawUnsafe(`TRUNCATE "Entreprise", "Boutique", "FichePublique", "FicheTouchee", "Lot", "AnnonceLegale", "ProcedureCollective", "ExecutionTache", "VerrouTache", "JeuPlan", "Publication", "PurgeAttente" CASCADE`));
+
+const societe = (n: number) => base.prisma.entreprise.create({ data: { siren: siren(n), slug: `societe-${n}-${siren(n)}`, denomination: `SOCIETE ${n}`, secteur: "travaux", departement: "59", codePostal: "59000", commune: "LILLE", communeSlug: "lille", etatAdministratif: "ACTIVE" } });
+const fichier = async (nom: string, lignes: unknown[]) => { await mkdir(dossier, { recursive: true }); const f = path.join(dossier, nom); await writeFile(f, `${lignes.map((l) => JSON.stringify(l)).join("\n")}\n`); return f; };
+const source = (obtenir: Source["obtenir"]): Source => ({ ...bodacc, obtenir });
+
+test("de la source au plan de site, en une fois", async () => {
+  await societe(1);
+  const f = await fichier("jour.jsonl", [annonce(10, "collective", { n: 1, dateparution: "2026-12-18", jugement: JSON.stringify({ famille: "Jugement d'ouverture", nature: "Jugement d'ouverture de liquidation judiciaire", date: "2026-12-15" }) })]);
+  const dites: string[] = [];
+  const b = await nuit(base.prisma, { maintenant: LE, dossier, choisies: ["bodacc"], sources: { bodacc: source(async () => [{ chemin: f, millesime: "2026-12-20", url: null, attendues: 1, fenetre: null }]) }, dire: (t) => dites.push(t) });
+  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"]], dites.join("\n"));
+  assert.equal(await base.prisma.procedureCollective.count({ where: { siren: siren(1), enCours: true } }), 1);
+  assert.equal((await base.prisma.fichePublique.findFirst({ where: { cle: siren(1) } }))?.etat, "INDEXABLE", "l’annonce du jour a fait naître la fiche");
+  assert.ok((await base.prisma.jeuPlan.findFirst({ where: { etat: "ACTIF" }, include: { contenus: true } }))!.contenus.some((c) => c.nom.includes("entreprises") && c.adresses === 1), "et le plan de site la cite déjà");
+  assert.equal(existsSync(f), false, "le fichier appliqué est effacé");
+  const suivi = await base.prisma.executionTache.findMany({ orderBy: { debutLe: "asc" }, select: { nom: true, statut: true } });
+  assert.deepEqual(suivi.map((s) => `${s.nom} ${s.statut}`), ["collecte SUCCES", "fiches SUCCES", "compteurs SUCCES", "plan SUCCES"]);
+});
+
+test("une source en panne n’arrête ni les autres sources, ni les fiches", async () => {
+  await societe(2);
+  const f = await fichier("bon.jsonl", [annonce(20, "collective", { n: 2, dateparution: "2026-12-18", jugement: JSON.stringify({ nature: "Jugement d'ouverture de liquidation judiciaire" }) })]);
+  const tronque = await fichier("tronque.jsonl", [annonce(21, "dpc", { n: 2 })]);
+  const b = await nuit(base.prisma, {
+    maintenant: LE, dossier, choisies: ["muette", "tronquee", "bodacc", "inconnue"],
+    sources: {
+      muette: source(async () => { throw new Error("la source répond 503"); }),
+      tronquee: { ...source(async () => [{ chemin: tronque, millesime: "2026-12-19", url: null, attendues: 50_000, fenetre: null }]), connecteur: { ...bodacc.connecteur, nom: "tronquee" } as never },
+      bodacc: source(async () => [{ chemin: f, millesime: "2026-12-20", url: null, attendues: 1, fenetre: null }]),
+    },
+  });
+  const collecte = b.etapes[0];
+  assert.equal(collecte.etat, "ECHEC");
+  assert.match(collecte.motif!, /muette : la source répond 503/);
+  assert.match(collecte.motif!, /tronquee : /);
+  assert.match(collecte.motif!, /inconnue : source inconnue/);
+  assert.doesNotMatch(collecte.motif!, /bodacc/);
+  assert.equal(b.aSurveiller.length, 1);
+  assert.ok(existsSync(tronque), "un fichier refusé reste là pour être examiné");
+  assert.equal(await base.prisma.procedureCollective.count(), 1, "la source saine a été lue");
+  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "ETEINTE", "FAITE", "FAITE"]);
+});
+
+test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n’est pas une panne", async () => {
+  const b = await nuit(base.prisma, { maintenant: LE, dossier });
+  assert.deepEqual(b.etapes.filter((e) => e.etat === "ETEINTE").map((e) => e.nom), ["collecte", "robot", "cache"]);
+  const noms = async () => (await taches.etatDesTaches()).map((t) => t.nom);
+  const eteintes = await noms();
+  for (const n of ["collecte", "robot", "cache", "scores"]) assert.ok(!eteintes.includes(n as never), n);
+  assert.ok(eteintes.includes("sync") && eteintes.includes("fiches"));
+  process.env.COLLECTE_AUTO = "bodacc, sirene-unites-jour";
+  process.env.ROBOT_ACTIF = "oui";
+  const allumees = await noms();
+  delete process.env.COLLECTE_AUTO;
+  delete process.env.ROBOT_ACTIF;
+  assert.ok(allumees.includes("collecte") && allumees.includes("robot") && !allumees.includes("sync"), "l’import remplace la synchronisation fiche à fiche");
+});
+
+test("une seule exécution à la fois, et seulement les étapes demandées", async () => {
+  await base.prisma.verrouTache.create({ data: { nom: "nuit", jeton: "autre", expireLe: new Date(Date.now() + 60_000) } });
+  assert.equal((await nuit(base.prisma, { dossier })).occupee, true);
+  assert.equal(await base.prisma.executionTache.count(), 0);
+  await base.prisma.verrouTache.deleteMany();
+  assert.deepEqual((await nuit(base.prisma, { dossier, seulement: ["compteurs", "plan"] })).etapes.map((e) => e.nom), ["compteurs", "plan"]);
+  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["fiches", "compteurs", "plan"]);
+  await assert.rejects(nuit(base.prisma, { seulement: ["fiche"] }), /Étape inconnue : fiche/);
+});

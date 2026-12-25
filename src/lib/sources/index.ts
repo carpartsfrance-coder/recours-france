@@ -10,6 +10,7 @@ import { libelleNaf, secteurDepuisNaf } from "../referentiels/naf";
 import { familleJuridique } from "../referentiels/natures-juridiques";
 import * as recherche from "./recherche-entreprises";
 import * as bodacc from "./bodacc";
+import { depuisApi, enregistrer } from "../connecteurs/bodacc";
 import * as inpi from "./inpi";
 import * as sirene from "./sirene";
 import * as mediateurs from "./mediateurs";
@@ -154,6 +155,11 @@ export async function synchroniserEntreprise(
   let procedureCollective = false;
   try {
     const annonces = await bodacc.annoncesParSiren(siren);
+    // Les mêmes règles que l'import de la nuit : dépôts, procédures et reprises
+    // d'activité se déduisent de l'ensemble des annonces connues.
+    const lues = depuisApi(annonces as unknown as Record<string, unknown>[]);
+    if (lues.length) await prisma.$transaction((tx) => enregistrer(tx, lues, null), { timeout: 30_000 });
+
     const evenements = bodacc.versEvenements(annonces);
     procedureCollective = bodacc.aProcedureCollective(evenements);
 

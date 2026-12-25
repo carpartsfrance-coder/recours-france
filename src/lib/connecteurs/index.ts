@@ -49,9 +49,13 @@ export type Source = {
 
 const jeuSirene = "base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret";
 
-const stockSirene = (nom: string, motif: RegExp) => async (_: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
+/** Vrai si ce fichier, dans cette version, a déjà été appliqué : inutile d'en reprendre deux gigaoctets. */
+const dejaPris = async (client: PrismaClient, source: string, millesime: string) => (await client.lot.count({ where: { source, millesime, etat: "APPLIQUE", simulation: false } })) > 0;
+
+const stockSirene = (nom: string, source: string, motif: RegExp) => async (client: PrismaClient, o: OptionsArrivage): Promise<Arrivage[]> => {
   const r = await ressourceDataGouv(jeuSirene, motif);
-  const millesime = (r.modifieeLe ?? o.aujourdhui).slice(0, 7);
+  const millesime = (r.modifieeLe ?? o.aujourdhui).slice(0, 10);
+  if (await dejaPris(client, source, millesime)) return [];
   const extension = /\.zip($|\?)/i.test(r.url) ? "zip" : /\.gz($|\?)/i.test(r.url) ? "csv.gz" : "csv";
   const t = await telecharger(r.url, { dossier: path.join(o.dossier, "sirene", millesime), nom: `${nom}.${extension}`, taille: r.taille, sha1: r.sha1, sha256: r.sha256, surProgression: o.surProgression });
   return t.chemin ? [{ chemin: t.chemin, millesime, url: r.url, attendues: null, fenetre: null }] : [];
@@ -81,6 +85,13 @@ export async function exporterJeu(base: string, dossier: string, nom: string, fi
   return { chemin: t.chemin, attendues: total_count, url: u.toString() };
 }
 
+/** Date et taille d'un jeu Opendatasoft, lues dans son catalogue avant de le télécharger. */
+export async function etatJeu(base: string): Promise<{ le: string | null; lignes: number | null }> {
+  type Meta = { metas?: { default?: { data_processed?: string | null; modified?: string | null; records_count?: number | null } } };
+  const d = (await lireJson<Meta>(base)).metas?.default;
+  return { le: (d?.data_processed ?? d?.modified ?? null)?.slice(0, 10) ?? null, lignes: d?.records_count ?? null };
+}
+
 const baseBodacc = () => variable("BODACC_API_URL", "https://bodacc-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/annonces-commerciales");
 const baseEconomie = (jeu: string) => `https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/${jeu}`;
 
@@ -88,17 +99,17 @@ export const SOURCES: Record<string, Source> = {
   "sirene-unites": {
     connecteur: uniteLegales as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 45,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
-    obtenir: stockSirene("unites-legales", /stock-?unite-?legale(?!.*historique)/i),
+    obtenir: stockSirene("unites-legales", "sirene-unites", /stock-?unite-?legale(?!.*historique)/i),
   },
   "sirene-etablissements": {
     connecteur: etablissements as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 45,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
-    obtenir: stockSirene("etablissements", /stock-?etablissement(?!.*(historique|liens))/i),
+    obtenir: stockSirene("etablissements", "sirene-etablissements", /stock-?etablissement(?!.*(historique|liens))/i),
   },
   "sirene-successions": {
     connecteur: successions as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 45,
     page: "https://www.data.gouv.fr/fr/datasets/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/",
-    obtenir: stockSirene("successions", /stock-?etablissement-?liens-?succession/i),
+    obtenir: stockSirene("successions", "sirene-successions", /stock-?etablissement-?liens-?succession/i),
   },
   "sirene-unites-jour": {
     connecteur: uniteLegalesJour as never, editeur: "Insee", licence: "Licence ouverte 2.0", cadence: "quotidienne", toleranceJours: 3,
@@ -129,10 +140,14 @@ export const SOURCES: Record<string, Source> = {
   "comptes-inpi": {
     connecteur: comptesPublies as never, editeur: "INPI et Banque de France", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
     page: "https://data.economie.gouv.fr/explore/dataset/ratios_inpi_bce/", aConfirmer: "noms des colonnes et codes de confidentialité",
-    async obtenir(_, o) {
-      const url = `${baseEconomie("ratios_inpi_bce")}/exports/csv?delimiter=%3B&list_separator=%2C&quote_all=false&with_bom=false`;
-      const t = await telecharger(url, { dossier: path.join(o.dossier, "comptes", o.aujourdhui.slice(0, 7)), nom: "ratios.csv", surProgression: o.surProgression });
-      return t.chemin ? [{ chemin: t.chemin, millesime: o.aujourdhui, url, attendues: null, fenetre: null }] : [];
+    async obtenir(client, o) {
+      const base = baseEconomie("ratios_inpi_bce");
+      const jeu = await etatJeu(base);
+      const millesime = jeu.le ?? o.aujourdhui;
+      if (await dejaPris(client, "comptes-inpi", millesime)) return [];
+      const url = `${base}/exports/csv?delimiter=%3B&list_separator=%2C&quote_all=false&with_bom=false`;
+      const t = await telecharger(url, { dossier: path.join(o.dossier, "comptes", millesime), nom: "ratios.csv", surProgression: o.surProgression });
+      return t.chemin ? [{ chemin: t.chemin, millesime, url, attendues: jeu.lignes, fenetre: null }] : [];
     },
   },
 };

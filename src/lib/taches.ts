@@ -14,17 +14,28 @@
  */
 import { prisma } from "./db";
 import { envoyer, gabarit, versTexte } from "./mailer";
+import { robotActif, sourcesChoisies } from "./options";
 
-export const TACHES = {
-  sync: { libelle: "Synchronisation des sources publiques", toleranceHeures: 36 },
-  scores: { libelle: "Recalcul des indices", toleranceHeures: 36 },
+/** `attendue` : une fonction éteinte ne doit pas passer pour une tâche en panne. */
+type Tache = { libelle: string; toleranceHeures: number; attendue?: () => boolean };
+
+export type NomTache = "sync" | "scores" | "compteurs" | "purge" | "relances" | "contestations" | "collecte" | "robot" | "fiches" | "cache" | "plan";
+
+export const TACHES: Record<NomTache, Tache> = {
+  // Les imports de la nuit remplacent la synchronisation fiche à fiche.
+  sync: { libelle: "Synchronisation des sources publiques", toleranceHeures: 36, attendue: () => sourcesChoisies().length === 0 },
+  // Plus aucune page n'affiche ces indices : leur retard n'est pas une panne.
+  scores: { libelle: "Recalcul des indices", toleranceHeures: 36, attendue: () => false },
   compteurs: { libelle: "Recalcul des décomptes de l'annuaire", toleranceHeures: 36 },
   purge: { libelle: "Purge des données arrivées à terme", toleranceHeures: 36 },
   relances: { libelle: "Rappels d'échéance aux consommateurs", toleranceHeures: 36 },
   contestations: { libelle: "Traitement des contestations échues", toleranceHeures: 36 },
-} as const;
-
-export type NomTache = keyof typeof TACHES;
+  collecte: { libelle: "Import des sources publiques", toleranceHeures: 36, attendue: () => sourcesChoisies().length > 0 },
+  robot: { libelle: "Visite des sites des professionnels", toleranceHeures: 36, attendue: robotActif },
+  fiches: { libelle: "Mise à jour des fiches publiées", toleranceHeures: 36 },
+  cache: { libelle: "Effacement des pages changées", toleranceHeures: 36, attendue: () => Boolean(process.env.SECRET_INTERNE) },
+  plan: { libelle: "Plan de site", toleranceHeures: 36 },
+};
 
 const HEURE = 60 * 60 * 1000;
 /** Une alerte par tâche et par jour au maximum : un cron cassé ne doit pas inonder la boîte. */
@@ -73,7 +84,7 @@ export async function executerTache(
 }
 
 export async function etatDesTaches(): Promise<EtatTache[]> {
-  const noms = Object.keys(TACHES) as NomTache[];
+  const noms = (Object.keys(TACHES) as NomTache[]).filter((n) => TACHES[n].attendue?.() ?? true);
   const dernieres = await Promise.all(
     noms.map((nom) =>
       prisma.executionTache.findFirst({
@@ -96,6 +107,15 @@ export async function etatDesTaches(): Promise<EtatTache[]> {
       jamaisExecutee: reussite === null,
     };
   });
+}
+
+/** Prévient la personne qui exploite le site. Muet si aucune adresse n'est configurée. */
+export async function prevenir(objet: string, lignes: string[]): Promise<void> {
+  const destinataire = process.env.ALERTE_EMAIL ?? process.env.MAIL_REPLY_TO;
+  if (!destinataire || lignes.length === 0) return;
+  const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const html = gabarit(objet, `<ul>${lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>`);
+  await envoyer({ destinataire, sujet: `[Recours France] ${objet}`, html, texte: versTexte(html) });
 }
 
 /** Alerte sur les tâches en retard, sauf celle qui vient de s'exécuter. */

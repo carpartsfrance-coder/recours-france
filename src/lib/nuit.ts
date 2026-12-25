@@ -1,0 +1,171 @@
+/**
+ * La chaîne de la nuit.
+ *
+ * Ce que le site montre dépend de travaux qui se suivent : lire les sources,
+ * visiter des sites, recomposer les fiches touchées, effacer du cache celles
+ * qui ont changé, refaire les listes, puis le plan de site. Dans un autre ordre,
+ * le plan annoncerait un changement que la page ne montre pas encore.
+ *
+ * Une étape qui échoue n'arrête pas les suivantes : une source en panne ne doit
+ * pas empêcher de retirer une fiche. La commande se termine tout de même en
+ * erreur, et la personne qui exploite le site reçoit un seul message.
+ */
+import { rm } from "node:fs/promises";
+import type { PrismaClient } from "@prisma/client";
+import { ImportRefuse, importer, rejouerErreurs } from "./collecte/import";
+import { avecVerrou, VerrouPris } from "./collecte/verrou";
+import { DOSSIER_COLLECTE, SOURCES, type Source } from "./connecteurs";
+import { versJour, type Jour } from "./dates";
+import { robotActif, sourcesChoisies } from "./options";
+import { recalculerAnnuaire } from "./publication/annuaire";
+import { preparerPlan } from "./publication/plan";
+import { purger } from "./publication/purge";
+import { reconstruire, toucherTout } from "./publication/reconstruire";
+import { recalculerSelections } from "./publication/selections";
+import { alimenter, passer } from "./robot/file";
+import { executerTache, prevenir, type Bilan, type NomTache } from "./taches";
+
+export type OptionsNuit = {
+  /** Ne faire que ces étapes, ou toutes sauf celles-ci. */
+  seulement?: string[];
+  sans?: string[];
+  maintenant?: Date;
+  dire?: (texte: string) => void;
+  /** Les essais apportent leurs propres sources. */
+  sources?: Record<string, Source>;
+  choisies?: string[];
+  dossier?: string;
+};
+type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire: (texte: string) => void; sources: Record<string, Source>; choisies: string[]; dossier: string };
+type Etape = { nom: NomTache; quoi: string; /** Pourquoi elle ne tourne pas, ou null. */ eteinte?: (c: Contexte) => string | null; faire: (c: Contexte) => Promise<Bilan & { aSurveiller?: string[] }> };
+
+const nf = (n: number) => n.toLocaleString("fr-FR");
+const entier = (nom: string, defaut: number, max: number) => { const n = Number(process.env[nom]); return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), max) : defaut; };
+
+export const ETAPES: Etape[] = [
+  {
+    nom: "collecte", quoi: "Lire les sources publiques",
+    eteinte: (c) => (c.choisies.length ? null : "aucune source choisie (COLLECTE_AUTO)"),
+    async faire(c) {
+      const pannes: string[] = [];
+      let traites = 0;
+      for (const nom of c.choisies) {
+        const s = c.sources[nom];
+        if (!s?.obtenir) { pannes.push(`${nom} : source inconnue ou sans téléchargement`); continue; }
+        try {
+          const arrivages = await s.obtenir(c.client, { aujourdhui: c.aujourdhui, dossier: c.dossier });
+          if (arrivages.length === 0) c.dire(`    ${nom} : rien de neuf`);
+          for (const a of arrivages) {
+            const { lot, dejaApplique } = await importer(c.client, s.connecteur, a.chemin, { millesime: a.millesime, attendues: a.attendues, fenetre: a.fenetre, url: a.url });
+            traites += lot.creees + lot.modifiees;
+            c.dire(`    ${nom} : ${dejaApplique ? "déjà appliqué" : `${nf(lot.lues)} lignes, ${nf(lot.creees)} créées, ${nf(lot.modifiees)} modifiées`}`);
+            // Appliqué : l'empreinte est gardée en base, le fichier ne sert plus.
+            await rm(a.chemin, { force: true });
+          }
+        } catch (e) {
+          pannes.push(`${nom} : ${(e instanceof ImportRefuse ? e.lot.motif : (e as Error).message)?.slice(0, 200) ?? "échec"}`);
+          c.dire(`    ${pannes.at(-1)}`);
+        }
+      }
+      const r = await rejouerErreurs(c.client, Object.values(c.sources).map((s) => s.connecteur));
+      if (r.examinees) c.dire(`    lignes mises de côté : ${nf(r.resolues)} reprises sur ${nf(r.examinees)}`);
+      // Les autres sources ont été lues : l'échec sert à ce qu'une personne regarde.
+      if (pannes.length) throw new Error(pannes.join(" ; "));
+      return { traites, detail: `${c.choisies.length} source(s)` };
+    },
+  },
+  {
+    nom: "robot", quoi: "Visiter des sites", eteinte: () => (robotActif() ? null : "robot éteint (ROBOT_ACTIF)"),
+    async faire(c) {
+      const ajoutes = await alimenter(c.client);
+      const b = await passer(c.client, { limite: entier("ROBOT_PAR_NUIT", 600, 20_000), parallele: entier("ROBOT_PARALLELE", 6, 40), dureeMaxMs: entier("ROBOT_DUREE_MINUTES", 90, 600) * 60_000 });
+      c.dire(`    ${nf(b.visites)} sites, ${nf(b.lues)} lus, ${nf(b.canaux)} contacts, ${nf(b.verifications)} question(s) ; ${nf(ajoutes)} domaine(s) ajouté(s) à la file`);
+      return { traites: b.visites, echecs: b.erreurs, detail: `${b.lues} lus, ${b.refusees} fermés aux robots, ${b.injoignables} injoignables` };
+    },
+  },
+  {
+    nom: "fiches", quoi: "Recomposer les fiches touchées",
+    async faire(c) {
+      // La toute première fois, rien n'est encore inscrit : tout est à composer.
+      if ((await c.client.fichePublique.count({ where: { type: { not: "ANNUAIRE" } } })) === 0) {
+        const n = await toucherTout(c.client, "première composition");
+        c.dire(`    première fois : ${nf(n.entreprises)} sociétés et ${nf(n.boutiques)} boutiques inscrites`);
+      }
+      const b = await reconstruire(c.client, { maintenant: c.maintenant });
+      const bloquees = b.publications.filter((p) => p.etat === "BLOQUEE");
+      c.dire(`    ${nf(b.lues)} relues, ${nf(b.nouvelles)} nouvelles, ${nf(b.modifiees)} modifiées ; entrées ${nf(b.entrees)}, sorties ${nf(b.sorties)}`);
+      return {
+        traites: b.nouvelles + b.modifiees, echecs: bloquees.length, detail: `entrées ${b.entrees}, sorties ${b.sorties}`,
+        aSurveiller: bloquees.map((p) => `Publication ${p.id} retenue : ${nf(p.sorties)} fiches sortiraient de Google. À relire : npm run publication -- voir ${p.id}`),
+      };
+    },
+  },
+  {
+    nom: "cache", quoi: "Effacer du cache les pages changées", eteinte: () => (process.env.SECRET_INTERNE ? null : "aucun secret (SECRET_INTERNE) : les pages se renouvellent seules sous six heures"),
+    async faire(c) {
+      const b = await purger(c.client);
+      c.dire(`    ${nf(b.effacees)} pages effacées, ${nf(b.restantes)} en attente`);
+      if (b.motif) throw new Error(`cache non effacé : ${b.motif}, ${nf(b.restantes)} pages en attente`);
+      return { traites: b.effacees };
+    },
+  },
+  {
+    nom: "compteurs", quoi: "Refaire l’annuaire et les sélections",
+    async faire(c) {
+      const a = await recalculerAnnuaire(c.client, { maintenant: c.maintenant });
+      const s = await recalculerSelections(c.client);
+      c.dire(`    ${nf(a.pages)} listes, ${nf(a.proposees)} proposées à Google ; ${Object.keys(s).length} sélections`);
+      return { traites: a.pages, detail: `${a.pages} listes, ${Object.keys(s).length} sélections` };
+    },
+  },
+  {
+    nom: "plan", quoi: "Refaire le plan de site",
+    async faire(c) {
+      const b = await preparerPlan(c.client, { activer: true });
+      c.dire(`    ${nf(b.adresses)} adresses, ${b.fichiers.length} fichiers`);
+      if (b.etat === "REFUSE") throw new Error(`plan de site refusé, l’ancien reste en ligne : ${b.anomalies.join(" ; ")}`);
+      return { traites: b.adresses, detail: `${b.fichiers.length} fichiers` };
+    },
+  },
+];
+
+export type EtapeFaite = { nom: NomTache; etat: "FAITE" | "ETEINTE" | "ECHEC"; dureeMs: number; motif: string | null };
+export type BilanNuit = { etapes: EtapeFaite[]; aSurveiller: string[]; dureeMs: number; occupee: boolean };
+
+export async function nuit(client: PrismaClient, o: OptionsNuit = {}): Promise<BilanNuit> {
+  const inconnues = [...(o.seulement ?? []), ...(o.sans ?? [])].filter((n) => !ETAPES.some((e) => e.nom === n));
+  if (inconnues.length) throw new Error(`Étape inconnue : ${inconnues.join(", ")}. Étapes : ${ETAPES.map((e) => e.nom).join(", ")}`);
+  const debut = Date.now();
+  const maintenant = o.maintenant ?? new Date();
+  const c: Contexte = { client, maintenant, aujourdhui: versJour(maintenant)!, dire: o.dire ?? (() => undefined), sources: o.sources ?? SOURCES, choisies: o.choisies ?? sourcesChoisies(), dossier: o.dossier ?? DOSSIER_COLLECTE };
+  const faites: EtapeFaite[] = [];
+  const aSurveiller: string[] = [];
+  const derouler = async (prolonger: () => Promise<void>) => {
+    for (const e of ETAPES) {
+      if ((o.seulement && !o.seulement.includes(e.nom)) || o.sans?.includes(e.nom)) continue;
+      const motif = e.eteinte?.(c) ?? null;
+      if (motif) { faites.push({ nom: e.nom, etat: "ETEINTE", dureeMs: 0, motif }); c.dire(`  – ${e.quoi} : ${motif}`); continue; }
+      await prolonger();
+      c.dire(`  • ${e.quoi}`);
+      const t = Date.now();
+      try {
+        await executerTache(e.nom, async () => { const b = await e.faire(c); aSurveiller.push(...(b.aSurveiller ?? [])); return b; });
+        faites.push({ nom: e.nom, etat: "FAITE", dureeMs: Date.now() - t, motif: null });
+      } catch (x) {
+        const dit = String((x as Error).message ?? x).slice(0, 600);
+        faites.push({ nom: e.nom, etat: "ECHEC", dureeMs: Date.now() - t, motif: dit });
+        aSurveiller.push(`${e.quoi} : ${dit}`);
+        c.dire(`    échec : ${dit}`);
+      }
+    }
+  };
+  try {
+    // Six heures : au-delà, une exécution figée ne doit pas bloquer la suivante.
+    await avecVerrou(client, "nuit", (v) => derouler(() => v.prolonger()), 6 * 3_600);
+  } catch (e) {
+    if (!(e instanceof VerrouPris)) throw e;
+    return { etapes: [], aSurveiller: [], dureeMs: Date.now() - debut, occupee: true };
+  }
+  await prevenir("Travaux de la nuit : à regarder", aSurveiller).catch((e) => c.dire(`  message non envoyé : ${(e as Error).message}`));
+  return { etapes: faites, aSurveiller, dureeMs: Date.now() - debut, occupee: false };
+}
