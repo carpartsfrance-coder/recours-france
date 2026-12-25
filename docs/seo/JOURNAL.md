@@ -24,7 +24,9 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] Pages entreprise et boutique recomposées à partir de la version publiée
 - [x] Annuaire paginé, accueil, liens entre fiches, graphe des liens (`npm run mesure:graphe`)
 - [x] Chaîne de la nuit : collecte, robot, fiches, cache, compteurs, plan de site (`npm run nuit`)
-- [ ] P2 : autres sources, administration, mesure d'impact
+- [x] P2 : autres sources (médiateurs, RGE, RappelConso, registre national, SignalConso, DGCCRF, anciens noms, NAF 2025)
+- [x] Matrice des champs : source, rythme, couverture, place à l'écran ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.md), `npm run mesure:champs`)
+- [ ] P2 : administration (file de vérification), mesure d'impact
 - [ ] Tests bloquants, démonstration, charge, captures
 - [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`, `docs/seo/PROTOCOLE.md`)
 
@@ -46,6 +48,13 @@ référence ; les cases ci-dessous suivent son ordre.
 | 25 déc. | La nuit ne va rien chercher dehors sans `COLLECTE_AUTO` ni `ROBOT_ACTIF` | c'est au propriétaire de choisir les sources à ouvrir |
 | 25 déc. | Pages 2 et suivantes : même statut que la page 1, leur propre adresse de référence | c'est le chemin durable vers chaque fiche |
 
+| 25 déc. | Un rappel de produit reste affiché dans tous les groupes de l'essai | c'est une question de sécurité |
+| 25 déc. | Une décision DGCCRF ne paraît qu'après lecture par une personne ; SignalConso reste national et anonyme | une erreur de nom accuserait une société à tort |
+| 25 déc. | Un ancien nom est gardé dix ans, et compte cinq ans pour proposer la fiche à Google | au-delà, plus aucune facture ne se conteste |
+| 25 déc. | Une holding n'est ni une banque, ni un prestataire | son code d'activité la rangeait chez les banques |
+| 25 déc. | L'ancien code NAF n'est jamais deviné après janvier 2027 | la table de passage s'apprend du dernier stock à double codification |
+| 25 déc. | Un fichier complet plus ancien que celui en place est refusé (`--forcer` pour passer outre) | un rejeu ne doit pas ramener des fermetures annulées |
+
 ## Ce qui a été vérifié
 
 | Étape | Essais | Commande |
@@ -60,6 +69,11 @@ référence ; les cases ci-dessous suivent son ordre.
 | Annuaire, pages, liens, graphe | 31 | idem |
 | Alerte de procédure collective | 6 | idem |
 | Chaîne de la nuit, relecture d'une seule société | 6 | idem |
+| Médiateurs, RGE, RappelConso | 24 | idem |
+| Registre national (faux registre local) | 21 | idem |
+| SignalConso, DGCCRF | 6 | idem |
+| NAF 2025, anciens noms, numéros en double | 12 | idem |
+| Matrice des champs | 7 | idem |
 
 Parcours complet du site d'essai par les seuls liens HTML, sans JavaScript (120 053 sociétés fictives, 18 minutes) :
 38 751 pages ouvertes, aucun lien cassé ; 27 491 sociétés et 1 891 boutiques à proposer à Google, **toutes atteintes**,
@@ -74,3 +88,7 @@ changement ; 7 831 établissements ; 1 857 annonces BODACC.
 
 - `nodemailer` 7 a des failles corrigées seulement en version majeure 11 : à traiter à part.
 - Avant le 5 janvier 2027 : archiver le dernier stock Sirene à double codification NAF.
+- Les sites officiels (Insee, data.gouv.fr, INPI, BODACC…) ne sont pas joignables depuis la machine d'essai : les noms de
+  colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
+- L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
+- Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.

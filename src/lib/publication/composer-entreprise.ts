@@ -140,7 +140,8 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
   const contenu: ContenuEntreprise = {
     forme: FORME, type: "ENTREPRISE", cle: e.siren, chemin: `/entreprises/${e.slug}`, nom, famille, secteur: e.secteur ?? "autre",
     raisonSociale, autresNoms, anciensNoms, autreNumero: autreNumero?.nom ? autreNumero : null, personnePhysique: physique, identite,
-    homonymes: d.homonymes.filter((h) => !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} ${aCommune(communeEnTitre(h.commune))}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
+    // Le second numéro d'une société inscrite deux fois n'est pas une autre société.
+    homonymes: d.homonymes.filter((h) => h.siren !== autreNumero?.siren && !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} ${aCommune(communeEnTitre(h.commune))}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
     contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, qualificationsAutres: toutesQualifications.length - qualifications.length, rappels, rappelsAutres, decisions, sanctions,
     evenement, relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([autreNumero?.siren ?? "", ...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),

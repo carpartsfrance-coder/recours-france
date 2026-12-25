@@ -14,7 +14,13 @@ import { importer } from "../../src/lib/collecte/import";
 import type { Connecteur } from "../../src/lib/collecte/import";
 import { bodacc } from "../../src/lib/connecteurs/bodacc";
 import { comptesPublies } from "../../src/lib/connecteurs/comptes";
+import { mediateursOfficiels } from "../../src/lib/connecteurs/mediateurs";
+import { rappelconso } from "../../src/lib/connecteurs/rappelconso";
+import { rge } from "../../src/lib/connecteurs/rge";
+import { rne } from "../../src/lib/connecteurs/rne";
+import { signalconso } from "../../src/lib/connecteurs/signalconso";
 import { etablissements, uniteLegales } from "../../src/lib/connecteurs/sirene";
+import { anciensNoms, numerosDoubles } from "../../src/lib/connecteurs/sirene-historique";
 import { traiterDomaine } from "../../src/lib/robot/file";
 import { servirFauxSites, type FauxSites, type ServeurFaux } from "./faux-sites";
 import { COLONNES_COMPTES, COLONNES_ETABLISSEMENTS, COLONNES_UNITES, annonce, csv, dossier, etablissement, jsonl, unite } from "./fichiers";
@@ -23,7 +29,7 @@ import { page, rcs, sirenExemple, sitePneus, siteSimple } from "./sites-exemples
 export const S = {
   pneus: sirenExemple(101), pneusLille: sirenExemple(102), lilas: sirenExemple(103), toiture: sirenExemple(104), meubles: sirenExemple(105), marche: sirenExemple(106), commune: sirenExemple(107), association: sirenExemple(108),
   coiffure: sirenExemple(109), electroAvant: sirenExemple(110), electroApres: sirenExemple(111), duo1: sirenExemple(112), duo2: sirenExemple(113), banque: sirenExemple(114), assurance: sirenExemple(115), energie: sirenExemple(116),
-  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), ferme: sirenExemple(123), hebergeur: sirenExemple(900001),
+  telecom: sirenExemple(117), voyage: sirenExemple(118), formation: sirenExemple(119), agence: sirenExemple(120), garage: sirenExemple(121), petite: sirenExemple(122), ferme: sirenExemple(123), garageDouble: sirenExemple(124), hebergeur: sirenExemple(900001),
 } as const;
 const VOISINES = Array.from({ length: 44 }, (_, i) => sirenExemple(300 + i));
 
@@ -56,6 +62,7 @@ const SOCIETES: Fiche[] = [
   { siren: S.garage, nom: "GARAGE EXEMPLE", naf: "45.20A", lieu: MARSEILLE, cat: "5499", cree: "1998-07-01" },
   { siren: S.petite, nom: "PETITE ENTREPRISE EXEMPLE", naf: "47.76Z", lieu: GUINES, cat: "5499", cree: "2022-02-14" },
   { siren: S.ferme, nom: "JOUETS FERMES EXEMPLE", naf: "47.65Z", lieu: NANTES, cree: "2011-05-09", unite: { etatAdministratifUniteLegale: "C", dateDebut: "2025-09-30" } },
+  { siren: S.garageDouble, nom: "GARAGE EXEMPLE", naf: "45.20A", lieu: MARSEILLE, cat: "5499", cree: "2021-03-01", unite: { etatAdministratifUniteLegale: "C", dateDebut: "2022-01-31" } },
   ...VOISINES.map((siren, i): Fiche => ({ siren, nom: `PNEUS VOISINS ${String(i + 1).padStart(2, "0")}`, naf: "45.32Z", lieu: [AIX, LILLE, LYON, MARSEILLE, NANTES, PARIS][i % 6], cree: `${2000 + (i % 15)}-0${1 + (i % 9)}-15` })),
 ];
 
@@ -192,22 +199,90 @@ export async function deposerDossiers(prisma: PrismaClient, maintenant: Date): P
   await creer(S.electroAvant, "electro-exemple.fr", 320);
 }
 
-const QUALIFICATIONS: [string, string, string, string, string, string][] = [
-  ["00016", "Qualibat", "E-3811", "Couverture ardoise et tuile", "Isolation des combles", "2027-05-31"],
-  ["00016", "Qualibat", "E-7131", "Isolation thermique par l’intérieur", "Isolation des rampants de toiture", "2027-05-31"],
-  ["00026", "Qualibat", "E-7131", "Isolation thermique par l’intérieur", "Isolation des combles", "2026-09-30"],
+/** La liste officielle : un vrai fichier en compte une centaine, il en faut assez pour que l'import la croie entière. */
+const MEDIATEURS = [
+  { mediateur: "Médiateur du e-commerce de la FEVAD", url: "https://www.mediateur-exemple.fr", libelle_secteur: "Vente à distance", categorie: "Commerce" },
+  { mediateur: "Centre de médiation Exemple", url: "https://www.mediation-exemple.fr", libelle_secteur: "Tous secteurs", categorie: "Services" },
+  ...Array.from({ length: 24 }, (_, i) => ({ mediateur: `Médiateur d’essai ${String(i + 1).padStart(2, "0")}`, url: `https://mediateur-${i + 1}.exemple.fr`, libelle_secteur: "Autres services", categorie: "Services" })),
 ];
 
-/** Une petite entreprise d'à côté, un artisan qualifié, un médiateur : ce qui n'a pas encore d'import. */
+const QUALIFICATIONS: [string, string, string, string, string][] = [
+  ["00016", "3811", "Couverture ardoise et tuile", "Isolation des combles perdus", "2027-05-31"],
+  ["00016", "7131", "Isolation thermique par l’intérieur", "Isolation des rampants de toiture", "2027-05-31"],
+  ["00026", "7131", "Isolation thermique par l’intérieur", "Isolation des combles perdus", "2026-09-30"],
+];
+const rgeDe = (siren: string, [nic, code, nom, domaine, au]: [string, string, string, string, string]) => ({
+  siret: `${siren}${nic}`, organisme: "qualibat", code_qualification: code, nom_qualification: `${nom} (${code})`, domaine, particulier: true, date_debut: "2023-06-01", date_fin: null, lien_date_debut: "2023-06-01", lien_date_fin: au,
+  url_qualification: "https://www.qualibat.com/certificat-exemple", site_internet: null,
+});
+
+const RAPPELS = [
+  { numero_fiche: "2026-10-0412", libelle: "Cric hydraulique 2 tonnes", marque_produit: "Levage Exemple", modeles_ou_references: "LE-2T, vendu de mars à août 2026", motif_rappel: "Le bras peut céder sous la charge.", risques_encourus: "Blessures", distributeurs: "www.pneus-exemple.fr", date_publication: "2026-10-14", date_de_fin_de_la_procedure_de_rappel: "2027-04-14" },
+  { numero_fiche: "2026-05-0188", libelle: "Coussin chauffant pour siège", marque_produit: "Confort Exemple", modeles_ou_references: "CE-12V", motif_rappel: "Échauffement anormal.", risques_encourus: "Brûlures, incendie", distributeurs: "Vendu en ligne sur lilas-exemple.fr et en magasin", date_publication: "2026-05-20", date_de_fin_de_la_procedure_de_rappel: "2026-11-20" },
+  ...Array.from({ length: 30 }, (_, i) => ({ numero_fiche: `2024-01-${String(i + 1).padStart(4, "0")}`, libelle: "Produit d’essai", marque_produit: "Exemple", modeles_ou_references: "", motif_rappel: "Défaut", risques_encourus: "Autres", distributeurs: "Grossistes", date_publication: "2024-01-10", date_de_fin_de_la_procedure_de_rappel: "2024-04-10" })),
+].map((r) => ({ numero_version: 1, categorie_produit: "automobiles et moyens de déplacement", sous_categorie_produit: "Accessoires", identification_produits: [], conduites_a_tenir_par_le_consommateur: "Ne plus utiliser le produit|Contacter le point de vente|Demander le remboursement", lien_vers_la_fiche_rappel: `https://rappel.conso.gouv.fr/fiche-rappel/${r.numero_fiche}/Interne`, informations_complementaires_publiques: null, ...r }));
+
+/** Ce que le registre national répond pour une société : la même forme que son interface. */
+const registreDe = (siren: string, o: { capital?: number; variable?: boolean; activite: string; nom?: string; site?: string; le: string; actes?: { id: string; le: string; type: string; decision?: string }[] }) => ({
+  luLe: "2026-12-10", siren, updatedAt: "2026-11-02T10:00:00+01:00",
+  formality: {
+    siren, diffusionINSEE: "O", formeJuridique: "5710", typePersonne: "M",
+    content: {
+      natureCreation: { dateCreation: o.le }, registreAnterieur: { rncs: { estPresent: true, dateImmatriculation: o.le } },
+      personneMorale: {
+        identite: { entreprise: { formeJuridique: "5710" }, description: { ...(o.capital ? { montantCapital: o.capital, deviseCapital: "EUR" } : {}), capitalVariable: o.variable ?? false } },
+        etablissementPrincipal: { descriptionEtablissement: { siret: `${siren}00016`, ...(o.nom ? { nomCommercial: o.nom } : {}) }, activites: [{ indicateurPrincipal: true, descriptionDetaillee: o.activite }], ...(o.site ? { nomsDeDomaine: [{ nomDomaine: o.site }] } : {}) },
+      },
+    },
+  },
+  pieces: { actes: (o.actes ?? []).map((a) => ({ id: a.id, dateDepot: a.le, nomDocument: "x", typeRdd: [{ typeActe: a.type, decision: a.decision }], confidentiality: "Public" })), bilans: [], bilansSaisis: [] },
+});
+const REGISTRE = [
+  registreDe(S.pneus, { capital: 1_250_000, activite: "Vente de pneus et d’accessoires, sur internet et en agence", nom: "Pneus Exemple", site: "https://www.pneus-exemple.fr", le: "1999-09-06", actes: [{ id: "a1", le: "2017-08-30", type: "Procès-verbal d'assemblée générale extraordinaire", decision: "Augmentation du capital social" }] }),
+  registreDe(S.lilas, { capital: 80_000, variable: true, activite: "Vente en ligne de linge de maison", le: "2016-03-14" }),
+  registreDe(S.petite, { activite: "Réparation et vente de bicyclettes d’occasion", nom: "L’atelier de Guînes", le: "2022-02-14" }),
+];
+
+const COLONNES_HISTORIQUE = ["siren", "dateFin", "dateDebut", "etatAdministratifUniteLegale", "nomUniteLegale", "denominationUniteLegale"];
+/** Une agence qui a changé de nom l'an dernier : la facture d'un client porte peut-être encore l'ancien. */
+const HISTORIQUE = [
+  { siren: S.agence, denominationUniteLegale: "CABINET DU COURS EXEMPLE", dateDebut: "2006-06-06", dateFin: "2025-02-28", etatAdministratifUniteLegale: "A" },
+  { siren: S.agence, denominationUniteLegale: "AGENCE IMMOBILIERE EXEMPLE", dateDebut: "2025-03-01", dateFin: "", etatAdministratifUniteLegale: "A" },
+  { siren: S.garage, denominationUniteLegale: "GARAGE EXEMPLE", dateDebut: "1998-07-01", dateFin: "", etatAdministratifUniteLegale: "A" },
+];
+
+/** Deux ans de signalements d'achat à distance, sans une seule entreprise nommée. */
+function tendances(maintenant: Date): Record<string, unknown>[] {
+  const l: Record<string, unknown>[] = [];
+  for (let k = 25; k >= 1; k--) {
+    const mois = new Date(Date.UTC(maintenant.getUTCFullYear(), maintenant.getUTCMonth() - k, 15)).toISOString().slice(0, 10);
+    for (let i = 0; i < 20 + (25 - k) % 7; i++) l.push({ id: `00000000-0000-4000-8000-${String(l.length + 1).padStart(12, "0")}`, creationdate: `${mois}T10:00:00+01:00`, category: "AchatInternet", subcategories: JSON.stringify([i % 3 ? "Commande jamais reçue" : "Remboursement refusé", "Le site ne répond plus"]), dep_code: "13", signalement_transmis: 1, signalement_reponse: i % 3 === 0 ? 1 : 0 });
+  }
+  return l;
+}
+
+/**
+ * Les autres sources, chacune par son vrai connecteur. À passer après les
+ * sociétés : un fait sur un SIREN inconnu n'a pas de fiche à refaire.
+ */
+export async function importerAutresSources(prisma: PrismaClient, maintenant: Date): Promise<void> {
+  const d = dossier();
+  const f = (n: string) => path.join(d, n);
+  await importerLignes(prisma, rge, jsonl(f("rge.jsonl"), [...QUALIFICATIONS.map((q) => rgeDe(S.toiture, q)), ...VOISINES.slice(0, 8).map((s) => rgeDe(s, ["00016", "9999", "Pose d’essai", "Travaux d’essai", "2027-01-31"]))]), "2026-12-05");
+  await importerLignes(prisma, rne, jsonl(f("rne.jsonl"), REGISTRE), "jour-2026-12-10");
+  await importerLignes(prisma, anciensNoms, csv(f("historique.csv"), COLONNES_HISTORIQUE, HISTORIQUE), "2026-12");
+  await importerLignes(prisma, numerosDoubles, csv(f("doublons.csv"), ["siren", "sirenDoublon", "dateDernierTraitementDoublon"], [{ siren: S.garage, sirenDoublon: S.garageDouble, dateDernierTraitementDoublon: "2026-10-01T00:00:00" }]), "2026-12");
+  await importerLignes(prisma, signalconso, jsonl(f("signalconso.jsonl"), tendances(maintenant)), "2026-12-01");
+}
+
+/** Les rappels citent des sites : ils passent quand le robot a dit à qui est chaque site. */
+export async function importerRappels(prisma: PrismaClient): Promise<void> {
+  await importerLignes(prisma, rappelconso, jsonl(path.join(dossier(), "rappels.jsonl"), RAPPELS), "2026-12-12");
+}
+
+/** La liste officielle des médiateurs d'abord : c'est elle qui permet de reconnaître un nom lu sur un site. */
 export async function completerVitrine(prisma: PrismaClient): Promise<void> {
-  await prisma.mediateur.createMany({
-    data: [
-      { slug: "fevad", nom: "Médiateur du e-commerce de la Fevad", siteWeb: "https://www.mediateur-exemple.fr", cecmcVerifieLe: new Date("2026-12-01"), alias: ["Fevad"], secteurs: [] },
-      { slug: "centre-mediation-exemple", nom: "Centre de médiation Exemple", siteWeb: "https://www.mediation-exemple.fr", cecmcVerifieLe: new Date("2026-12-01"), alias: [], secteurs: [] },
-    ],
-    skipDuplicates: true,
-  });
-  await prisma.qualification.createMany({ data: QUALIFICATIONS.map(([nic, organisme, code, nom, domaine, au]) => ({ siren: S.toiture, siret: `${S.toiture}${nic}`, organisme, code, nom, domaine, du: new Date("2023-06-01"), au: new Date(au) })), skipDuplicates: true });
+  await importerLignes(prisma, mediateursOfficiels, jsonl(path.join(dossier(), "mediateurs.jsonl"), MEDIATEURS), "2026-12-01");
 }
 
 /** Les rattachements tels qu'ils étaient avant le robot : des pistes. */
@@ -228,8 +303,10 @@ export async function rattacherVitrine(prisma: PrismaClient): Promise<void> {
 export async function poserVitrine(prisma: PrismaClient, maintenant = new Date()): Promise<void> {
   await completerVitrine(prisma);
   await importerVitrine(prisma);
+  await importerAutresSources(prisma, maintenant);
   await rattacherVitrine(prisma);
   const s = await ouvrirSites();
   try { await visiterVitrine(prisma, maintenant, s); } finally { await s.fermer(); }
+  await importerRappels(prisma);
   await deposerDossiers(prisma, maintenant);
 }

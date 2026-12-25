@@ -83,6 +83,7 @@ export type DonneesBoutique = {
   procedures: ProcedureCollective[];
   dossiers: DossierBrut[];
   societes: Map<string, SocieteCitee>;
+  sourcesLe: SourcesLe;
 };
 
 /** Date du dernier lot appliqué, par source : c'est ce que « à jour au » veut dire. */
@@ -308,10 +309,11 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),
   ]);
   const sirens = [...new Set([...relations.map((r) => r.versCle), ...lignes.flatMap((l) => (l.entreprise ? [l.entreprise.siren] : []))])];
-  const [societes, procedures, rappels] = await Promise.all([
+  const [societes, procedures, rappels, dates] = await Promise.all([
     societesCitees(client, sirens),
     sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
     rappelsDe(client, "DOMAINE", cles),
+    sourcesLe(client),
   ]);
   const relationsPar = regrouper(relations, (r) => r.deCle);
   const canauxPar = regrouper(canaux, (c) => c.domaine);
@@ -340,6 +342,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
       rappels: rappels.get(b.domaine) ?? [],
       dossiers: (dossiersPar.get(b.id) ?? []).filter((d) => !estEssai(d.email)),
       societes,
+      sourcesLe: dates,
     }];
   }));
 }

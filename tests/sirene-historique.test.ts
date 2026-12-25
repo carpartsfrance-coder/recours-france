@@ -41,7 +41,7 @@ describe("la mémoire de Sirene", () => {
   });
   beforeEach(async () => { await base.prisma.$executeRawUnsafe(`TRUNCATE "Entreprise", "Lot", "ErreurCollecte", "FicheTouchee", "Fait", "RetraitDiffusion" CASCADE`); });
 
-  const societes = (lignes: object[]) => i.importer(base.prisma, s.uniteLegales, csv(path.join(d, `u${++n}.csv`), COLONNES_UNITES, lignes as Record<string, unknown>[]), { millesime: "2026-12-01" });
+  const societes = (lignes: object[]) => i.importer(base.prisma, s.uniteLegales, csv(path.join(d, `u${++n}.csv`), COLONNES_UNITES, lignes as Record<string, unknown>[]), { millesime: "2026-12-01", forcer: true });
   const periode = (k: number, nom: string, dateDebut: string, dateFin = "", plus: object = {}) => ({ siren: siren(k), denominationUniteLegale: nom, dateDebut, dateFin, etatAdministratifUniteLegale: "A", ...plus });
   const noms = (lignes: object[], millesime = "2026-12-01", o: object = {}) => i.importer(base.prisma, m.anciensNoms, csv(path.join(d, `h${++n}.csv`), COLONNES, lignes as Record<string, unknown>[]), { millesime, forcer: true, ...o });
   const doubles = (lignes: { siren: string; sirenDoublon: string }[], millesime: string) => i.importer(base.prisma, m.numerosDoubles, csv(path.join(d, `d${++n}.csv`), ["siren", "sirenDoublon", "dateDernierTraitementDoublon"], lignes), { millesime, forcer: true });
@@ -132,6 +132,9 @@ describe("la mémoire de Sirene", () => {
     await doubles([{ siren: siren(1), sirenDoublon: siren(2) }, { siren: siren(3), sirenDoublon: siren(3) }, { siren: siren(1), sirenDoublon: "999999999" }], "2026-12-01");
     const autre = async (k: number) => ((await fiche(k)).contenu as ContenuEntreprise).autreNumero?.siren ?? null;
     assert.deepEqual([await autre(1), await autre(2), await autre(3)], [siren(2), siren(1), null]);
+    // « À ne pas confondre avec… » viserait la même entreprise : le second numéro n'est pas un homonyme.
+    await societes([unite(1), unite(2, { etatAdministratifUniteLegale: "C", denominationUniteLegale: "Société Essai 1" }), unite(3), unite(4, { denominationUniteLegale: "Société Essai 1" })]);
+    assert.deepEqual(((await fiche(1)).contenu as ContenuEntreprise).homonymes.map((h) => h.siren), [siren(4)]);
     assert.deepEqual((await fiche(2)).decision.motifs, ["numero-double"]);
     assert.notDeepEqual((await fiche(1)).decision.motifs, ["numero-double"]);
     assert.ok((await fiche(1)).contenu.cites.includes(siren(2)), "si l’autre se retire, cette page doit le savoir");

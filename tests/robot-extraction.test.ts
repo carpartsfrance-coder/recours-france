@@ -173,6 +173,11 @@ describe("médiateur", () => {
     assert.deepEqual(nommer(`<p>Vous pouvez saisir le médiateur : MEDICYS, https://www.medicys.fr</p>`), [["MEDICYS", "https://medicys.fr"]]);
   });
   test("aucun nom : rien n’est inventé, et la plateforme européenne fermée est ignorée", () => {
+    // Les formes courtes, les plus fréquentes chez les petits marchands.
+    assert.deepEqual(nommer(`<p>Médiateur de la consommation : Centre de médiation Exemple, www.mediation-exemple.fr</p>`), [["Centre de médiation Exemple", "https://mediation-exemple.fr"]]);
+    assert.deepEqual(nommer(`<p>MÉDIATEUR DE LA CONSOMMATION : CM2C, 14 rue Exemple, 75008 PARIS</p>`), [["CM2C", null]]);
+    assert.deepEqual(nommer(`<p>Médiation : Conformément à l’article L.612-1 du code de la consommation, vous pouvez saisir le service de médiation : Société Médiation Essai. www.mediation-essai.fr</p>`), [["Société Médiation Essai", "https://mediation-essai.fr"]]);
+    assert.deepEqual(nommer(`<p>Médiateur : gratuit pour le consommateur. Médiation : procédure, délais et modalités sur demande.</p>`), []);
     assert.deepEqual(nommer(`<p>Le consommateur peut recourir gratuitement à un médiateur de la consommation.</p>`), []);
     assert.deepEqual(nommer(`<p>Plateforme de médiation : https://ec.europa.eu/consumers/odr</p>`), []);
   });

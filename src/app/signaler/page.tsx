@@ -81,8 +81,8 @@ export default async function Signaler({
             <>
               <h2 className="rfx-h2 rfx-h2--secondaire" style={{ marginTop: 32, fontSize: 18 }}>
                 {trouvees.length > 0
-                  ? `Résultats pour « ${requete} »`
-                  : `Aucun résultat pour « ${requete} »`}
+                  ? `Résultats pour «\u00A0${requete}\u00A0»`
+                  : `Aucun résultat pour «\u00A0${requete}\u00A0»`}
               </h2>
 
               {trouvees.length > 0 ? (

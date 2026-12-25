@@ -403,7 +403,9 @@ function servicesDe(d: DocumentLu, sections: Section[], versionDu: Jour | null, 
 
 // ── Le médiateur ─────────────────────────────────────────────────────────────
 
-const NOM_MEDIATEUR = /m[ée]diat(?:eur|ion|rice)[^:;\n]{0,140}?(?:\best\b|\bsont\b|:|suivante?s?\s*:?|aupr[èe]s d(?:e|u|es)|à savoir|d[ée]nomm[ée]e?|contacter|saisir|adh[èe]re\w*\s+(?:à|au))\s*(?:le |la |les |l['’]|du |de |au |à )?\s*([A-ZÀ-Ý][\wÀ-ÿ&'’.()/ -]{2,90}?)(?=\s*(?:[,;:–\n]|\.\s|\.$|$|\bdont\b|\bpar\b|\bsitu|\bvia\b|\bqui\b|\bà l['’]adresse|\bau \d|\bsur\b|\bou\b|https?:|www\.|-\s))/;
+const NOM_MEDIATEUR = /(?:[Mm][ée]diat(?:eur|ion|rice)|M[ÉE]DIAT(?:EUR|ION|RICE))[^:;\n]{0,140}?(?:\best\b|\bsont\b|:|suivante?s?\s*:?|aupr[èe]s d(?:e|u|es)|à savoir|d[ée]nomm[ée]e?|contacter|saisir|adh[èe]re\w*\s+(?:à|au))\s*(?:le |la |les |l['’]|du |de |au |à )?\s*([A-ZÀ-Ý][\wÀ-ÿ&'’.()/ -]{2,90}?)(?=\s*(?:[,;:–\n]|\.\s|\.$|$|\bdont\b|\bpar\b|\bsitu|\bvia\b|\bqui\b|\bà l['’]adresse|\bau \d|\bsur\b|\bou\b|https?:|www\.|-\s))/g;
+/** Un titre « Médiation : conformément à la loi… » n'annonce pas un nom. */
+const PAS_UN_NOM = /^(l[ae]s?|une?|ces?|cette|consommateurs?|clients?|tou[ts]e?s?|vous|nous|notre|nos|votre|en|si|ils?|elles?|dans|site|plateforme|articles?|code|loi|conform[ée]ment|selon|pour|afin|apr[èe]s|avant|[àa]|au|lorsque|aucune?|sous|depuis|suivante?|merci|consulte[rz]|voir|cliquez|informations?|r[èe]glement|litiges?|gratuit\p{L}*|comp[ée]tente?|d[ée]sign\p{L}*|adresse|e-?mail|courriel|t[ée]l[ée]phone|web|contact|coordonn[ée]es|procédure|modalit[ée]s)(?!\p{L})/iu;
 const PLATEFORME_FERMEE = /ec\.europa\.eu|webgate\.ec\.europa/i;
 
 function mediateursDe(d: DocumentLu, sections: Section[], domaine: string, destinataires: Audience, versionDu: Jour | null): MediateurCite[] {
@@ -413,10 +415,15 @@ function mediateursDe(d: DocumentLu, sections: Section[], domaine: string, desti
     if (!/m[ée]diat/i.test(texte)) continue;
     const lignes = texte.split("\n");
     const premiere = lignes.findIndex((l) => /m[ée]diat/i.test(l));
-    const zone = lignes.slice(Math.max(0, premiere), premiere + 12).join("\n");
-    const m = zone.match(NOM_MEDIATEUR);
-    const nom = m?.[1].replace(/\s+/g, " ").replace(/[\s.(-]+$/, "").trim() ?? null;
-    if (!nom || nom.length < 3 || /^(la|le|les|un|une|ce|cette|consommateur|client|tout|vous|en|si|il|dans|site|plateforme|article|code|loi)\b/i.test(nom)) continue;
+    const zone = lignes.slice(Math.max(0, premiere), premiere + 12).join("\n").slice(0, 6_000);
+    // La première tournure n'est pas toujours la bonne : on lit jusqu'à un vrai nom.
+    let trouve: { m: RegExpExecArray; nom: string } | null = null;
+    for (const m of zone.matchAll(NOM_MEDIATEUR)) {
+      const nom = m[1].replace(/\s+/g, " ").replace(/[\s.(-]+$/, "").trim();
+      if (nom.length >= 3 && !PAS_UN_NOM.test(nom)) { trouve = { m, nom }; break; }
+    }
+    if (!trouve) continue;
+    const { m, nom } = trouve;
     // L'adresse donnée par le site, si ce n'est ni la sienne ni l'ancienne
     // plateforme européenne, fermée depuis juillet 2025.
     const visibles = [...zone.matchAll(/\b(?:https?:\/\/)?(?:www\.)?((?:[a-z0-9-]+\.)+(?:fr|com|org|net|eu))(?:\/[^\s,;)]*)?/gi)].map((x) => x[1].toLowerCase());
@@ -424,7 +431,7 @@ function mediateursDe(d: DocumentLu, sections: Section[], domaine: string, desti
     const hote = [...visibles, ...liens].find((h) => !PLATEFORME_FERMEE.test(h) && h !== domaine && !h.endsWith(`.${domaine}`) && !zone.toLowerCase().includes(`@${h}`)) ?? null;
     const cp = zone.match(CODE_POSTAL);
     const adresse = cp ? extrait(zone.slice(Math.max(0, cp.index! - 90), cp.index! + cp[0].length)).split(/:\s*/).at(-1)!.slice(0, 180) : null;
-    if (!sortie.some((x) => plat(x.nom) === plat(nom))) sortie.push({ nom, url: hote ? `https://${hote}` : null, adresse: adresse && VOIE.test(adresse) ? adresse : null, destinataires, versionDu, preuve: { texte: extrait(zone, m!.index ?? 0, m![0].length), repere: s.repere, url: d.url } });
+    if (!sortie.some((x) => plat(x.nom) === plat(nom))) sortie.push({ nom, url: hote ? `https://${hote}` : null, adresse: adresse && VOIE.test(adresse) ? adresse : null, destinataires, versionDu, preuve: { texte: extrait(zone, m.index, m[0].length), repere: s.repere, url: d.url } });
   }
   return sortie;
 }

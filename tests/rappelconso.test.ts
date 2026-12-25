@@ -117,6 +117,7 @@ describe("suivre la source", () => {
     const c = avant!.contenu as ContenuBoutique;
     assert.deepEqual([c.rappels.map((r) => r.reference), c.rappels[0].marque, c.rappels[0].consigne], [["2026-11-0002"], "Marque d’essai", "Ne plus utiliser le produit. Contacter le point de vente."]);
     assert.ok(avant!.decision.services.includes("rappel_securite"));
+    assert.equal(c.sources.find((x) => x.nom === "RappelConso")!.vuLe, versJour(new Date()), "la page dit quand les rappels ont été relus");
     await p().ficheTouchee.deleteMany();
     await passer([], "2026-12-02");
     assert.equal((await p().rappelProduit.findUniqueOrThrow({ where: { reference: "2026-11-0002" } })).etat, "ANCIEN");

@@ -66,7 +66,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   };
   contenu.reponse = reponseImmediate(contenu);
   contenu.questions = questionsResolues(contenu);
-  contenu.sources = sourcesCitees(contenu, versJour(societeActuelle?.vueLe));
+  contenu.sources = sourcesCitees(contenu, versJour(societeActuelle?.vueLe), versJour(d.sourcesLe.get("rappelconso")));
   Object.assign(contenu, titrer(contenu));
 
   return {
@@ -156,14 +156,14 @@ function questionsResolues(c: ContenuBoutique): Question[] {
   return q.slice(0, 3);
 }
 
-function sourcesCitees(c: ContenuBoutique, sireneLe: Jour | null): SourceCitee[] {
+function sourcesCitees(c: ContenuBoutique, sireneLe: Jour | null, rappelsLe: Jour | null): SourceCitee[] {
   const vues = [...c.contacts.map((x) => x.verifieLe), c.conditions?.verifieLe ?? null, c.vendeur?.source === "SITE" ? c.vendeur.vuAu : null].filter((x): x is Jour => Boolean(x)).sort();
   const sources: SourceCitee[] = [];
   if (vues.length) sources.push({ nom: `Site ${c.domaine}`, objet: "vendeur, contacts, conditions", url: c.adresse, vuLe: vues.at(-1)! });
   if (c.vendeur && c.vendeur.source !== "SITE") sources.push({ nom: c.vendeur.preuve?.source ?? "Rapprochement", objet: "société exploitante", url: null, vuLe: c.vendeur.vuAu });
   if (c.vendeur?.siren) sources.push({ nom: "Sirene (Insee)", objet: "identité de la société", url: "https://www.sirene.fr/", vuLe: sireneLe });
   if (c.mediateur?.verifieLe) sources.push({ nom: "Commission des médiateurs (CECMC)", objet: "médiateur de la consommation", url: "https://www.economie.gouv.fr/mediation-conso", vuLe: c.mediateur.verifieLe });
-  if (c.rappels.length) sources.push({ nom: "RappelConso", objet: "rappels de produits qui citent ce site", url: "https://rappel.conso.gouv.fr/", vuLe: null });
+  if (c.rappels.length) sources.push({ nom: "RappelConso", objet: "rappels de produits qui citent ce site", url: "https://rappel.conso.gouv.fr/", vuLe: rappelsLe });
   return sources;
 }
 

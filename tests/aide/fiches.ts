@@ -26,7 +26,7 @@ export function boutique(plus: Partial<DonneesBoutique> = {}, champs: Partial<Do
   return {
     b: { id: "b1", domaine: "atelier-du-port.fr", nom: "Atelier Du Port", slug: "atelier-du-port-fr", entrepriseId: null, entreprise: null, rattachementSource: null, rattachementLe: null, derniereActivite: null, vues: 0, creeLe: j("2026-01-01"), majLe: j("2026-01-01"), ...champs } as unknown as DonneesBoutique["b"],
     restrictions: LIBRE, origine: { signalements: 0, decisions: 0, comptes: 0, evenements: 0, rattachee: false },
-    relations: [], canaux: [], designations: [], conditions: [], faits: [], corrections: [], enControle: [], rappels: [], procedures: [], dossiers: [], societes: new Map(), ...plus,
+    relations: [], canaux: [], designations: [], conditions: [], faits: [], corrections: [], enControle: [], rappels: [], procedures: [], dossiers: [], societes: new Map(), sourcesLe: new Map(), ...plus,
   };
 }
 

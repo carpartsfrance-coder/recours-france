@@ -27,12 +27,12 @@ async function main() {
   const debut = Date.now();
   await viderBase(prisma);
   await poserVitrine(prisma);
-  const n = await toucherTout(prisma, "démonstration");
+  await toucherTout(prisma, "démonstration");
   const b = await reconstruire(prisma);
   const annuaire = await recalculerAnnuaire(prisma);
   await recalculerSelections(prisma);
   await purger(prisma);
-  console.log(`${n.entreprises} sociétés et ${n.boutiques} boutiques suivies ; ${b.nouvelles} fiches publiées, ${b.entrees} proposées aux moteurs, ${annuaire.pages} listes, en ${((Date.now() - debut) / 1000).toFixed(1).replace(".", ",")} s.`);
+  console.log(`${b.nouvelles} fiches publiées, ${b.entrees} proposées aux moteurs, ${annuaire.pages} listes, en ${((Date.now() - debut) / 1000).toFixed(1).replace(".", ",")} s.`);
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; }).finally(() => prisma.$disconnect());
