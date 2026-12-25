@@ -2,18 +2,23 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
-import { normaliserDomaine } from "@/lib/boutiques";
-import { libelleSecteur } from "@/lib/maillage";
-import { formatNombre, formatSiren } from "@/lib/format";
+import { communeEnTitre, formatNombre, formatSiren } from "@/lib/format";
+import { chercherEntreprises } from "@/lib/recherche";
+import { libelleNaf } from "@/lib/referentiels/naf";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Signaler un problème avec une entreprise",
-  description:
-    "Rendez votre problème visible publiquement sur la fiche de l’entreprise. Gratuit, sans compte, en une minute environ. Vous recevez également un courrier de réclamation et les démarches à suivre.",
-  alternates: { canonical: "/signaler" },
-};
+/** Les adresses de recherche restent hors des moteurs ; la page elle-même y a sa place. */
+export async function generateMetadata({ searchParams }: { searchParams: Promise<{ q?: string }> }): Promise<Metadata> {
+  const { q } = await searchParams;
+  return {
+    title: "Signaler un problème avec une entreprise",
+    description:
+      "Rendez votre problème visible publiquement sur la fiche de l’entreprise. Gratuit, sans compte, en une minute environ. Vous recevez également un courrier de réclamation et les démarches à suivre.",
+    alternates: { canonical: "/signaler" },
+    ...(q ? { robots: { index: false, follow: true } } : {}),
+  };
+}
 
 /**
  * Entrée générique du tunnel : désigner l'entreprise concernée.
@@ -34,36 +39,13 @@ export default async function Signaler({
   const { q } = await searchParams;
   const requete = (q ?? "").trim();
 
-  const chiffres = requete.replace(/\D/g, "");
-  const domaine = requete.includes(".") ? normaliserDomaine(requete) : null;
-
-  const resultats = requete
-    ? await prisma.entreprise.findMany({
-        where: {
-          OR: [
-            { denomination: { contains: requete, mode: "insensitive" } },
-            { enseigne: { contains: requete, mode: "insensitive" } },
-            ...(chiffres.length >= 9 ? [{ siren: chiffres.slice(0, 9) }] : []),
-            ...(domaine ? [{ siteWeb: { contains: domaine, mode: "insensitive" as const } }] : []),
-          ],
-        },
-        select: {
-          slug: true,
-          siren: true,
-          denomination: true,
-          commune: true,
-          secteur: true,
-          _count: { select: { signalements: true } },
-        },
-        // Aucun tri en base : trier une recherche par fragment fait renoncer
-        // le planificateur aux index trigrammes et balayer les treize millions
-        // de lignes — vingt-cinq secondes au lieu de vingt millisecondes. Douze
-        // résultats se rangent en mémoire.
-        take: 12,
-      })
-    : [];
-
-  resultats.sort((a, b) => a.denomination.localeCompare(b.denomination, "fr"));
+  const trouvees = await chercherEntreprises(requete, { limite: 12 });
+  const declarations = new Map(
+    (trouvees.length
+      ? await prisma.signalement.groupBy({ by: ["entrepriseId"], where: { entrepriseId: { in: trouvees.map((e) => e.id) }, moderation: "PUBLIE" }, _count: true })
+      : []
+    ).map((g) => [g.entrepriseId, g._count]),
+  );
 
   return (
     <Page
@@ -98,27 +80,27 @@ export default async function Signaler({
           {requete ? (
             <>
               <h2 className="rfx-h2 rfx-h2--secondaire" style={{ marginTop: 32, fontSize: 18 }}>
-                {resultats.length > 0
+                {trouvees.length > 0
                   ? `Résultats pour « ${requete} »`
                   : `Aucun résultat pour « ${requete} »`}
               </h2>
 
-              {resultats.length > 0 ? (
+              {trouvees.length > 0 ? (
                 <ul className="rfx-liste" style={{ marginTop: 14 }}>
-                  {resultats.map((e) => (
+                  {trouvees.map((e) => (
                     <li key={e.slug}>
                       <Link href={`/signaler/${e.slug}`}>
                         <span style={{ minWidth: 0 }}>
                           <span style={{ display: "block", fontWeight: 600 }}>{e.denomination}</span>
                           <span className="rfx-mention">
-                            {[libelleSecteur(e.secteur ?? "autre"), e.commune, formatSiren(e.siren)]
+                            {[libelleNaf(e.naf, e.nafNomenclature ?? "NAFRev2"), e.commune ? communeEnTitre(e.commune) : null, formatSiren(e.siren)]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>
                         </span>
                         <span className="rfx-liste__compteur">
-                          {e._count.signalements > 0
-                            ? `${formatNombre(e._count.signalements)} signalement${e._count.signalements > 1 ? "s" : ""}`
+                          {declarations.get(e.id)
+                            ? `${formatNombre(declarations.get(e.id))} signalement${declarations.get(e.id)! > 1 ? "s" : ""}`
                             : "→"}
                         </span>
                       </Link>

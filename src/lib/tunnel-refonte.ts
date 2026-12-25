@@ -1,4 +1,5 @@
 import type { CategorieLitige, DemandeConsommateur } from "@prisma/client";
+import type { Famille as FamilleActeur } from "./referentiels/familles";
 
 /**
  * Taxonomie du tunnel, refonte d'août 2026.
@@ -155,24 +156,27 @@ export function demandeEnum(solution: string): DemandeConsommateur {
  * partent de la même liste et celui qui vient d'un garage doit lire trois
  * familles avant de trouver la sienne.
  */
-export function famillesPour(naf: string | null, secteur: string | null): Famille[] {
-  const tete = (() => {
-    const code = (naf ?? "").replace(/\./g, "").toUpperCase();
-    // Réparation automobile, construction, coiffure, réparation d'équipements :
-    // des activités de service où le litige porte sur une prestation.
-    if (/^(45[23]|43|41|33|95|96)/.test(code)) return "prestation";
-    // Vente à distance, commerce de détail.
-    if (/^(479|47|46)/.test(code)) return "achat";
-    // Télécoms, assurance, banque, énergie : le litige porte sur un contrat.
-    if (/^(61|64|65|66|35)/.test(code)) return "contrat";
-    if (secteur === "vente-distance" || secteur === "commerce-detail") return "achat";
-    if (secteur === "automobile" || secteur === "batiment") return "prestation";
-    if (secteur === "telecom" || secteur === "energie" || secteur === "banque-assurance") return "contrat";
-    return null;
-  })();
+export function famillesPour(famille: FamilleActeur | null): Famille[] {
+  const tete = famille ? (TETES[famille] ?? null) : null;
   if (!tete) return FAMILLES;
   return [...FAMILLES].sort((a, b) => (a.cle === tete ? -1 : b.cle === tete ? 1 : 0));
 }
+
+/**
+ * La famille de litige à présenter d'abord, selon le métier.
+ *
+ * Le code d'activité était lu sur ses deux premiers chiffres : un vendeur de
+ * pneus (45.32) passait pour un garage (45.20), et son client se voyait
+ * proposer d'abord « travaux mal faits ».
+ */
+const TETES: Partial<Record<FamilleActeur, string>> = {
+  "vente-en-ligne": "achat", "place-de-marche": "achat", "vente-domicile": "achat", commerce: "achat", grossiste: "achat",
+  "pieces-auto": "achat", "vente-vehicule": "achat", production: "achat", livraison: "achat",
+  garage: "prestation", batiment: "prestation", reparation: "prestation", beaute: "prestation", restauration: "prestation",
+  "services-personne": "prestation", sante: "prestation", formation: "prestation", voyage: "prestation", loisirs: "prestation",
+  telecom: "contrat", energie: "contrat", eau: "contrat", banque: "contrat", assurance: "contrat", numerique: "contrat",
+  "location-logement": "contrat", "agence-immobiliere": "contrat", "location-vehicule": "contrat",
+};
 
 /** La date approximative, ramenée à une date réelle pour le calcul des délais. */
 export function dateDepuisChip(cle: string): Date {

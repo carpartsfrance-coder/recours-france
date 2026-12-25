@@ -1,0 +1,54 @@
+/**
+ * Une base en panne répond 503, jamais 500 ni 404.
+ *
+ * Les 22 650 erreurs 5xx relevées en septembre étaient des 500 : pour un robot,
+ * « cette page est cassée ». Un 503 avec `Retry-After` dit « repassez plus
+ * tard », et la page garde sa place. Next ne permet pas à une page de choisir
+ * ce code ; on le corrige donc au moment où la réponse part, et seulement quand
+ * la base vient réellement de faire défaut.
+ */
+import { ServerResponse } from "node:http";
+
+/** Au-delà, une erreur 500 n'est plus imputée à la panne. */
+const DUREE_MS = 5_000;
+export const REESSAYER_APRES_S = 120;
+
+/** Partagé entre les copies du module que Next peut charger. */
+const etat = globalThis as unknown as { __panneBaseLe?: number; __reponse503?: boolean };
+
+/** Connexion refusée, coupée, saturée, ou requête interrompue par le délai. */
+const CODES_PRISMA = new Set(["P1000", "P1001", "P1002", "P1003", "P1008", "P1010", "P1011", "P1017", "P2024", "P2028"]);
+const CODES_POSTGRES = /\b(57014|57P0[1-5]|53[0-9]{3}|08[0-9A-Z]{3})\b/;
+
+export function estPanneBase(erreur: unknown): boolean {
+  const e = erreur as { name?: string; code?: string; errorCode?: string; message?: string; meta?: { code?: string } } | null;
+  if (!e || typeof e !== "object") return false;
+  if (e.name === "PrismaClientInitializationError" || e.name === "PrismaClientRustPanicError") return true;
+  if (CODES_PRISMA.has(e.code ?? "") || CODES_PRISMA.has(e.errorCode ?? "")) return true;
+  if (e.meta?.code && CODES_POSTGRES.test(e.meta.code)) return true;
+  return e.name === "PrismaClientUnknownRequestError" && /statement timeout|connection|57014/i.test(e.message ?? "");
+}
+
+/** La base a redémarré : cette connexion est morte, une autre répondra. */
+export const estConnexionPerimee = (erreur: unknown): boolean => (erreur as { code?: string } | null)?.code === "P1017";
+
+export const signalerPanne = (): void => void (etat.__panneBaseLe = Date.now());
+export const signalerReprise = (): void => void (etat.__panneBaseLe && (etat.__panneBaseLe = 0));
+export const panneEnCours = (): boolean => Date.now() - (etat.__panneBaseLe ?? 0) < DUREE_MS;
+
+/** À appeler une fois, au démarrage du serveur. */
+export function installerReponse503(): void {
+  if (etat.__reponse503) return;
+  etat.__reponse503 = true;
+  const origine = ServerResponse.prototype.writeHead as (...a: unknown[]) => ServerResponse;
+  ServerResponse.prototype.writeHead = function (this: ServerResponse, ...args: unknown[]) {
+    if (args[0] === 500 && panneEnCours() && !this.headersSent) {
+      args[0] = 503;
+      this.statusCode = 503;
+      this.statusMessage = "Service Unavailable";
+      this.setHeader("Retry-After", String(REESSAYER_APRES_S));
+      this.setHeader("Cache-Control", "no-store");
+    }
+    return origine.apply(this, args);
+  } as typeof ServerResponse.prototype.writeHead;
+}

@@ -59,7 +59,7 @@ export default async function CibleLibre({
         nom={cible.nom}
         lieu={null}
         siren={null}
-        familles={famillesPour(null, null)}
+        familles={famillesPour(null)}
         preselection={motif ? (DEPUIS_MOTIF[motif] ?? null) : null}
         fiche={cible.fiche}
         societe={cible.societe}

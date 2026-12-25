@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { Dossiers } from "@/components/fiche/dossiers";
 import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { versDossier } from "@/lib/dossiers";
 import { statistiquesEntreprise } from "@/lib/stats";
 import { formatNombre, formatSiren } from "@/lib/format";
@@ -12,11 +13,21 @@ export const dynamic = "force-dynamic";
 
 const PAR_PAGE = 25;
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+type Recherche = Promise<Record<string, string | string[] | undefined>>;
+
+const numeroDePage = (v: string | string[] | undefined): number | null =>
+  v === undefined ? 1 : typeof v === "string" && /^[1-9]\d{0,5}$/.test(v) ? Number(v) : null;
+
+export async function generateMetadata({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Recherche }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const page = numeroDePage((await searchParams).page) ?? 1;
+  const entreprise = await chargerEntreprise(slug);
+  const total = entreprise ? await prisma.signalement.count({ where: { entrepriseId: entreprise.id, moderation: "PUBLIE" } }) : 0;
   return {
-    title: entreprise ? `Dossiers enregistrés — ${entreprise.denomination}` : "Dossiers enregistrés",
+    title: entreprise ? `Dossiers enregistrés — ${entreprise.denomination}${page > 1 ? ` — page ${page}` : ""}` : "Dossiers enregistrés",
+    ...(entreprise ? { alternates: { canonical: `/entreprises/${entreprise.slug}/dossiers${page > 1 ? `?page=${page}` : ""}` } } : {}),
+    // Une liste vide n'apporte rien à un moteur ; elle reste utile au visiteur.
+    ...(total === 0 ? { robots: { index: false, follow: true } } : {}),
     description: entreprise
       ? `Tous les dossiers de consommateurs enregistrés sur Recours France concernant ${entreprise.denomination}, avec leur niveau de vérification et leur statut déclaré.`
       : undefined,
@@ -28,14 +39,16 @@ export default async function TousLesDossiers({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  searchParams: Recherche;
 }) {
   const { slug } = await params;
   const query = await searchParams;
-  const page = Math.max(1, Number(query.page ?? 1) || 1);
+  const page = numeroDePage(query.page);
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
-  if (!entreprise) notFound();
+  const entreprise = await chargerEntreprise(slug);
+  if (!entreprise || page === null) notFound();
+  if (entreprise.slug !== slug) permanentRedirect(`/entreprises/${entreprise.slug}/dossiers${page > 1 ? `?page=${page}` : ""}`);
+  if (query.page === "1") permanentRedirect(`/entreprises/${slug}/dossiers`);
 
   const [signalements, total, stats] = await Promise.all([
     prisma.signalement.findMany({
@@ -49,6 +62,7 @@ export default async function TousLesDossiers({
   ]);
 
   const pages = Math.max(1, Math.ceil(total / PAR_PAGE));
+  if (page > pages) notFound();
   const lien = (n: number) => `/entreprises/${slug}/dossiers${n > 1 ? `?page=${n}` : ""}`;
 
   return (

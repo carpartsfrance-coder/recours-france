@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { ADRESSE, absolu } from "@/lib/adresse";
+import { jsonPourBalise } from "@/lib/json-balise";
 
 /**
  * Balisage JSON-LD.
@@ -17,9 +18,7 @@ export function DonneesStructurees({ donnees }: { donnees: Record<string, unknow
   return (
     <script
       type="application/ld+json"
-      // Le contenu est construit par le serveur à partir de la base : aucune
-      // saisie utilisateur n'y transite.
-      dangerouslySetInnerHTML={{ __html: JSON.stringify(donnees) }}
+      dangerouslySetInnerHTML={{ __html: jsonPourBalise(donnees) }}
     />
   );
 }
