@@ -13,10 +13,10 @@ import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
-import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
+import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
-import { echeancesEvenement, echeancesProcedure, evenementImportant, procedurePublique, relaisDe } from "./evenements";
+import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, procedurePublique, relaisDe } from "./evenements";
 import { FORME, type ContenuBoutique, type EvenementImportant, type ExploitantBoutique, type FaitCourt, type FicheComposee, type Question, type SourceCitee } from "./types";
 
 const ORDRE = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
@@ -50,13 +50,13 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   const repli = exploitant ? mediateurPublie(exploitant) : null;
   const { mediateur, contradiction } = mediateurDes(d.designations, maintenant, repli ? { ...repli, adresse: null, urlSource: exploitant!.urlCgv, versionDu: null, verifieLe: null } : null);
   const regles = cgv && !masque("conditions") ? reglesDe(cgv.regles, cgv.url, versJour(cgv.versionDu)) : [];
-  const rappels = d.rappels.map((r) => ({ reference: r.reference, libelle: r.libelle, marque: r.marque, motif: r.motif, risques: r.risques, consigne: r.consigne, publieLe: versJour(r.publieLe), url: r.url })).slice(0, 5);
+  const { rappels, rappelsAutres } = rappelsPublics(d.rappels);
   const procedures = vendeur?.siren ? d.procedures.filter((p) => p.siren === vendeur.siren).map((p) => procedurePublique(p, new Map(), aujourdhui)) : [];
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
 
   const contenu: ContenuBoutique = {
     forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: (vendeur?.prouve ? exploitant?.secteur : null) ?? "vente-distance",
-    vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, derniereActivite: versJour(b.derniereActivite),
+    vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, rappelsAutres, derniereActivite: versJour(b.derniereActivite),
     evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
     // Quand la page propose déjà plusieurs vendeurs, « une autre société est déclarée » ne dit rien de plus.
@@ -70,7 +70,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   return {
     contenu, origine: d.origine, empreinte: empreinteDe(contenu), retiree: d.restrictions.fiche,
     revoirLe: prochaine([
-      ...contacts.map((c) => c.echeanceLe), ...procedures.flatMap(echeancesProcedure), ...echeancesDossiers(d.dossiers), ...echeancesEvenement([...precedents.map((p) => p.au), ...rappels.map((r) => r.publieLe)]),
+      ...contacts.map((c) => c.echeanceLe), ...procedures.flatMap(echeancesProcedure), ...echeancesDossiers(d.dossiers), ...echeancesEvenement(precedents.map((p) => p.au)), ...echeancesRappels(rappels),
       mediateur?.verifieLe ? ajouterJours(mediateur.verifieLe, 200) : null,
     ], aujourdhui),
   };
@@ -161,6 +161,7 @@ function sourcesCitees(c: ContenuBoutique, sireneLe: Jour | null): SourceCitee[]
   if (c.vendeur && c.vendeur.source !== "SITE") sources.push({ nom: c.vendeur.preuve?.source ?? "Rapprochement", objet: "société exploitante", url: null, vuLe: c.vendeur.vuAu });
   if (c.vendeur?.siren) sources.push({ nom: "Sirene (Insee)", objet: "identité de la société", url: "https://www.sirene.fr/", vuLe: sireneLe });
   if (c.mediateur?.verifieLe) sources.push({ nom: "Commission des médiateurs (CECMC)", objet: "médiateur de la consommation", url: "https://www.economie.gouv.fr/mediation-conso", vuLe: c.mediateur.verifieLe });
+  if (c.rappels.length) sources.push({ nom: "RappelConso", objet: "rappels de produits qui citent ce site", url: "https://rappel.conso.gouv.fr/", vuLe: null });
   return sources;
 }
 

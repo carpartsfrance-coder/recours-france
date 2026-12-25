@@ -88,7 +88,7 @@ export default async function FicheBoutique({ params }: { params: Promise<{ slug
     ...(decision.robots.index ? [{ libelle: libelleSecteur(c.secteur), href: cheminBoutiques(c.secteur) }] : []),
     { libelle: c.nom },
   ];
-  const parties = partiesDe(c, { tunnel, motifs, ailleurs, modifieeLe: versJour(decision.modifieeLe) });
+  const parties = partiesDe(c, { tunnel, motifs, ailleurs, aujourdhui: versJour(new Date())!, modifieeLe: versJour(decision.modifieeLe) });
 
   return (
     <Page entete={{ navActive: "boutiques" }} fil={fil}>
@@ -203,7 +203,7 @@ function Action({ c, ailleurs, tunnel }: { c: ContenuBoutique; ailleurs: Orienta
 // ── Les parties ──────────────────────────────────────────────────────────────
 
 type Partie = { id: string; menu: string; titre: string; intro: string | null; contenu: ReactNode };
-type Contexte = { tunnel: string; motifs: MotifResolu[]; ailleurs: Orientation | null; modifieeLe: Jour | null };
+type Contexte = { tunnel: string; motifs: MotifResolu[]; ailleurs: Orientation | null; aujourdhui: Jour; modifieeLe: Jour | null };
 
 const PRATIQUES = new Set(["ADRESSE_RETOUR", "SUIVI", "RESILIATION", "PAGE_AIDE"]);
 
@@ -222,7 +222,7 @@ function partiesDe(c: ContenuBoutique, x: Contexte): Partie[] {
       id: "dossiers", menu: "Dossiers", titre: "Dossiers publics", intro: c.dossiers.total ? "Ce que des clients ont déclaré sur Recours France." : null,
       contenu: <DossiersPublics d={c.dossiers} nom={c.nom} tunnel={x.tunnel} tous={v?.prouve && v.chemin ? { href: `${v.chemin}/dossiers`, libelle: `Voir tous les dossiers de ${nommer(v, "la société")}` } : null} />,
     },
-    c.rappels.length ? { id: "rappels", menu: "Rappels", titre: "Produits rappelés", intro: "Des produits vendus ici ont fait l’objet d’un rappel officiel.", contenu: <Rappels liste={c.rappels} /> } : null,
+    c.rappels.length ? { id: "rappels", menu: "Rappels", titre: "Produits rappelés", intro: "Les fiches officielles de rappel citent ce site parmi les points de vente.", contenu: <Rappels liste={c.rappels} autres={c.rappelsAutres} aujourdhui={x.aujourdhui} /> } : null,
     {
       id: "sources", menu: "Sources", titre: c.questions.length ? "Questions et sources" : "Sources", intro: null,
       contenu: (

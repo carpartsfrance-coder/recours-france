@@ -1664,6 +1664,8 @@ model Qualification {
 
 model RappelProduit {
   reference     String    @id
+  /// Une fiche officielle peut être corrigée : la dernière version vaut.
+  versionFiche  Int       @default(1)
   libelle       String
   marque        String?
   modeles       String?
@@ -1671,6 +1673,8 @@ model RappelProduit {
   gtins         String[]
   lots          String[]
   distributeurs String?
+  /// Domaines et enseignes que la fiche nomme parmi les points de vente.
+  cites         String[]
   motif         String?
   risques       String?
   consigne      String?
@@ -1682,22 +1686,28 @@ model RappelProduit {
   verifieLe     DateTime  @default(now())
   lotId         String?
 
-  liens RappelEntreprise[]
+  liens RappelLien[]
+
+  @@index([cites], type: Gin)
 }
 
-/// Rattachement démontré d'un rappel à une société. Une marque commune ne
-/// suffit pas : sans preuve, la ligne attend un contrôle et ne paraît pas.
-model RappelEntreprise {
+/// Un rappel ne paraît sur la page d'un site ou d'une société que si la fiche
+/// officielle les cite. Une marque commune ne suffit pas.
+model RappelLien {
   rappel    RappelProduit @relation(fields: [rappelRef], references: [reference], onDelete: Cascade)
   rappelRef String
-  siren     String
+  /// ENTREPRISE (SIREN) ou DOMAINE.
+  sujetType TypeSujet
+  sujetCle  String
   role      String
   etat      EtatRelation  @default(A_CONTROLER)
+  /// AUTOMATIQUE : la règle l'a posé et peut l'ôter. Sinon, une personne a tranché.
+  controle  ControleFait  @default(AUTOMATIQUE)
   preuve    String?
   creeLe    DateTime      @default(now())
 
-  @@id([rappelRef, siren, role])
-  @@index([siren])
+  @@id([rappelRef, sujetType, sujetCle, role])
+  @@index([sujetType, sujetCle])
 }
 
 /// Décision publiée par une administration. Rien ne paraît sans validation.

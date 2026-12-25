@@ -115,20 +115,28 @@ function TableauQualifications({ liste, titre, aujourdhui }: { liste: Qualificat
   );
 }
 
-export function Rappels({ liste }: { liste: RappelPublic[] }) {
+/** Un rappel est une consigne de sécurité, pas un reproche : la fiche officielle passe avant tout commentaire. */
+export function Rappels({ liste, autres = 0, aujourdhui }: { liste: RappelPublic[]; autres?: number; aujourdhui: Jour }) {
   return (
-    <ul className="rff-lignes">
-      {liste.map((r) => (
-        <li key={r.reference}>
-          <div>
-            <p className="rff-fort">{r.url ? <LienSortant href={r.url}>{typo(r.libelle)}</LienSortant> : typo(r.libelle)}</p>
-            <p>{typo([r.motif, r.risques].filter(Boolean).join(" · "))}</p>
-            {r.consigne ? <p>{typo(r.consigne)}</p> : null}
-          </div>
-          <div><p className="rff-source">{typo(`RappelConso, ${r.publieLe ? jourLong(r.publieLe) : "date non précisée"}`)}</p></div>
-        </li>
-      ))}
-    </ul>
+    <>
+      <ul className="rff-lignes">
+        {liste.map((r) => (
+          <li key={r.reference}>
+            <div>
+              <p className="rff-fort">{r.url ? <LienSortant href={r.url}>{typo(r.libelle)}</LienSortant> : typo(r.libelle)}</p>
+              {r.marque || r.modeles ? <p className="rff-source">{typo([r.marque, r.modeles].filter(Boolean).join(" · "))}</p> : null}
+              <p>{typo([r.motif, r.risques].filter(Boolean).join(" · "))}</p>
+              {r.consigne ? <p>{typo(r.consigne)}</p> : null}
+            </div>
+            <div>
+              <p className="rff-source">{typo(`Fiche ${r.reference}, ${r.publieLe ? jourLong(r.publieLe) : "date non précisée"}`)}</p>
+              {r.finLe ? <p className="rff-source">{typo(r.finLe < aujourdhui ? `Procédure terminée le ${jourLong(r.finLe)}` : `Procédure ouverte jusqu’au ${jourLong(r.finLe)}`)}</p> : null}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {autres ? <p className="rff-source">{typo(`${autres.toLocaleString("fr-FR")} autre${autres > 1 ? "s" : ""} rappel${autres > 1 ? "s" : ""} plus ancien${autres > 1 ? "s" : ""} : `)}<LienSortant href="https://rappel.conso.gouv.fr/">{typo("tous les rappels, sur le site officiel")}</LienSortant>.</p> : null}
+    </>
   );
 }
 

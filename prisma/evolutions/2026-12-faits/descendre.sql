@@ -38,7 +38,7 @@ UPDATE "Etablissement" t SET "adresse" = NULL FROM "RetraitDiffusion" r
 ALTER TABLE "PartieAnnonce" DROP CONSTRAINT "PartieAnnonce_annonceId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "RappelEntreprise" DROP CONSTRAINT "RappelEntreprise_rappelRef_fkey";
+ALTER TABLE "RappelLien" DROP CONSTRAINT "RappelLien_rappelRef_fkey";
 
 -- DropForeignKey
 ALTER TABLE "FichierPlan" DROP CONSTRAINT "FichierPlan_jeuId_fkey";
@@ -134,7 +134,7 @@ DROP TABLE "Qualification";
 DROP TABLE "RappelProduit";
 
 -- DropTable
-DROP TABLE "RappelEntreprise";
+DROP TABLE "RappelLien";
 
 -- DropTable
 DROP TABLE "DecisionAdministrative";

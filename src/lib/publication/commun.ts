@@ -2,14 +2,14 @@
  * Ce que les fiches entreprise et boutique calculent de la même façon.
  */
 import { createHash } from "node:crypto";
-import type { CanalContact, Fait } from "@prisma/client";
+import type { CanalContact, Fait, RappelProduit } from "@prisma/client";
 import { mediateurRetenu, montrable, versCanal, type Designation, type MediateurProuve } from "../contacts";
 import { ajouterJours, ecartJours, versJour, type Jour } from "../dates";
 import type { Client, Restrictions } from "../faits/retraits";
 import { avecJustificatif } from "../format";
 import type { Canal, ServiceConstate } from "../parcours/parcours";
 import type { DossierBrut, EnControle, SocieteCitee } from "./charger";
-import type { Dossiers, DossierPublic, RegleVente, Societe, Taux } from "./types";
+import type { Dossiers, DossierPublic, RappelPublic, RegleVente, Societe, Taux } from "./types";
 
 export type { Client };
 
@@ -97,6 +97,17 @@ const MESSAGES_CONTROLE: Record<string, string> = {
   mediateur: "Le site cite un médiateur que nous n’avons pas pu confirmer. Vérifiez-le dans les conditions de vente avant de le saisir.",
 };
 export const messagesEnControle = (questions: EnControle[]): string[] => [...new Set(questions.flatMap((q) => MESSAGES_CONTROLE[q.champ] ?? []))];
+
+// ── Rappels de produits ──────────────────────────────────────────────────────
+
+const RAPPELS_MONTRES = 8;
+
+export function rappelsPublics(lignes: RappelProduit[]): { rappels: RappelPublic[]; rappelsAutres: number } {
+  const tous = [...new Map(lignes.map((r) => [r.reference, r])).values()]
+    .map((r) => ({ reference: r.reference, libelle: r.libelle, marque: r.marque, modeles: r.modeles, motif: r.motif, risques: r.risques, consigne: r.consigne, publieLe: versJour(r.publieLe), finLe: versJour(r.finLe), url: r.url }))
+    .sort((a, b) => (b.publieLe ?? "").localeCompare(a.publieLe ?? "") || a.reference.localeCompare(b.reference));
+  return { rappels: tous.slice(0, RAPPELS_MONTRES), rappelsAutres: Math.max(0, tous.length - RAPPELS_MONTRES) };
+}
 
 // ── Dossiers de Recours France ───────────────────────────────────────────────
 

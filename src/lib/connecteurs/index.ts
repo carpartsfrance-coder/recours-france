@@ -17,6 +17,7 @@ import { lireJson, ressourceDataGouv, telecharger, type OptionsTelechargement } 
 import { bodacc, fenetreBodacc } from "./bodacc";
 import { comptesPublies } from "./comptes";
 import { mediateursOfficiels } from "./mediateurs";
+import { rappelconso } from "./rappelconso";
 import { COLONNES_RGE, rge } from "./rge";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour } from "./sirene";
 import { nouveautesSirene } from "./sirene-api";
@@ -181,6 +182,12 @@ export const SOURCES: Record<string, Source> = {
     connecteur: mediateursOfficiels as never, editeur: "CECMC, ministère de l’Économie", licence: "Licence ouverte 2.0", cadence: "mensuelle", toleranceJours: 60,
     page: "https://data.economie.gouv.fr/explore/dataset/mediation-consommation-annuaire-des-mediateurs/",
     obtenir: jeuEntier("mediateurs-cecmc", () => variable("MEDIATEURS_DATASET_URL", baseEconomie("mediation-consommation-annuaire-des-mediateurs"))),
+  },
+  rappelconso: {
+    connecteur: rappelconso as never, editeur: "DGCCRF", licence: "Licence ouverte 2.0", cadence: "quotidienne", toleranceJours: 7,
+    page: "https://www.data.gouv.fr/datasets/rappelconso-v2-rappels-de-produits/",
+    aConfirmer: "noms des colonnes distributeurs, gtin et date de fin de procédure, et du jeu « gtin-espaces »",
+    obtenir: jeuEntier("rappelconso", () => variable("RAPPELCONSO_DATASET_URL", baseEconomie("rappelconso-v2-gtin-espaces"))),
   },
 };
 

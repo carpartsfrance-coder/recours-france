@@ -14,6 +14,8 @@ import { nommer } from "./commun";
 
 /** Au-delà, une procédure close ou une cession n'oriente plus grand monde. */
 const RECENT_JOURS = 3 * 365;
+const RAPPEL_RECENT_JOURS = 180;
+const RAPPELS_NOMBREUX = 3;
 
 export const LIEN_BODACC = "https://www.bodacc.fr/";
 export function preuveBodacc(id: string, url: string | null, publieeLe: Jour | null): Preuve {
@@ -137,7 +139,10 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
       lien: site.suivant?.chemin ? { libelle: `Voir la fiche de ${suivant}`, url: site.suivant.chemin } : null,
     };
   }
-  const rappel = d.rappels.filter((r) => recent(r.publieLe, 365)).sort((a, b) => b.publieLe!.localeCompare(a.publieLe!))[0];
+  // Une grande enseigne est citée par des dizaines de fiches : aucune n'est
+  // alors l'événement du jour. Leur liste est plus bas dans la page.
+  const rappels = d.rappels.filter((r) => recent(r.publieLe, 365));
+  const rappel = rappels.length <= RAPPELS_NOMBREUX ? rappels.find((r) => recent(r.publieLe, RAPPEL_RECENT_JOURS)) : undefined;
   if (rappel) {
     return {
       cle: "rappel", titre: "Produit rappelé", texte: `${rappel.libelle}, rappel publié le ${jourLong(rappel.publieLe)}${rappel.motif ? ` : ${rappel.motif}` : ""}.`, consequence: rappel.consigne ?? "Cessez d’utiliser le produit et suivez les consignes de la fiche officielle.",
@@ -148,3 +153,4 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
 }
 
 export const echeancesEvenement = (jours: (Jour | null)[]): Jour[] => jours.filter((j): j is Jour => j !== null).flatMap((j) => [ajouterJours(j, 366), ajouterJours(j, RECENT_JOURS + 1)]);
+export const echeancesRappels = (rappels: RappelPublic[]): Jour[] => rappels.flatMap((r) => (r.publieLe ? [ajouterJours(r.publieLe, RAPPEL_RECENT_JOURS + 1), ajouterJours(r.publieLe, 366), ajouterJours(r.publieLe, RECENT_JOURS + 1), ...(r.finLe ? [ajouterJours(r.finLe, 1)] : [])] : []));

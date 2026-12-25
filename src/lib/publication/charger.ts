@@ -140,6 +140,12 @@ async function groupesDe(client: Client, demandes: { naf: string | null; exercic
   return regrouper(lignes.map((l) => ({ ...l, voisines: l.voisines as unknown as Voisines })), (l) => l.groupe);
 }
 
+/** Les rappels dont la fiche officielle cite ce site ou cette société, et qui y figurent toujours. */
+async function rappelsDe(client: Client, sujetType: "ENTREPRISE" | "DOMAINE", cles: string[]): Promise<Map<string, RappelProduit[]>> {
+  const liens = await client.rappelLien.findMany({ where: { sujetType, sujetCle: { in: cles }, etat: "CONFIRMEE", rappel: { etat: "CONNU" } }, include: { rappel: true }, orderBy: [{ rappel: { publieLe: "desc" } }, { rappelRef: "asc" }] });
+  return new Map([...regrouper(liens, (l) => l.sujetCle)].map(([cle, l]) => [cle, l.map((x) => x.rappel)]));
+}
+
 export async function chargerEntreprises(client: Client, sirens: string[]): Promise<Map<string, DonneesEntreprise>> {
   const lignes = await client.entreprise.findMany({
     where: { siren: { in: [...new Set(sirens)] } },
@@ -178,7 +184,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
     client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE", remplaceLe: null } }),
     client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
-    client.rappelEntreprise.findMany({ where: { siren: { in: cles }, etat: "CONFIRMEE" }, include: { rappel: true } }),
+    rappelsDe(client, "ENTREPRISE", cles),
     client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
     client.decisionAdministrative.findMany({ where: { siren: { in: cles }, rapprochement: "CONFIRMEE", controle: "VALIDE" }, orderBy: { publieeLe: "desc" } }),
     client.signalement.findMany({ where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, entrepriseId: true }, orderBy: { creeLe: "desc" } }),
@@ -238,7 +244,6 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   }
   const correctionsPar = regrouper(corrections, (x) => x.sujetCle);
   const qualificationsPar = parSiren(qualifications);
-  const rappelsPar = parSiren(rappels);
   const decisionsPar = parEntreprise(decisions);
   const sanctionsPar = parSiren(sanctions);
   const dossiersPar = parEntreprise(dossiers);
@@ -270,7 +275,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
       corrections: correctionsPar.get(e.siren) ?? [],
       enControle: enControle.filter((v) => (v.sujetType === "ENTREPRISE" ? v.sujetCle === e.siren : siens.has(v.sujetCle))),
       qualifications: qualificationsPar.get(e.siren) ?? [],
-      rappels: (rappelsPar.get(e.siren) ?? []).map((r) => r.rappel),
+      rappels: rappels.get(e.siren) ?? [],
       decisions: decisionsPar.get(e.id) ?? [],
       sanctions: sanctionsPar.get(e.siren) ?? [],
       dossiers: (dossiersPar.get(e.id) ?? []).filter((d) => !estEssai(d.email)),
@@ -302,7 +307,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
   const [societes, procedures, rappels] = await Promise.all([
     societesCitees(client, sirens),
     sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
-    sirens.length ? client.rappelEntreprise.findMany({ where: { siren: { in: sirens }, etat: "CONFIRMEE" }, include: { rappel: true } }) : [],
+    rappelsDe(client, "DOMAINE", cles),
   ]);
   const relationsPar = regrouper(relations, (r) => r.deCle);
   const canauxPar = regrouper(canaux, (c) => c.domaine);
@@ -328,7 +333,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
       corrections: sesFaits.filter(estCorrection),
       enControle: enControle.filter((v) => v.sujetCle === b.domaine),
       procedures: procedures.filter((p) => siens.has(p.siren)),
-      rappels: rappels.filter((r) => siens.has(r.siren)).map((r) => r.rappel),
+      rappels: rappels.get(b.domaine) ?? [],
       dossiers: (dossiersPar.get(b.id) ?? []).filter((d) => !estEssai(d.email)),
       societes,
     }];

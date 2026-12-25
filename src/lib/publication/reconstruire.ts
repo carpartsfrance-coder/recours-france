@@ -288,7 +288,7 @@ export async function rafraichirFiche(client: PrismaClient, type: TypeSuivi, cle
 /** Toutes les sociétés dont on sait autre chose que l'identité. */
 export const SOCIETES_AVEC_FAITS = `
   SELECT p.siren FROM "PartieAnnonce" p UNION SELECT siren FROM "ExerciceComptable" UNION SELECT siren FROM "ProcedureCollective" UNION SELECT siren FROM "Qualification"
-  UNION SELECT siren FROM "CanalContact" WHERE siren IS NOT NULL UNION SELECT siren FROM "RappelEntreprise" UNION SELECT siren FROM "DecisionAdministrative" WHERE siren IS NOT NULL
+  UNION SELECT siren FROM "CanalContact" WHERE siren IS NOT NULL UNION SELECT "sujetCle" FROM "RappelLien" WHERE "sujetType" = 'ENTREPRISE' UNION SELECT siren FROM "DecisionAdministrative" WHERE siren IS NOT NULL
   UNION SELECT "versCle" FROM "RelationActeur" WHERE "versType" = 'ENTREPRISE' UNION SELECT "deCle" FROM "RelationActeur" WHERE "deType" = 'ENTREPRISE'
   UNION SELECT e.siren FROM "Entreprise" e WHERE e.id IN (
     SELECT "entrepriseId" FROM "Signalement" WHERE "entrepriseId" IS NOT NULL UNION SELECT "entrepriseId" FROM "DecisionJustice" UNION SELECT "entrepriseId" FROM "CompteAnnuel" UNION SELECT "entrepriseId" FROM "Evenement"

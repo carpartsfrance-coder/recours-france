@@ -84,7 +84,7 @@ export type EtablissementPublic = {
 };
 
 export type QualificationPublique = { nom: string; domaine: string; organisme: string; du: Jour; au: Jour; url: string | null; siret: string; commune: string | null };
-export type RappelPublic = { reference: string; libelle: string; marque: string | null; motif: string | null; risques: string | null; consigne: string | null; publieLe: Jour | null; url: string | null };
+export type RappelPublic = { reference: string; libelle: string; marque: string | null; modeles: string | null; motif: string | null; risques: string | null; consigne: string | null; publieLe: Jour | null; finLe: Jour | null; url: string | null };
 export type DecisionPublique = { le: Jour | null; juridiction: string; objet: string | null; role: string; issue: string; url: string | null; suites: string | null };
 
 export type DossierPublic = {
@@ -201,6 +201,7 @@ export type ContenuEntreprise = Commun & {
   /** Au-delà de ce que la page montre : on dit combien, et où les trouver. */
   qualificationsAutres: number;
   rappels: RappelPublic[];
+  rappelsAutres: number;
   decisions: DecisionPublique[];
   sanctions: DecisionPublique[];
 };
@@ -222,6 +223,7 @@ export type ContenuBoutique = Commun & {
   conditions: { url: string; versionDu: Jour | null; verifieLe: Jour | null } | null;
   regles: RegleVente[];
   rappels: RappelPublic[];
+  rappelsAutres: number;
   derniereActivite: Jour | null;
 };
 

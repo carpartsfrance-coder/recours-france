@@ -531,6 +531,7 @@ CREATE TABLE "Qualification" (
 -- CreateTable
 CREATE TABLE "RappelProduit" (
     "reference" TEXT NOT NULL,
+    "versionFiche" INTEGER NOT NULL DEFAULT 1,
     "libelle" TEXT NOT NULL,
     "marque" TEXT,
     "modeles" TEXT,
@@ -538,6 +539,7 @@ CREATE TABLE "RappelProduit" (
     "gtins" TEXT[],
     "lots" TEXT[],
     "distributeurs" TEXT,
+    "cites" TEXT[],
     "motif" TEXT,
     "risques" TEXT,
     "consigne" TEXT,
@@ -553,15 +555,17 @@ CREATE TABLE "RappelProduit" (
 );
 
 -- CreateTable
-CREATE TABLE "RappelEntreprise" (
+CREATE TABLE "RappelLien" (
     "rappelRef" TEXT NOT NULL,
-    "siren" TEXT NOT NULL,
+    "sujetType" "TypeSujet" NOT NULL,
+    "sujetCle" TEXT NOT NULL,
     "role" TEXT NOT NULL,
     "etat" "EtatRelation" NOT NULL DEFAULT 'A_CONTROLER',
+    "controle" "ControleFait" NOT NULL DEFAULT 'AUTOMATIQUE',
     "preuve" TEXT,
     "creeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    CONSTRAINT "RappelEntreprise_pkey" PRIMARY KEY ("rappelRef","siren","role")
+    CONSTRAINT "RappelLien_pkey" PRIMARY KEY ("rappelRef","sujetType","sujetCle","role")
 );
 
 -- CreateTable
@@ -959,7 +963,10 @@ CREATE INDEX "Qualification_siren_idx" ON "Qualification"("siren");
 CREATE UNIQUE INDEX "Qualification_siret_organisme_code_domaine_du_key" ON "Qualification"("siret", "organisme", "code", "domaine", "du");
 
 -- CreateIndex
-CREATE INDEX "RappelEntreprise_siren_idx" ON "RappelEntreprise"("siren");
+CREATE INDEX "RappelProduit_cites_idx" ON "RappelProduit" USING GIN ("cites");
+
+-- CreateIndex
+CREATE INDEX "RappelLien_sujetType_sujetCle_idx" ON "RappelLien"("sujetType", "sujetCle");
 
 -- CreateIndex
 CREATE INDEX "DecisionAdministrative_siren_idx" ON "DecisionAdministrative"("siren");
@@ -1034,7 +1041,7 @@ CREATE INDEX "MesureRecherche_jour_idx" ON "MesureRecherche"("jour");
 ALTER TABLE "PartieAnnonce" ADD CONSTRAINT "PartieAnnonce_annonceId_fkey" FOREIGN KEY ("annonceId") REFERENCES "AnnonceLegale"("id") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "RappelEntreprise" ADD CONSTRAINT "RappelEntreprise_rappelRef_fkey" FOREIGN KEY ("rappelRef") REFERENCES "RappelProduit"("reference") ON DELETE CASCADE ON UPDATE CASCADE;
+ALTER TABLE "RappelLien" ADD CONSTRAINT "RappelLien_rappelRef_fkey" FOREIGN KEY ("rappelRef") REFERENCES "RappelProduit"("reference") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FichierPlan" ADD CONSTRAINT "FichierPlan_jeuId_fkey" FOREIGN KEY ("jeuId") REFERENCES "JeuPlan"("id") ON DELETE CASCADE ON UPDATE CASCADE;

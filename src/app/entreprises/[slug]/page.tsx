@@ -282,7 +282,13 @@ function Verifier({ c, aujourdhui }: { c: ContenuEntreprise; aujourdhui: Jour })
           <Qualifications liste={c.qualifications} autres={c.qualificationsAutres} aujourdhui={aujourdhui} />
         </>
       ) : null}
-      {c.rappels.length ? <><h3 className="rff-h3">{typo("Produits rappelés")}</h3><Rappels liste={c.rappels} /></> : null}
+      {c.rappels.length ? (
+        <>
+          <h3 className="rff-h3">{typo("Produits rappelés")}</h3>
+          <p>{typo("Les fiches officielles de rappel citent cette société parmi les points de vente. Le fabricant peut en être un autre.")}</p>
+          <Rappels liste={c.rappels} autres={c.rappelsAutres} aujourdhui={aujourdhui} />
+        </>
+      ) : null}
     </>
   );
 }
