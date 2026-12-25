@@ -1234,12 +1234,17 @@ model RetraitDiffusion {
   origine   OrigineRetrait
   motif     String
 
+  /// Date de la décision, à la source.
   effetLe   DateTime  @default(now())
+  /// Date à laquelle le site l'a enregistrée : un plan de site déjà écrit
+  /// écarte ce qui a été retiré depuis.
+  poseLe    DateTime  @default(now())
   leveLe    DateTime?
   leveMotif String?
   auteur    String?
 
   @@unique([sujetType, sujetCle, portee, champ, origine])
+  @@index([poseLe])
 }
 
 // ── Annonces légales et procédures ───────────────────────────────────────────

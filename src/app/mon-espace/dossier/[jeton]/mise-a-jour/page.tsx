@@ -7,6 +7,7 @@ import { prisma } from "@/lib/db";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { recalculerIndices } from "@/lib/stats";
 import { RESULTATS, SITUATIONS_SUIVI } from "@/lib/tunnel";
+import { apresDossier } from "@/lib/publication/apres";
 
 export const dynamic = "force-dynamic";
 
@@ -73,6 +74,7 @@ export default async function MiseAJour({
     });
 
     if (ouvert.entrepriseId) await recalculerIndices(ouvert.entrepriseId).catch(() => undefined);
+    await apresDossier(ouvert.id);
     revalidatePath(`/mon-espace/dossier/${jeton}`);
     redirect(`/mon-espace/dossier/${jeton}?maj=1`);
   }

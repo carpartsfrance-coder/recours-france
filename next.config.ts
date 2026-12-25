@@ -49,7 +49,17 @@ const nextConfig: NextConfig = {
         // pendant des années, souvent par quelqu'un d'autre.
         statusCode: 301,
       },
+      // L'adresse que tout outil essaie en premier.
+      { source: "/sitemap.xml", destination: "/sitemap-index.xml", permanent: true },
     ];
+  },
+
+  /**
+   * Les fichiers du plan de site sont à la racine : un plan ne peut décrire que
+   * des adresses placées sous son propre dossier.
+   */
+  async rewrites() {
+    return [{ source: "/sitemap-:nom([a-z]+(?:-[01]+)?).xml", destination: "/api/plan/:nom" }];
   },
 
   async headers() {

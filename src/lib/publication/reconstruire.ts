@@ -86,8 +86,19 @@ export type Bilan = {
 type Brouillon = { id: string | null; fiches: number; modifiees: number; entrees: number; sorties: number; retraits: number; motifs: Record<string, number>; exemples: Record<string, string[]> };
 const brouillon = (): Brouillon => ({ id: null, fiches: 0, modifiees: 0, entrees: 0, sorties: 0, retraits: 0, motifs: {}, exemples: {} });
 
-/** Fiches dont une date arrive à terme : un contact à revérifier, un sursis fini. */
+/**
+ * Fiches dont une date arrive à terme : un contact à revérifier, un sursis fini.
+ * Et, par sécurité, celles dont un dossier a changé sans que la fiche ait suivi.
+ */
 export async function toucherEcheances(client: Client, maintenant: Date): Promise<number> {
+  await client.$executeRawUnsafe(
+    `INSERT INTO "FicheTouchee" (type, cle, raison, priorite, "creeLe")
+     SELECT DISTINCT x.type::"TypeFiche", x.cle, 'dossier modifié', 5, now() FROM "Signalement" s
+       LEFT JOIN "Boutique" b ON b.id = s."boutiqueId" LEFT JOIN "Entreprise" e ON e.id = coalesce(s."entrepriseId", b."entrepriseId")
+       CROSS JOIN LATERAL (VALUES ('ENTREPRISE', e.siren), ('BOUTIQUE', b.domaine)) AS x(type, cle)
+       LEFT JOIN "FichePublique" f ON f.type = x.type::"TypeFiche" AND f.cle = x.cle
+     WHERE x.cle IS NOT NULL AND s."majLe" > now() - interval '3 days' AND s."majLe" > coalesce(f."decideeLe", '-infinity') ON CONFLICT (type, cle) DO NOTHING`,
+  );
   return client.$executeRawUnsafe(
     `INSERT INTO "FicheTouchee" (type, cle, raison, priorite, "creeLe") SELECT type, cle, 'échéance', 60, now() FROM "FichePublique" WHERE type <> 'ANNUAIRE' AND ("revoirLe" <= $1 OR "sursisJusquau" <= $1) ON CONFLICT (type, cle) DO NOTHING`, maintenant,
   );

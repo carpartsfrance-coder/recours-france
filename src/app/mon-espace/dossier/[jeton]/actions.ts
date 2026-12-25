@@ -8,6 +8,7 @@ import { controlerOctets } from "@/lib/controle-pieces";
 import { analyserCoherence } from "@/lib/coherence";
 import { reponseEncorePossible } from "@/lib/contestations";
 import { recalculerIndices } from "@/lib/stats";
+import { apresDossier } from "@/lib/publication/apres";
 
 export type EtatDossier = { message?: string; erreur?: string };
 
@@ -57,6 +58,7 @@ export async function enregistrerReponse(_precedent: EtatDossier, donnees: FormD
       `Déclarée par le consommateur${commentaire ? ` : ${commentaire}` : "."} Recours France n’a pas reçu cette réponse.`,
     );
     await rafraichirIndices(signalement.entrepriseId);
+    await apresDossier(signalement.id);
     revalidatePath(`/mon-espace/dossier/${jeton}`);
     return { message: "Réponse enregistrée. Le statut de votre signalement a été mis à jour." };
   } catch (e) {
@@ -92,6 +94,7 @@ export async function confirmerResolution(_precedent: EtatDossier, donnees: Form
         : "Geste commercial ou remboursement incomplet déclaré par le consommateur.",
     );
     await rafraichirIndices(signalement.entrepriseId);
+    await apresDossier(signalement.id);
     revalidatePath(`/mon-espace/dossier/${jeton}`);
     return {
       message: complete
@@ -125,6 +128,7 @@ export async function cloturerSignalement(_precedent: EtatDossier, donnees: Form
       "Aucune résolution n’a été confirmée : le signalement n’est pas compté comme résolu.",
     );
     await rafraichirIndices(signalement.entrepriseId);
+    await apresDossier(signalement.id);
     revalidatePath(`/mon-espace/dossier/${jeton}`);
     return { message: "Signalement clôturé. Vous pouvez toujours le rouvrir en nous écrivant." };
   } catch (e) {
@@ -283,6 +287,7 @@ export async function ajouterJustificatif(_precedent: EtatDossier, donnees: Form
         where: { id: signalement.id },
         data: { niveauVerification: "PIECE_DEPOSEE" },
       });
+      await apresDossier(signalement.id);
     }
     await journaliser(
       signalement.id,
@@ -325,6 +330,7 @@ export async function supprimerSignalement(_precedent: EtatDossier, donnees: For
       },
     });
     await rafraichirIndices(signalement.entrepriseId);
+    await apresDossier(signalement.id);
     revalidatePath(`/mon-espace/dossier/${jeton}`);
     return { message: "Votre signalement et vos pièces ont été supprimés. Il ne figure plus dans aucune statistique." };
   } catch (e) {

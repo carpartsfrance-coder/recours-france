@@ -34,7 +34,7 @@ export async function retirer(client: Client, d: DemandeRetrait): Promise<string
   await client.retraitDiffusion.upsert({
     where: { sujetType_sujetCle_portee_champ_origine: cles },
     create: { ...cles, motif: d.motif, auteur: d.auteur ?? null, effetLe },
-    update: { motif: d.motif, auteur: d.auteur ?? null, effetLe, leveLe: null, leveMotif: null },
+    update: { motif: d.motif, auteur: d.auteur ?? null, effetLe, poseLe: new Date(), leveLe: null, leveMotif: null },
   });
   const chemins = await cheminsDe(client, d.type, d.cle);
   if (portee !== "FICHE") {

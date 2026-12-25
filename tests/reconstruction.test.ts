@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, test } from "node:test";
 import { retirer, toucher } from "../src/lib/faits/retraits";
 import { lireFiche } from "../src/lib/publication/lire";
+import { fichesDesDossiers, noterDossiers } from "../src/lib/publication/dossiers";
 import { cheminPublic, purger, secretValable } from "../src/lib/publication/purge";
 import { rafraichirFiche, reconstruire, toucherTout, type OptionsReconstruction } from "../src/lib/publication/reconstruire";
 import { activer, annuler } from "../src/lib/publication/versions";
@@ -214,4 +215,26 @@ test("purge : refusée sans secret, reprise après un échec, chemins publics se
     delete process.env.SECRET_INTERNE;
   }
   assert.deepEqual(["/entreprises/x-1", "/annuaire/auto/13/marseille", "/", "/admin", "//evil.example", "https://x.fr", "/entreprises/[slug]", "/mon-espace/dossier/abc", 3].map(cheminPublic), [true, true, true, false, false, false, false, false, false]);
+});
+
+test("un dossier modifié refait la société et la boutique, même si l’on a oublié de le dire", async () => {
+  await societes(2);
+  const e = await base.prisma.entreprise.findUniqueOrThrow({ where: { siren: siren(1) } });
+  const b = await base.prisma.boutique.create({ data: { domaine: "site-1.fr", nom: "Site 1", slug: "site-1-fr", entrepriseId: e.id, rattachementSource: "mentions-legales" } });
+  const s = await base.prisma.signalement.create({ data: { reference: "RF-2026-000001", categorie: "LIVRAISON", dateFaits: apres(-20), email: "a@dossier.invalid", boutiqueId: b.id, resume: "secret", moderation: "PUBLIE" } });
+  assert.deepEqual((await fichesDesDossiers(base.prisma, [s.id])).map((f) => `${f.type} ${f.cle}`).sort(), ["BOUTIQUE site-1.fr", `ENTREPRISE ${siren(1)}`]);
+  await noterDossiers(base.prisma, [s.id]);
+  assert.equal(await base.prisma.ficheTouchee.count({ where: { priorite: 0 } }), 2);
+  await refaire({ maintenant: new Date() });
+  assert.equal((await fiche("site-1.fr", "BOUTIQUE"))?.etat, "INDEXABLE", "un dossier public suffit");
+
+  // Une écriture directe en base, sans passer par l'aide : la file la rattrape.
+  await base.prisma.signalement.update({ where: { id: s.id }, data: { moderation: "RETIRE" } });
+  assert.equal(await base.prisma.ficheTouchee.count(), 0);
+  await refaire({ maintenant: new Date() });
+  const lue = await lireFiche(base.prisma, "BOUTIQUE", "site-1.fr");
+  assert.equal(lue!.contenu.dossiers.total, 0);
+  assert.ok(!JSON.stringify(lue).includes("secret"), "le récit n’entre jamais dans une fiche");
+  await refaire({ maintenant: new Date() });
+  assert.equal(await base.prisma.ficheTouchee.count(), 0, "et ne tourne pas en rond");
 });

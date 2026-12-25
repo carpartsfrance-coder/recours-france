@@ -242,6 +242,7 @@ CREATE TABLE "RetraitDiffusion" (
     "origine" "OrigineRetrait" NOT NULL,
     "motif" TEXT NOT NULL,
     "effetLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "poseLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "leveLe" TIMESTAMP(3),
     "leveMotif" TEXT,
     "auteur" TEXT,
@@ -857,6 +858,9 @@ CREATE INDEX "RelationActeur_lotId_idx" ON "RelationActeur"("lotId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "RelationActeur_deType_deCle_role_versType_versCle_perimetre_key" ON "RelationActeur"("deType", "deCle", "role", "versType", "versCle", "perimetre", "source", "sourceRef");
+
+-- CreateIndex
+CREATE INDEX "RetraitDiffusion_poseLe_idx" ON "RetraitDiffusion"("poseLe");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "RetraitDiffusion_sujetType_sujetCle_portee_champ_origine_key" ON "RetraitDiffusion"("sujetType", "sujetCle", "portee", "champ", "origine");

@@ -12,6 +12,7 @@
 import { prisma } from "../src/lib/db";
 import { supprimerPiece } from "../src/lib/upload";
 import { executerTache } from "../src/lib/taches";
+import { noterDossiers } from "../src/lib/publication/dossiers";
 
 const MOIS = 30 * 24 * 60 * 60 * 1000;
 const ANS = 365 * 24 * 60 * 60 * 1000;
@@ -65,6 +66,7 @@ async function main() {
     for (const s of anciens) {
       for (const j of s.justificatifs) await supprimerPiece(j.cheminStockage);
     }
+    await noterDossiers(prisma, anciens.map((s) => s.id));
     await prisma.signalement.deleteMany({ where: { id: { in: anciens.map((s) => s.id) } } });
   }
   rapporter("signalement(s) de plus de 5 ans", anciens.length);
