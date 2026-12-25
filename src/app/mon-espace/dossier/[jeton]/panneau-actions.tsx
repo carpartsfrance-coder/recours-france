@@ -227,8 +227,8 @@ export function FormulaireRappels({ jeton, actifs }: { jeton: string; actifs: bo
       </p>
       <p className="rf-legende rf-mt-10">
         Une exception : si l’entreprise entre en procédure collective, vous serez prévenu même sans rappels.
-        Le délai de déclaration de créance est de deux mois, et son dépassement éteint définitivement votre
-        droit à réclamer.
+        Le délai pour déclarer votre créance est de deux mois. Passé ce délai, elle est en principe écartée des
+        remboursements.
       </p>
       <button type="submit" className="rf-btn rf-btn--neutre rf-mt-14" disabled={enCours}>
         {enCours ? "Enregistrement…" : actifs ? "Ne plus recevoir de rappels" : "Recevoir à nouveau les rappels"}

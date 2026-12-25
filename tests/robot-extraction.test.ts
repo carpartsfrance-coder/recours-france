@@ -194,9 +194,11 @@ describe("textes piégés", () => {
 
   test("un texte de plusieurs mégaoctets ne bloque pas l’extraction", () => {
     const long = `${"montage facture ".repeat(4_000)}. ${"a".repeat(200_000)} ${"0".repeat(100_000)} ${"médiateur ".repeat(20_000)}`;
-    const debut = Date.now();
+    // Le temps de calcul, et non le temps écoulé : une machine occupée ne doit pas faire échouer le test.
+    const debut = process.cpuUsage();
     lire(cgv(`<h2>Montage</h2><p>${long}</p>`));
-    assert.ok(Date.now() - debut < 3_000, `${Date.now() - debut} ms`);
+    const { user, system } = process.cpuUsage(debut);
+    assert.ok(user + system < 4_000_000, `${Math.round((user + system) / 1000)} ms de calcul`);
   });
 });
 

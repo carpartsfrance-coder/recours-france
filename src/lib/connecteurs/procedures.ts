@@ -86,7 +86,7 @@ export type Procedure = {
 };
 
 /** Deux mois après la publication de l'ouverture (article R. 622-24 du code de commerce). */
-function deuxMoisApres(j: Jour): Jour {
+export function deuxMoisApres(j: Jour): Jour {
   const d = versDate(j);
   const jour = d.getUTCDate();
   d.setUTCDate(1);

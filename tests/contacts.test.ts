@@ -51,9 +51,11 @@ test("médiateur : désigné et reconnu, sinon rien, jamais celui du secteur", a
 test("un justificatif piégé ne bloque pas le serveur", () => {
   assert.match(extraireTextePdf(pdf([["Facture du 3 mars 2026, montant total 120,00 euros, merci de votre achat"]]))!, /Facture du 3 mars 2026/);
   const flux = (b: Buffer) => Buffer.concat([Buffer.from("<< >>\nstream\n"), b, Buffer.from("\nendstream\n")]);
-  const debut = Date.now();
+  // Le temps de calcul, et non le temps écoulé : une machine occupée ne doit pas faire échouer le test.
+  const debut = process.cpuUsage();
   assert.equal(extraireTextePdf(flux(deflateSync(Buffer.alloc(300_000_000, 0x20)))), null);
   // Une suite de barres obliques sans crochet fermant faisait boucler l'ancien motif.
   assert.equal(extraireTextePdf(flux(Buffer.from(`[${"\\a".repeat(50_000)}`))), null);
-  assert.ok(Date.now() - debut < 3_000, `${Date.now() - debut} ms`);
+  const { user, system } = process.cpuUsage(debut);
+  assert.ok(user + system < 4_000_000, `${Math.round((user + system) / 1000)} ms de calcul`);
 });

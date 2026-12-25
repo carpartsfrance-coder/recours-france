@@ -9,17 +9,20 @@
  * Or l'enjeu est net : en sauvegarde, redressement ou liquidation, un créancier
  * dispose de DEUX MOIS à compter de la publication au BODACC pour déclarer sa
  * créance (art. L622-24 et R622-24 du code de commerce). Passé ce délai, elle
- * est éteinte. Presque personne ne le sait, et personne ne surveille le BODACC
- * pour son propre litige.
+ * n'est plus éteinte depuis la loi de 2005, mais elle est écartée des
+ * remboursements, sauf si le juge-commissaire relève le créancier de ce retard,
+ * à sa demande, dans les six mois de la publication (art. L622-26). Presque
+ * personne ne le sait, et personne ne surveille le BODACC pour son propre litige.
  *
  * C'est la seule chose que Recours France puisse faire et qu'un particulier ne
  * peut pas : croiser un litige et une publication légale.
  */
 
-const JOUR = 86_400_000;
+import { reconstituer, type EtapeProcedure, type Phase, type Professionnel } from "./connecteurs/procedures";
+import { jourLong, versDate, versJour, type Jour } from "./dates";
 
-/** Délai de déclaration de créance, à compter de la publication au BODACC. */
-export const DELAI_DECLARATION_JOURS = 60;
+/** Une procédure reconstituée à partir de toutes ses annonces. */
+export type ProcedureConnue = { phase: string; enCours: boolean; ouverture: string; declarationAvant: Date | null; etapes: unknown; professionnels: unknown };
 
 export type AlerteVeille = {
   /** Clé de suivi : une alerte n'est jamais envoyée deux fois. */
@@ -50,7 +53,8 @@ export function alerteVeille(
     denomination: string;
     etatAdministratif: string;
     dateCessation: Date | null;
-    evenements: { id: string; titre: string; date: Date; procedureCollective: boolean }[];
+    evenements: { id: string; titre: string; detail?: string | null; date: Date; procedureCollective: boolean }[];
+    procedures?: ProcedureConnue[];
   } | null,
   maintenant: Date = new Date(),
 ): AlerteVeille | null {
@@ -60,27 +64,22 @@ export function alerteVeille(
   if (signalement.statut !== "EN_COURS") return null;
 
   // ── Procédure collective ─────────────────────────────────────────────────
-  // On ne retient que les publications dont le délai de déclaration court
-  // encore : annoncer une échéance déjà dépassée n'aide pas, ça angoisse.
-  const procedure = entreprise.evenements
-    .filter((e) => e.procedureCollective)
-    .filter((e) => {
-      const age = maintenant.getTime() - e.date.getTime();
-      return age >= 0 && age <= DELAI_DECLARATION_JOURS * JOUR;
-    })
-    .sort((a, b) => b.date.getTime() - a.date.getTime())[0];
-
-  if (procedure && !signalement.relancesEnvoyees.includes(`procedure:${procedure.id}`)) {
-    const echeance = new Date(procedure.date.getTime() + DELAI_DECLARATION_JOURS * JOUR);
+  // On ne retient qu'une ouverture dont le délai de déclaration court encore :
+  // annoncer une échéance déjà dépassée n'aide pas, ça angoisse. Une clôture, un
+  // plan ou une répartition n'ouvrent aucun délai.
+  const ouverte = ouvertureEnCours(entreprise, versJour(maintenant)!);
+  // Les alertes déjà parties portaient le numéro d'une annonce, pas une date.
+  const dejaDit = (o: Ouverture) => signalement.relancesEnvoyees.some((cle) => cle === `procedure:${o.publieeLe}` || entreprise.evenements.some((e) => cle === `procedure:${e.id}` && versJour(e.date)! >= o.publieeLe));
+  if (ouverte && !dejaDit(ouverte)) {
+    const qui = `${ouverte.phase === "LIQUIDATION" ? "au liquidateur" : "au mandataire judiciaire"}${ouverte.nom ? `, ${ouverte.nom},` : ""}`;
     return {
-      cle: `procedure:${procedure.id}`,
+      cle: `procedure:${ouverte.publieeLe}`,
       type: "procedure",
       objet: "Votre créance doit être déclarée",
       titre: `${entreprise.denomination} fait l’objet d’une procédure collective`,
-      constat: `${procedure.titre}, publiée au BODACC le ${dateFr(procedure.date)}.`,
-      action:
-        "Si vous réclamez une somme d’argent, vous devez la déclarer auprès du mandataire judiciaire dans les deux mois qui suivent cette publication. Passé ce délai, votre créance est éteinte : elle ne peut plus être réclamée, même si votre litige est fondé.",
-      echeance,
+      constat: `Annonce parue au BODACC le ${jourLong(ouverte.publieeLe)} : ${ouverte.nature.charAt(0).toLowerCase()}${ouverte.nature.slice(1).replace(/[.\s]+$/, "")}.`,
+      action: `Si l’entreprise vous doit de l’argent, déclarez-le ${qui} avant le ${jourLong(ouverte.avant)}. Passé ce délai, votre demande est en principe écartée des remboursements. Vous pourriez encore demander au juge-commissaire d’être relevé de ce retard, dans les six mois qui suivent la parution de l’annonce, mais ce n’est pas automatique.`,
+      echeance: versDate(ouverte.avant),
     };
   }
 
@@ -101,6 +100,28 @@ export function alerteVeille(
   }
 
   return null;
+}
+
+type Ouverture = { publieeLe: Jour; avant: Jour; nature: string; phase: Phase; nom: string | null };
+
+/**
+ * L'ouverture la plus récente dont le délai court encore.
+ *
+ * Les procédures reconstituées font foi. À défaut, on relit les annonces de
+ * l'ancienne synchronisation avec les mêmes règles : la date limite tombe deux
+ * mois de calendrier après la parution, et non soixante jours.
+ */
+function ouvertureEnCours(e: { evenements: { id: string; titre: string; detail?: string | null; date: Date; procedureCollective: boolean }[]; procedures?: ProcedureConnue[] }, aujourdhui: Jour): Ouverture | null {
+  const procedures = e.procedures?.length
+    ? e.procedures.map((p) => ({ ...p, declarationAvant: versJour(p.declarationAvant) }))
+    : reconstituer(e.evenements.filter((x) => x.procedureCollective).map((x) => ({ id: x.id, publieeLe: versJour(x.date)!, jugementLe: null, nature: x.titre, tribunal: null, complement: x.detail ?? null, url: null })));
+  const courantes = procedures.flatMap((p): Ouverture[] => {
+    const debut = (p.etapes as EtapeProcedure[]).find((x) => x.annonce === p.ouverture);
+    if (!p.enCours || !p.declarationAvant || p.declarationAvant < aujourdhui || !debut || debut.publieeLe > aujourdhui) return [];
+    const role = p.phase === "LIQUIDATION" ? /liquidateur/ : /mandataire/;
+    return [{ publieeLe: debut.publieeLe, avant: p.declarationAvant, nature: debut.nature, phase: p.phase as Phase, nom: ((p.professionnels ?? []) as Professionnel[]).find((x) => role.test(x.role))?.nom ?? null }];
+  });
+  return courantes.sort((a, b) => b.publieeLe.localeCompare(a.publieeLe))[0] ?? null;
 }
 
 function dateFr(d: Date): string {

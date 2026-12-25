@@ -214,9 +214,9 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
               <div className="rf-etiquette">Nous surveillons aussi l’entreprise</div>
               <p className="rf-texte rf-mt-8" style={{ fontSize: 15 }}>
                 Si {nomEntreprise} entre en procédure collective, vous serez prévenu :{" "}
-                <strong>vous n’aurez alors que deux mois</strong> pour déclarer votre créance auprès du
-                mandataire, faute de quoi elle est éteinte. Nous lisons les publications légales à votre
-                place, tant que votre dossier est ouvert.
+                <strong>vous n’aurez alors que deux mois</strong> pour déclarer votre créance au mandataire
+                judiciaire. Passé ce délai, elle est en principe écartée des remboursements. Nous lisons les
+                publications légales à votre place, tant que votre dossier est ouvert.
               </p>
             </div>
 

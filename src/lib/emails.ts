@@ -128,7 +128,7 @@ export async function envoyerRecapitulatif(ctx: ContexteSignalement) {
       <div style="font-size:13.5px;color:#4A515F;line-height:1.7;margin-top:8px">
         Tant que votre dossier est ouvert, nous lisons les publications légales la concernant. Si elle entre
         en procédure collective, vous êtes prévenu : vous n’aurez alors que <strong>deux mois</strong> pour
-        déclarer votre créance auprès du mandataire judiciaire, faute de quoi elle est éteinte.
+        déclarer votre créance au mandataire judiciaire. Passé ce délai, elle est en principe écartée des remboursements.
       </div>
     </td></tr>
   </table>
@@ -401,7 +401,7 @@ export async function envoyerAlerteVeille(ctx: {
           <div style="font-size:11.5px;font-weight:700;color:#a32a22;text-transform:uppercase;letter-spacing:.05em">Date limite</div>
           <div style="font-size:21px;font-weight:700;margin-top:6px">${formatDateLongue(ctx.echeance)}</div>
           <div style="font-size:13.5px;color:#4A515F;line-height:1.7;margin-top:10px;border-top:1px solid #EEF1F7;padding-top:10px">
-            Au-delà de cette date, votre créance ne pourra plus être réclamée.
+            Au-delà de cette date, votre demande est en principe écartée des remboursements.
           </div>
         </td></tr>
       </table>`
@@ -424,7 +424,7 @@ export async function envoyerAlerteVeille(ctx: {
   <p style="font-size:12.5px;color:#5F6673;line-height:1.7;border-top:1px solid #EEF1F7;padding-top:12px">
     ${
       ctx.rappelsCoupes
-        ? "Vous recevez ce message bien que vous ayez désactivé les rappels : il porte sur un délai légal qui peut éteindre votre créance. "
+        ? "Vous recevez ce message bien que vous ayez désactivé les rappels : il porte sur un délai légal, passé lequel vous risquez de ne plus être remboursé. "
         : ""
     }Recours France surveille les publications légales des entreprises visées par un signalement ouvert. Cette
     information est générale et ne constitue pas une consultation juridique.
