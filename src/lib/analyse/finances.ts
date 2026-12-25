@@ -22,6 +22,8 @@ export type Exercice = {
   perimetre: Perimetre;
   typeBilan: string;
   dureeMois: number | null;
+  /** L'exercice n'a visiblement pas douze mois, mais la source ne dit pas combien. */
+  dureeIncertaine?: boolean;
   devise: string;
   confidentialite: Confidentialite;
   depotLe: Jour | null;
@@ -31,6 +33,8 @@ export type Exercice = {
   sourceMontants: string | null;
   montantsLe: Jour | null;
   valeurs: Partial<Record<Poste, number>>;
+  /** Ratios fournis par la source quand elle ne donne pas les montants qui les composent. */
+  ratios?: Record<string, number>;
 };
 
 /** Ce qui s'accumule pendant l'exercice, et dépend donc de sa durée. */
@@ -44,10 +48,11 @@ export function margeNette(e: Pick<Exercice, "valeurs">): number | null {
   return typeof ca === "number" && typeof rn === "number" && ca > 0 ? (rn / ca) * 100 : null;
 }
 
-export function autonomie(e: Pick<Exercice, "valeurs">): number | null {
+export function autonomie(e: Pick<Exercice, "valeurs" | "ratios">): number | null {
   const cp = e.valeurs.capitauxPropres;
   const total = e.valeurs.totalBilan;
-  return typeof cp === "number" && typeof total === "number" && total > 0 ? (cp / total) * 100 : null;
+  if (typeof cp === "number" && typeof total === "number" && total > 0) return (cp / total) * 100;
+  return e.ratios?.autonomieFinanciere ?? null;
 }
 
 export type Evolution = {
@@ -63,10 +68,28 @@ export type Evolution = {
 
 const duree = (e: Exercice): number => e.dureeMois ?? 12;
 
+/**
+ * Signale les exercices dont la durée ne peut pas être douze mois.
+ *
+ * Les sources donnent rarement la durée. L'écart avec la clôture précédente la
+ * trahit : dix-huit mois entre deux clôtures, c'est un exercice long ou un
+ * exercice manquant, on ne sait pas lequel. Dans le doute, on ne compare pas.
+ */
+export function verifierDurees(exercices: Exercice[], creation: Jour | null = null): Exercice[] {
+  return exercices.map((e) => {
+    if (e.dureeMois !== null) return e;
+    const precedente = exercices.filter((x) => x.perimetre === e.perimetre && x.cloture < e.cloture).map((x) => x.cloture).sort().at(-1) ?? creation;
+    if (!precedente || precedente >= e.cloture) return e;
+    const mois = ecartJours(precedente, e.cloture) / 30.44;
+    const multiple = Math.abs(mois / 12 - Math.round(mois / 12)) * 12 <= 1.1 && mois > 10;
+    return multiple || (precedente === creation && mois > 24) ? e : { ...e, dureeIncertaine: true };
+  });
+}
+
 /** Deux exercices se comparent-ils pour ce poste ? */
 export function comparables(a: Exercice, b: Exercice, poste: Poste): boolean {
   if (a.perimetre !== b.perimetre || a.devise !== b.devise) return false;
-  return !FLUX.has(poste) || Math.abs(duree(a) - duree(b)) <= 1;
+  return !FLUX.has(poste) || (!a.dureeIncertaine && !b.dureeIncertaine && Math.abs(duree(a) - duree(b)) <= 1);
 }
 
 export function evolution(series: Exercice[], poste: Poste, ans: number, depuis = series[0]): Evolution | null {

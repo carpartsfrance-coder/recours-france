@@ -35,7 +35,7 @@ export const libelleTranche = (cle: string): string => TRANCHES.find(([, c]) => 
 export function groupeDe(naf: string | null, e: Exercice): string | null {
   const code = normaliserNaf(naf);
   const tranche = trancheVentes(e.valeurs.chiffreAffaires);
-  if (!code || code.length < 5 || !tranche || Math.abs((e.dureeMois ?? 12) - 12) > 1) return null;
+  if (!code || code.length < 5 || !tranche || e.dureeIncertaine || Math.abs((e.dureeMois ?? 12) - 12) > 1) return null;
   return `${code.slice(0, 5)}|${annee(e.cloture)}|${e.perimetre}|${tranche.cle}`;
 }
 
