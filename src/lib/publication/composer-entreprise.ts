@@ -11,7 +11,7 @@ import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
 import { reconstituer, type AnnonceJugement } from "../connecteurs/procedures";
 import { ajouterJours, annee, ecartJours, jourLong, versJour, type Jour } from "../dates";
-import { champMasque, canauxMontrables, corriger, echeancesDossiers, empreinteDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, resumerDossiers, servicesDe, societe } from "./commun";
+import { champMasque, canauxMontrables, corriger, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, resumerDossiers, servicesDe, societe } from "./commun";
 import { adressePostale, communeEnTitre, formatSiren, libelleEffectif } from "../format";
 import { mediateurPublie } from "../mediation";
 import { familleActeur, vendAuxParticuliers } from "../referentiels/familles";
@@ -128,7 +128,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, rappels, decisions, sanctions,
     evenement, reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
-    enControle: messagesEnControle(d.enControle),
+    enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
   };
   contenu.reponse = reponseImmediate(contenu, aujourdhui);
   contenu.questions = questionsResolues(contenu, aujourdhui);

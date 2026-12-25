@@ -1106,6 +1106,7 @@ model FicheTouchee {
 
   @@id([type, cle])
   @@index([priorite, creeLe])
+  @@index([creeLe])
 }
 
 // ── Faits, relations, retraits ───────────────────────────────────────────────

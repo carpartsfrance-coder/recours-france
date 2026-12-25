@@ -134,13 +134,17 @@ export async function recalculerGroupes(client: PrismaClient, seuil = SEUIL_COMP
        WHERE x."chiffreAffaires" > 0 AND NOT x."depotAnnule" AND x.devise = 'EUR' AND coalesce(x."dureeMois", 12) BETWEEN 11 AND 13
          AND length(e.naf) >= 5 AND coalesce(e."nafNomenclature", 'NAFRev2') = 'NAFRev2'
        ORDER BY x.siren, x.perimetre, extract(year FROM x."dateCloture"), x."dateCloture" DESC
+     ), suivis AS (
+       -- L'exercice précédent se lit sur la ligne d'avant : croiser la table avec
+       -- elle-même demandait des milliards de comparaisons.
+       SELECT *, lag(cloture) OVER p AS cloture_avant, lag(ca) OVER p AS ca_avant FROM base WINDOW p AS (PARTITION BY siren, perimetre ORDER BY cloture)
      ), valeurs AS (
        SELECT naf || '|' || extract(year FROM cloture)::int || '|' || perimetre || '|' || ${TRANCHE_SQL} AS groupe, 'margeNette' AS indicateur, rn / ca * 100 AS valeur FROM base WHERE rn IS NOT NULL
        UNION ALL
        SELECT naf || '|' || extract(year FROM cloture)::int || '|' || perimetre || '|' || ${TRANCHE_SQL}, 'autonomie', autonomie FROM base WHERE autonomie IS NOT NULL
        UNION ALL
-       SELECT b.naf || '|' || extract(year FROM b.cloture)::int || '|' || b.perimetre || '|' || ${TRANCHE_SQL.replace(/\bca\b/g, "b.ca")}, 'evolutionCA', (b.ca - a.ca) / a.ca * 100
-       FROM base b JOIN base a ON a.siren = b.siren AND a.perimetre = b.perimetre AND b.cloture - a.cloture BETWEEN 320 AND 410
+       SELECT naf || '|' || extract(year FROM cloture)::int || '|' || perimetre || '|' || ${TRANCHE_SQL}, 'evolutionCA', (ca - ca_avant) / ca_avant * 100
+       FROM suivis WHERE cloture - cloture_avant BETWEEN 320 AND 410
      ), rangees AS (
        SELECT groupe, indicateur, valeur::float8 AS valeur, row_number() OVER (PARTITION BY groupe, indicateur ORDER BY valeur) - 1 AS rang,
          count(*) OVER (PARTITION BY groupe, indicateur) AS n FROM valeurs
@@ -181,10 +185,10 @@ export async function recalculerGroupes(client: PrismaClient, seuil = SEUIL_COMP
       ? await tx.$executeRawUnsafe(
           `INSERT INTO "FicheTouchee" (type, cle, raison, priorite, "creeLe")
            SELECT DISTINCT 'ENTREPRISE'::"TypeFiche", x.siren, 'Comparaison sectorielle', 80, now()
-           FROM jsonb_to_recordset($1::jsonb) AS g(naf text, annee int, perimetre text)
-           JOIN "Entreprise" e ON left(e.naf, 5) = g.naf JOIN "ExerciceComptable" x ON x.siren = e.siren AND x.perimetre::text = g.perimetre AND extract(year FROM x."dateCloture") = g.annee
+           FROM "ExerciceComptable" x JOIN "Entreprise" e ON e.siren = x.siren
+           WHERE left(e.naf, 5) || '|' || extract(year FROM x."dateCloture")::int || '|' || x.perimetre::text IN (SELECT unnest($1::text[]))
            ON CONFLICT (type, cle) DO NOTHING`,
-          JSON.stringify(bouges.map((g) => g.split("|")).map(([naf, annee, perimetre]) => ({ naf, annee: Number(annee), perimetre }))),
+          [...new Set(bouges.map((g) => g.split("|").slice(0, 3).join("|")))],
         )
       : 0;
     return { groupes: enrichies.length, touchees };

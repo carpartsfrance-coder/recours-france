@@ -12,7 +12,7 @@ import { nomAffiche } from "../boutiques";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
-import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
+import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, reglesDe, resumerDossiers, servicesDe, societe } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
 import { echeancesEvenement, echeancesProcedure, evenementImportant, procedurePublique } from "./evenements";
@@ -56,7 +56,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, derniereActivite: versJour(b.derniereActivite),
     evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
-    enControle: messagesEnControle(d.enControle),
+    enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
   };
   contenu.reponse = reponseImmediate(contenu);
   contenu.questions = questionsResolues(contenu);

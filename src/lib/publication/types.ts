@@ -150,6 +150,8 @@ type Commun = {
   cites: string[];
   /** Un fait contredit et mis en attente : la fiche le dit sans choisir. */
   enControle: string[];
+  /** Restrictions appliquées à la composition. Si elles changent, la fiche se recompose à la lecture. */
+  masques: string[];
 };
 
 export type ContenuEntreprise = Commun & {

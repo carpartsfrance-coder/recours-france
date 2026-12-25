@@ -240,7 +240,7 @@ async function contenusRares() {
         data: {
           reference: `RF-2026-09-${String(n).padStart(5, "0")}`, entrepriseId: c.id, categorie: k % 2 ? "LIVRAISON" : "REMBOURSEMENT",
           sousCategorie: k % 2 ? "Commande non reçue" : "Remboursement non reçu", montant: 120 + 35 * k, dateFaits: new Date("2026-08-12T00:00:00Z"),
-          email: `personne-fictive-${n}@example.com`, moderation: etat, statut: k === 1 ? "RESOLU_CONFIRME" : "EN_COURS",
+          email: `personne-fictive-${n}@dossier.invalid`, moderation: etat, statut: k === 1 ? "RESOLU_CONFIRME" : "EN_COURS",
           resolutionConfirmee: k === 1, creeLe: new Date(`2026-09-${String(3 + n).padStart(2, "0")}T10:00:00Z`),
         },
       });

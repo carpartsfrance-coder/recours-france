@@ -832,6 +832,9 @@ CREATE UNIQUE INDEX "ErreurCollecte_lotId_cle_key" ON "ErreurCollecte"("lotId", 
 CREATE INDEX "FicheTouchee_priorite_creeLe_idx" ON "FicheTouchee"("priorite", "creeLe");
 
 -- CreateIndex
+CREATE INDEX "FicheTouchee_creeLe_idx" ON "FicheTouchee"("creeLe");
+
+-- CreateIndex
 CREATE INDEX "Fait_source_etat_idx" ON "Fait"("source", "etat");
 
 -- CreateIndex

@@ -112,7 +112,11 @@ async function societesCitees(client: Client, sirens: Iterable<string>): Promise
     client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, categorieJuridique: true } }),
     restrictions(client, "ENTREPRISE", liste),
   ]);
-  return new Map(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", categorieJuridique: l.categorieJuridique, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+  // Une opposition efface aussi la ligne : sans cette entrée, la société
+  // passerait pour inconnue et son numéro resterait affiché chez les autres.
+  for (const [siren, r] of retraits) if (r.fiche && !connues.has(siren)) connues.set(siren, { siren, denomination: "", enseigne: null, slug: "", commune: null, active: false, categorieJuridique: null, retiree: true });
+  return connues;
 }
 
 const POSTES: Poste[] = ["chiffreAffaires", "margeBrute", "ebe", "resultatExploitation", "resultatNet", "totalBilan", "capitauxPropres", "tresorerie", "stocks", "creancesClients", "dettesFinancieres", "dettesFournisseurs", "bfr", "caf"];

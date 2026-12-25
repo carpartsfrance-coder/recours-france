@@ -26,7 +26,7 @@ const DERNIERS_DOSSIERS = 6;
  * homonymes, position exacte de la médiane d'un secteur. Le plan de site annonce
  * une date de modification : elle ne doit pas avancer pour cela.
  */
-const VOLATILES = new Set(["vuLe", "vuAu", "vuDu", "verifieLe", "echeanceLe", "montantsLe", "etatVuLe", "trenteJours", "douzeMois", "evolution", "homonymes", "forme", "cites", "mediane", "q1", "q3", "comparables", "groupe"]);
+const VOLATILES = new Set(["vuLe", "vuAu", "vuDu", "verifieLe", "echeanceLe", "montantsLe", "etatVuLe", "trenteJours", "douzeMois", "evolution", "homonymes", "forme", "cites", "masques", "mediane", "q1", "q3", "comparables", "groupe"]);
 
 const stable = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(stable);
@@ -167,4 +167,6 @@ export function corriger<T extends object>(ligne: T, corrections: Fait[], permis
   return siennes.length === 0 ? ligne : { ...ligne, ...Object.fromEntries(siennes.map((c) => [c.champ, c.valeur])) };
 }
 
+/** Les restrictions d'une fiche, sous une forme comparable d'un jour à l'autre. */
+export const masquesDe = (r: Pick<Restrictions, "adresse" | "champs">): string[] => [...(r.adresse ? ["adresse"] : []), ...[...r.champs].map((c) => `champ:${c}`)].sort();
 export const champMasque = (r: Restrictions, champ: string): boolean => r.champs.has(champ);
