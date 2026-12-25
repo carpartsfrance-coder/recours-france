@@ -1,3 +1,4 @@
+import { mediateurDe } from "@/lib/contacts";
 import { prisma } from "@/lib/db";
 import { indicesEntreprise } from "@/lib/stats";
 import { genererPdf } from "@/lib/pdf";
@@ -25,7 +26,7 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ slu
   });
   if (!entreprise) return new Response("Fiche inconnue", { status: 404 });
 
-  const calcul = await indicesEntreprise(entreprise.id);
+  const [calcul, mediateur] = await Promise.all([indicesEntreprise(entreprise.id), mediateurDe(prisma, { siren: entreprise.siren }, entreprise)]);
   const stats = calcul?.stats;
 
   const pdf = genererPdf({
@@ -139,15 +140,15 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ slu
           ]
         : []),
 
-      ...(entreprise.mediateur
+      ...(mediateur
         ? [
             { type: "filet" as const },
             { type: "titre" as const, texte: "Mediateur de la consommation" },
-            { type: "cle-valeur" as const, cle: "Mediateur", valeur: entreprise.mediateur.nom },
+            { type: "cle-valeur" as const, cle: "Mediateur", valeur: mediateur.nom },
             {
               type: "cle-valeur" as const,
               cle: "Rattachement",
-              valeur: entreprise.mediateurAdhesionDepuis ?? "presume d'apres le secteur d'activite",
+              valeur: "declare par l'entreprise dans ses conditions",
             },
           ]
         : []),

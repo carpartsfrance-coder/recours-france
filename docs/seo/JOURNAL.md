@@ -14,9 +14,13 @@ référence ; les cases ci-dessous suivent son ordre.
 
 - [x] Environnement isolé, version de référence construite, inventaire figé, mesures de départ
 - [x] Diagnostic ([DIAGNOSTIC.md](DIAGNOSTIC.md))
-- [ ] P0 : pannes, diffusion, erreurs factuelles
-- [ ] Modèle de faits, migration additive, retour arrière
-- [ ] P1 : imports (Sirene, BODACC, INPI), robot, décision de publication, plan de site
+- [x] P0, partie commune : pannes en 503, SIREN inconnu en 404, retraits, connexions perdues
+- [ ] P0, partie visible : libellés, médiateur, boutiques (avec la recomposition des pages)
+- [x] Modèle de faits, migration additive, retour arrière (`prisma/evolutions/2026-12-faits/`)
+- [x] P1 : imports Sirene, BODACC, INPI (`npm run collecte:importer -- <source> <fichier>`)
+- [x] P1 : analyses financières et parcours de réclamation (`src/lib/analyse`, `src/lib/parcours`)
+- [x] P1 : robot des sites (`npm run robot -- <domaine> --simulation`)
+- [ ] P1 : décision de publication, versions, simulation, plan de site
 - [ ] Pages recomposées, annuaire paginé, maillage
 - [ ] P2 : autres sources, administration, mesure d'impact
 - [ ] Tests bloquants, démonstration, charge, captures
@@ -28,6 +32,24 @@ référence ; les cases ci-dessous suivent son ordre.
 |---|---|---|
 | 25 déc. | Next 16.3.1 → 16.4.6, zod, sharp | failles critiques publiées ; commit séparé, réversible seul |
 | 25 déc. | `parse5` ajouté | lire une page comme un navigateur, sans expression régulière fragile |
+
+| 25 déc. | `unpdf` ajouté | lire les conditions de vente en PDF, dans un processus à part et limité |
+| 25 déc. | NAF 2025 dans une colonne à part | la renumérotation de janvier 2027 ne doit changer aucune adresse |
+| 25 déc. | Anciens lecteurs de sites remplacés par le robot | ils acceptaient n'importe quelle adresse, y compris interne |
+
+## Ce qui a été vérifié
+
+| Étape | Essais | Commande |
+|---|---|---|
+| Migration aller-retour | 2 | `npm test` |
+| Imports, BODACC, comptes | 37 | idem |
+| Analyses, parcours, référentiels | 22 | idem |
+| Pannes et disponibilité | 5 | idem |
+| Robot : réseau, lecture, enregistrement | 66 | idem |
+| Contacts et médiateur affichés | 3 | idem |
+
+Débits relevés sur 100 000 sociétés fictives : 7 370 unités légales par seconde à la création, 13 492 au rejeu sans
+changement ; 7 831 établissements ; 1 857 annonces BODACC.
 
 ## Reste à signaler au propriétaire
 

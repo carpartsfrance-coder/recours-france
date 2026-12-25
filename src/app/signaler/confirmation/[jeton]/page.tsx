@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { Puce } from "@/components/ui";
+import { contactsDe, mediateurDe } from "@/lib/contacts";
 import { prisma } from "@/lib/db";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { construireGuide, modeleRelance, type Categorie, type ContactPrealable } from "@/lib/demarches";
@@ -34,6 +35,12 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
         include: { mediateur: true },
       })
     : null;
+  const sujet = { siren: entreprise?.siren };
+  const [contacts, mediateur] = await Promise.all([
+    contactsDe(prisma, sujet).then((c) => c.filter((x) => x.type === "EMAIL" || x.type === "TELEPHONE").slice(0, 2)),
+    mediateurDe(prisma, sujet, entreprise),
+  ]);
+
   const pieces = await prisma.justificatif.findMany({
     where: { signalementId: signalement.id },
     select: { nomOrigine: true, conseil: true },
@@ -65,7 +72,7 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
     dateSignalement: signalement.creeLe,
     reference: signalement.reference,
     verifie: avecJustificatif(signalement.niveauVerification),
-    mediateur: entreprise?.mediateur ?? null,
+    mediateur,
   });
 
   const recapitulatif = [
@@ -123,8 +130,8 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
     },
     {
       titre: "Coordonnées utiles du professionnel",
-      desc: entreprise?.emailReclamation
-        ? `Service consommateurs : ${entreprise.emailReclamation}${entreprise.telephoneReclamation ? ` · ${entreprise.telephoneReclamation}` : ""}.`
+      desc: contacts.length
+        ? `Relevées sur son site : ${contacts.map((c) => c.valeur).join(" · ")}.`
         : "Siège social et mentions légales issues des registres publics.",
     },
     {
@@ -133,8 +140,8 @@ export default async function Confirmation({ params }: { params: Promise<{ jeton
     },
     {
       titre: "Médiateur compétent",
-      desc: entreprise?.mediateur
-        ? `${entreprise.mediateur.nom}, saisine gratuite, conditions de recevabilité indiquées.`
+      desc: mediateur
+        ? `${mediateur.nom}, désigné par le professionnel. Saisine gratuite, conditions de recevabilité indiquées.`
         : "Non identifié pour cette entreprise : le médiateur doit figurer dans ses conditions générales.",
     },
     {

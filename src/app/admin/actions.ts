@@ -229,7 +229,7 @@ export async function resynchroniserFiche(_precedent: EtatAdmin, donnees: FormDa
   const siren = String(donnees.get("siren") ?? "").replace(/\D/g, "");
   if (siren.length !== 9) return { erreur: "SIREN invalide." };
 
-  const resultat = await synchroniserEntreprise(siren);
+  const resultat = await synchroniserEntreprise(siren, { avecSite: true });
   if (!resultat) return { erreur: "SIREN introuvable dans les registres publics." };
   await recalculerIndices(resultat.entrepriseId).catch(() => undefined);
 
@@ -258,7 +258,7 @@ export async function definirSiteOfficiel(_precedent: EtatAdmin, donnees: FormDa
 
   await journaliser(admin.id, "entreprise.site", "entreprise", id, site);
   revalidatePath("/admin/entreprises");
-  return { succes: true, message: site ? "Site enregistré et enrichissement relancé." : "Site retiré." };
+  return { succes: true, message: site ? "Site enregistré. Le robot le visitera à son prochain passage." : "Site retiré." };
 }
 
 // ── Corrections et revendications ───────────────────────────────────────────

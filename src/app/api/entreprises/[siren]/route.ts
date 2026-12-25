@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { statistiquesEntreprise, indicesEntreprise } from "@/lib/stats";
 import { qualiteDirigeant } from "@/lib/format";
-import { mediateurPublie } from "@/lib/mediation";
+import { contactGeneral, contactsDe, mediateurDe } from "@/lib/contacts";
 
 export const dynamic = "force-dynamic";
 
@@ -30,9 +30,11 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ sir
     return NextResponse.json({ erreur: "Fiche inconnue" }, { status: 404 });
   }
 
-  const [stats, indices] = await Promise.all([
+  const [stats, indices, contacts, mediateur] = await Promise.all([
     statistiquesEntreprise(entreprise.id),
     indicesEntreprise(entreprise.id),
+    contactsDe(prisma, { siren }),
+    mediateurDe(prisma, { siren }, entreprise),
   ]);
 
   return NextResponse.json(
@@ -59,8 +61,8 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ sir
         departement: entreprise.departement,
         etatAdministratif: entreprise.etatAdministratif,
         siteWeb: entreprise.siteWeb,
-        emailReclamation: entreprise.emailReclamation,
-        telephoneReclamation: entreprise.telephoneReclamation,
+        emailReclamation: contactGeneral(contacts, "EMAIL")?.valeur ?? null,
+        telephoneReclamation: contactGeneral(contacts, "TELEPHONE")?.valeur ?? null,
       },
       indices: {
         transparence: indices?.transparence.score ?? null,
@@ -105,19 +107,12 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ sir
         chiffreAffaires: c.chiffreAffaires,
         source: c.source,
       })),
+      contacts: contacts.map(({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe }) => ({ type, service, valeur, horaires, cout, urlSource, versionDu, verifieLe })),
       // Même règle que sur la fiche : un médiateur déduit du secteur n'est
       // jamais communiqué, y compris par l'API.
-      mediateur: (() => {
-        const publie = mediateurPublie(entreprise);
-        return publie
-          ? {
-              nom: publie.nom,
-              siteWeb: publie.siteWeb,
-              rattachement: "Déclaré par l’entreprise dans ses conditions générales",
-              verifieLe: entreprise.mediateur?.verifieLe ?? null,
-            }
-          : null;
-      })(),
+      mediateur: mediateur
+        ? { nom: mediateur.nom, siteWeb: mediateur.siteWeb, rattachement: "Déclaré par l’entreprise dans ses conditions générales", urlSource: mediateur.urlSource, verifieLe: mediateur.verifieLe }
+        : null,
       provenance: entreprise.donnees.map((d) => ({
         champ: d.champ,
         source: d.source,

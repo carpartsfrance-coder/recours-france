@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
 import { prolongerJeton, resoudreJetonSuivi } from "@/lib/auth";
-import { mediateurPublie } from "@/lib/mediation";
+import { mediateurDe } from "@/lib/contacts";
 import { construireGuide } from "@/lib/demarches";
 import { declarationPublique, titreSignalement } from "@/lib/observatoire";
 import {
@@ -87,7 +87,7 @@ export default async function Dossier({
   const entreprise = signalement.entreprise;
   const nom = entreprise?.denomination ?? signalement.entrepriseLibreNom ?? "l’entreprise";
   const publie = signalement.moderation === "PUBLIE" && entreprise !== null;
-  const mediateur = entreprise ? mediateurPublie(entreprise) : null;
+  const mediateur = entreprise ? await mediateurDe(prisma, { siren: entreprise.siren }, entreprise) : null;
 
   const titre = titreSignalement(nom, {
     categorie: signalement.categorie,

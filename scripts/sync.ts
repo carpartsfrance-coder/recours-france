@@ -2,9 +2,9 @@
  * Synchronisation quotidienne des sources publiques.
  * À planifier une fois par jour (cron) : `npm run sync`.
  *
- * Relit Sirene, le RNE, le BODACC, l'annuaire des médiateurs et, lorsqu'un site
- * officiel est renseigné, les coordonnées du service consommateurs. Recalcule
- * ensuite les indices et historise le résultat.
+ * Relit Sirene, le RNE et le BODACC, cherche le site officiel s'il manque et
+ * signale son adresse au robot. Recalcule ensuite les indices et historise le
+ * résultat.
  */
 import { PrismaClient } from "@prisma/client";
 import { synchroniserEntreprise } from "../src/lib/sources";
@@ -32,7 +32,7 @@ async function main() {
   for (const e of entreprises) {
     process.stdout.write(`• ${e.denomination} (${e.siren})… `);
     try {
-      const resultat = await synchroniserEntreprise(e.siren);
+      const resultat = await synchroniserEntreprise(e.siren, { avecSite: true });
       if (!resultat) {
         console.log("introuvable");
         echecs++;

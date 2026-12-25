@@ -45,6 +45,7 @@
     "collecte:importer": "tsx scripts/collecte/importer.ts",
     "collecte:rejouer": "tsx scripts/collecte/rejouer.ts",
     "collecte:etat": "tsx scripts/collecte/etat.ts",
+    "robot": "tsx scripts/robot/visiter.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
@@ -60,6 +61,7 @@
     "parse5": "^8.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "unpdf": "^3.1.0",
     "zod": "^4.4.3"
   },
   "devDependencies": {

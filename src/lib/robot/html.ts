@@ -245,3 +245,57 @@ export function estNoindex(page: PageHtml, enteteRobots: string | null): boolean
   const directives = [...page.robots.map((r) => r.contenu), (enteteRobots ?? "").toLowerCase()];
   return directives.some((d) => /\b(noindex|none)\b/.test(d));
 }
+
+export type Bloc = { texte: string; titre: boolean; puce: boolean; pied: boolean };
+
+const TITRES = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);
+const GRAS = new Set(["strong", "b"]);
+
+/**
+ * La page ligne à ligne, en sachant ce qui est un titre.
+ *
+ * Beaucoup de conditions de vente n'ont aucun vrai titre : « Livraison » y est
+ * un paragraphe en gras. Une ligne courte entièrement en gras compte donc comme
+ * un titre.
+ */
+export function blocsDe(racine: Noeud): Bloc[] {
+  type Etat = { titre: boolean; gras: boolean; puce: boolean; pied: boolean };
+  const sortie: Bloc[] = [];
+  let texte = "";
+  let maigre = false;
+  let courant: Etat = { titre: false, gras: false, puce: false, pied: false };
+  const fermer = () => {
+    const t = texte.replace(/\s+/g, " ").trim();
+    if (t) sortie.push({ texte: t, titre: t.length <= 160 && (courant.titre || (!maigre && t.length <= 110)), puce: courant.puce, pied: courant.pied });
+    texte = "";
+    maigre = false;
+  };
+  const pile: ({ n: Noeud; e: Etat } | null)[] = [{ n: racine, e: courant }];
+  while (pile.length > 0) {
+    const x = pile.pop()!;
+    if (x === null) { fermer(); continue; }
+    const { n } = x;
+    if (n.nodeName === "#text") {
+      const v = (n as T.TextNode).value;
+      if (v.trim()) {
+        if (!x.e.gras && !x.e.titre) maigre = true;
+        if (!texte.trim()) courant = x.e;
+      }
+      texte += v;
+      continue;
+    }
+    let e = x.e;
+    let bloc = false;
+    if (estElement(n)) {
+      if (IGNORES.has(n.tagName) || attribut(n, "hidden") !== null || attribut(n, "aria-hidden") === "true" || /display\s*:\s*none|visibility\s*:\s*hidden/i.test(attribut(n, "style") ?? "")) continue;
+      bloc = BLOCS.has(n.tagName);
+      e = { titre: e.titre || TITRES.has(n.tagName), gras: e.gras || GRAS.has(n.tagName), puce: n.tagName === "li" || (e.puce && n.tagName !== "ul" && n.tagName !== "ol"), pied: e.pied || n.tagName === "footer" };
+      if (bloc) fermer();
+    }
+    if (bloc) pile.push(null);
+    const fils = enfants(n);
+    for (let i = fils.length - 1; i >= 0; i--) pile.push({ n: fils[i], e });
+  }
+  fermer();
+  return sortie;
+}

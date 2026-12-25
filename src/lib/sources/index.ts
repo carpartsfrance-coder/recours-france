@@ -13,10 +13,10 @@ import * as bodacc from "./bodacc";
 import * as inpi from "./inpi";
 import * as sirene from "./sirene";
 import * as mediateurs from "./mediateurs";
-import * as siteOfficiel from "./site-officiel";
 import { detecterSite } from "./detection-site";
-import { ADHESION_DECLAREE } from "../mediation";
+import { normaliserDomaine } from "../boutiques";
 import { estRetiree, lever, retirer, toucher } from "../faits/retraits";
+import { mettreEnFile } from "../robot/file";
 import type { Prisma, Source } from "@prisma/client";
 
 export type ResultatSync = {
@@ -269,19 +269,19 @@ export async function synchroniserEntreprise(
 
   // Le médiateur n'est pas déduit du secteur : c'est au professionnel de le
   // désigner, et une bonne démarche envoyée au mauvais médiateur est perdue.
-  // Il n'est donc retenu que lu sur le site de l'entreprise, plus bas.
+  // Il n'est donc retenu que lu sur le site de l'entreprise, par le robot.
 
   // ── 6. Site officiel de l'entreprise ─────────────────────────────────────
-  // Aucun registre public ne publie l'adresse d'un site : sans détection, ce
-  // champ reste vide pour toujours, et avec lui les coordonnées du service
-  // consommateurs, les CGV et le médiateur déclaré.
+  // Aucun registre public ne publie l'adresse d'un site. On la cherche quand
+  // l'appelant a le temps (administration, tâche planifiée) ; jamais pendant
+  // qu'un visiteur attend.
   let site = existante?.siteWeb;
   const JOURS_AVANT_NOUVELLE_TENTATIVE = 30;
   const tenteRecemment =
     existante?.siteWebTenteLe != null &&
     Date.now() - existante.siteWebTenteLe.getTime() < JOURS_AVANT_NOUVELLE_TENTATIVE * 86_400_000;
 
-  if (!site && !tenteRecemment && options.avecSite !== false) {
+  if (!site && !tenteRecemment && options.avecSite) {
     try {
       const indique = await prisma.signalement.findFirst({
         where: { entrepriseId: entreprise.id, entrepriseLibreSite: { not: null } },
@@ -316,50 +316,11 @@ export async function synchroniserEntreprise(
     }
   }
 
-  if (options.avecSite !== false && site && siteOfficiel.enrichissementActif()) {
-    try {
-      const enrichi = await siteOfficiel.enrichir(site);
-      if (enrichi) {
-        await prisma.entreprise.update({
-          where: { id: entreprise.id },
-          data: {
-            siteWeb: enrichi.siteWeb ?? undefined,
-            emailReclamation: enrichi.email ?? undefined,
-            telephoneReclamation: enrichi.telephone ?? undefined,
-            urlCgv: enrichi.urlCgv ?? undefined,
-            urlContactSav: enrichi.urlContactSav ?? undefined,
-            urlMentionsLegales: enrichi.urlMentionsLegales ?? undefined,
-            mediationDeclaree: enrichi.mediationDeclaree ?? undefined,
-            syncSiteOfficiel: maintenant,
-          },
-        });
-        await enregistrerDonnees(
-          entreprise.id,
-          "SITE_OFFICIEL",
-          {
-            siteWeb: enrichi.siteWeb,
-            emailReclamation: enrichi.email,
-            telephoneReclamation: enrichi.telephone,
-            urlCgv: enrichi.urlCgv,
-            urlContactSav: enrichi.urlContactSav,
-            mediationDeclaree: enrichi.mediationDeclaree,
-          },
-          enrichi.siteWeb,
-        );
-        // Une médiation déclarée sur le site est confrontée à la liste publique.
-        if (enrichi.mediationDeclaree) await confirmerMediateurDeclare(entreprise.id, enrichi.mediationDeclaree);
-      }
-      journal.push({ source: "site-officiel", statut: "ok" });
-    } catch (e) {
-      journal.push({ source: "site-officiel", statut: "erreur", message: String(e) });
-    }
-  } else {
-    journal.push({
-      source: "site-officiel",
-      statut: "inactif",
-      message: site ? "enrichissement désactivé" : "site officiel inconnu",
-    });
-  }
+  // Le contenu du site — contacts, conditions, médiateur — est relevé par le
+  // robot, lentement et avec ses preuves. Ici, on lui signale l'adresse.
+  const domaine = site ? normaliserDomaine(site) : null;
+  if (domaine && (await mettreEnFile(prisma, domaine, "fiche"))) journal.push({ source: "site-officiel", statut: "ok", message: `${domaine} : visite demandée au robot` });
+  else journal.push({ source: "site-officiel", statut: "inactif", message: domaine ? "site partagé entre plusieurs vendeurs" : "site officiel inconnu" });
 
   // ── 7. Marqueur de procédure collective (impacte l'indice de transparence) ─
   if (procedureCollective) {
@@ -379,45 +340,6 @@ export async function synchroniserEntreprise(
     evenements: nbEvenements,
     etablissements: etablissements.length,
   };
-}
-
-async function confirmerMediateurDeclare(entrepriseId: string, extrait: string) {
-  const annuaire = await chargerAnnuaire();
-  const normalise = extrait
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
-  const trouve = annuaire.find((m) => {
-    const nom = m.nom
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-    return nom.length > 6 && normalise.includes(nom);
-  });
-  if (!trouve) return;
-
-  const enregistre = await enregistrerMediateur(trouve);
-  await prisma.entreprise.update({
-    where: { id: entrepriseId },
-    data: { mediateurId: enregistre.id, mediateurAdhesionDepuis: ADHESION_DECLAREE, syncMediateurs: new Date() },
-  });
-}
-
-async function enregistrerMediateur(m: mediateurs.MediateurPublic) {
-  const slug = mediateurs.slugMediateur(m.nom);
-  return prisma.mediateur.upsert({
-    where: { slug },
-    create: {
-      slug,
-      nom: m.nom,
-      organisme: m.type,
-      secteurs: [m.libelleSecteur, m.categorie].filter((s): s is string => Boolean(s)),
-      siteWeb: m.url,
-      verifieLe: new Date(),
-    },
-    update: { siteWeb: m.url ?? undefined, verifieLe: new Date() },
-  });
 }
 
 // L'annuaire des médiateurs est mensuel : un cache en mémoire suffit.
