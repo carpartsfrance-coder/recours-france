@@ -707,6 +707,8 @@ model Revendication {
   @@index([entrepriseId, etat])
 }
 
+/// Une personne a demandé à être prévenue des annonces légales d'une société.
+/// La ligne est effacée quand elle arrête : son adresse ne reste pas ici.
 model SuiviEntreprise {
   id           String     @id @default(cuid())
   entreprise   Entreprise @relation(fields: [entrepriseId], references: [id], onDelete: Cascade)
@@ -716,7 +718,17 @@ model SuiviEntreprise {
   confirme Boolean  @default(false)
   creeLe   DateTime @default(now())
 
+  /// Ouvre la page d'arrêt sans compte ni mot de passe. Le même pour tous les
+  /// suivis d'une adresse. Vide sur les plus anciens, jusqu'au premier envoi.
+  jeton            String?
+  /// Annonces déjà envoyées (`AnnonceLegale.id`) : aucune ne part deux fois.
+  annoncesEnvoyees String[]  @default([])
+  /// Dernier courriel tenté pour cette adresse, parti ou non.
+  dernierEssaiLe   DateTime?
+
   @@unique([entrepriseId, email])
+  @@index([email])
+  @@index([jeton])
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -32,3 +32,19 @@ export function reglage(nom: string, defaut: number, { min = 0, max = Infinity, 
 export const sourcesChoisies = (): string[] => [...new Set((process.env.COLLECTE_AUTO ?? "").split(/[\s,;]+/).filter(Boolean))];
 
 export const robotActif = (): boolean => process.env.ROBOT_ACTIF === "oui";
+
+/**
+ * Courriels de suivi envoyés au plus en une nuit. Zéro, ou une valeur illisible,
+ * les arrête tous.
+ *
+ * Le service d'envoi compte aussi les courriels des dossiers : au-delà de sa
+ * limite du jour, plus rien ne partirait, pas même un lien de dossier.
+ */
+export const suivisParNuit = (): number => Math.floor(reglage("SUIVIS_PAR_NUIT", 50, { max: 5_000, illisible: 0 }));
+
+/** Pourquoi les courriels de suivi ne partent pas cette nuit, ou null. */
+export function suivisEteints(sources: string[], courriel: boolean): string | null {
+  if (!sources.includes("bodacc")) return "le BODACC n’est pas lu chaque nuit (COLLECTE_AUTO)";
+  if (suivisParNuit() === 0) return "arrêtés par le réglage SUIVIS_PAR_NUIT";
+  return courriel ? null : "envoi de courriels éteint (MAIL_ENABLED)";
+}

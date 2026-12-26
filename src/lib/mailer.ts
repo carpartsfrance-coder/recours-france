@@ -22,6 +22,8 @@ export type Message = {
   html: string;
   texte: string;
   repondreA?: string;
+  /** Lignes d'en-tête en plus, comme « List-Unsubscribe ». */
+  entetes?: Record<string, string>;
 };
 
 export function envoiReelActif(): boolean {
@@ -78,6 +80,7 @@ export async function envoyer(message: Message): Promise<{ envoye: boolean; chem
     subject: message.sujet,
     text: message.texte,
     html: message.html,
+    headers: message.entetes,
   });
   return { envoye: true };
 }

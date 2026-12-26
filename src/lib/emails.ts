@@ -1,5 +1,6 @@
-import { bouton, echapper, envoyer, gabarit, versTexte } from "./mailer";
+import { bouton, echapper, envoyer, gabarit, versTexte, type Message } from "./mailer";
 import { construireGuide, modeleRelance, type Categorie, type ContactPrealable } from "./demarches";
+import { jourLong, type Jour } from "./dates";
 import { formatDateLongue, formatMontant, LIBELLES_CATEGORIE } from "./format";
 import { ADRESSE } from "./adresse";
 
@@ -437,4 +438,84 @@ export async function envoyerAlerteVeille(ctx: {
     html,
     texte: versTexte(html),
   });
+}
+
+export type SocieteSuivie = {
+  siren: string;
+  /** Son nom et son adresse, tels que sa fiche publique les donne. */
+  nom: string;
+  chemin: string;
+  demandeLe: Date;
+  annonces: { titre: string; detail: string | null; publieeLe: Jour; url: string | null }[];
+  /** Parues aussi, au-delà de ce que le courriel énumère. */
+  autres: number;
+};
+
+/**
+ * Suivi d'entreprises : les annonces légales parues depuis le dernier courriel.
+ *
+ * Composé ici, envoyé par la chaîne de la nuit (`suivis.ts`), qui compte les
+ * envois. Rien n'y vient d'un dossier : la personne a pu suivre une entreprise
+ * sans en ouvrir, et son courriel ne doit pas laisser croire le contraire.
+ *
+ * Chaque lien d'arrêt ouvre une page qui arrête d'elle-même : un clic suffit. Le
+ * lien seul n'efface rien, car les messageries ouvrent les liens pour les
+ * contrôler (voir `envoyerRappel`).
+ */
+export function composerSuivi(ctx: { email: string; jeton: string; societes: SocieteSuivie[] }): Message {
+  const { societes } = ctx;
+  const [premiere] = societes;
+  const nombre = societes.reduce((n, s) => n + s.annonces.length + s.autres, 0);
+  const plusieurs = nombre > 1;
+  const arret = (quoi: string) => `${base()}/ne-plus-suivre/${ctx.jeton}?${quoi}`;
+  const toutArreter = arret("tout=oui");
+
+  const encarts = societes.map((s) => `
+  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #D7DCE5;margin:18px 0">
+    <tr><td style="padding:18px 20px">
+      <div style="font-size:17px;font-weight:700">${echapper(s.nom)}</div>
+      ${s.annonces.map((a) => `<div style="border-top:1px solid #EEF1F7;margin-top:12px;padding-top:12px">
+        <div style="font-size:15px;font-weight:700">${echapper(a.titre)}</div>
+        <div style="font-size:13.5px;color:#4A515F;line-height:1.7">
+          Publiée le ${jourLong(a.publieeLe)}.${a.detail ? ` ${echapper(a.detail)}.` : ""}
+          ${a.url ? `<a href="${echapper(a.url)}" style="color:#1E4BD2">Lire l’annonce officielle</a>` : ""}
+        </div>
+      </div>`).join("")}
+      ${s.autres ? `<div style="font-size:13.5px;color:#4A515F;line-height:1.7;border-top:1px solid #EEF1F7;margin-top:12px;padding-top:12px">Et ${s.autres} autre${s.autres > 1 ? "s" : ""} annonce${s.autres > 1 ? "s" : ""} plus ancienne${s.autres > 1 ? "s" : ""}.</div>` : ""}
+      <a href="${base()}${s.chemin}" style="display:inline-block;margin-top:14px;font-size:13.5px;font-weight:700;color:#1E4BD2">Voir la fiche de l’entreprise</a>
+      <div style="font-size:12.5px;color:#5F6673;line-height:1.7;margin-top:12px">
+        Suivi demandé le ${formatDateLongue(s.demandeLe)}. <a href="${arret(`entreprise=${s.siren}`)}" style="color:#5F6673">Ne plus suivre cette entreprise</a>
+      </div>
+    </td></tr>
+  </table>`).join("");
+
+  const quoi = `${plusieurs ? "De nouvelles annonces légales sont parues" : "Une nouvelle annonce légale est parue"} au BODACC, le bulletin officiel, sur ${societes.length > 1 ? "des entreprises que vous suivez" : "une entreprise que vous suivez"}.`;
+  const corps = `
+  <p style="font-size:15px;line-height:1.6;color:#4A515F">${quoi}</p>
+  ${encarts}
+  <p style="font-size:12.5px;color:#5F6673;line-height:1.7;border-top:1px solid #EEF1F7;padding-top:12px">
+    Vous recevez cet email parce que votre adresse a été inscrite sur une page « Suivre » de Recours France. Vous n’avez rien
+    demandé, ou vous n’en voulez plus ? <a href="${toutArreter}" style="color:#5F6673">Arrêter tous mes suivis</a> : un clic suffit,
+    et votre adresse est effacée de ces suivis.
+  </p>`;
+
+  const lignes = societes.flatMap((s) => [
+    s.nom,
+    ...s.annonces.map((a) => `- ${a.titre}. Publiée le ${jourLong(a.publieeLe)}.${a.detail ? ` ${a.detail}.` : ""}${a.url ? ` ${a.url}` : ""}`),
+    ...(s.autres ? [`- Et ${s.autres} autre${s.autres > 1 ? "s" : ""}, plus ancienne${s.autres > 1 ? "s" : ""}.`] : []),
+    `Voir la fiche : ${base()}${s.chemin}`,
+    `Suivi demandé le ${formatDateLongue(s.demandeLe)}. Ne plus suivre cette entreprise : ${arret(`entreprise=${s.siren}`)}`,
+    "",
+  ]);
+
+  return {
+    destinataire: ctx.email,
+    sujet: societes.length > 1
+      ? `Nouvelles annonces légales sur ${societes.length} entreprises suivies`
+      : `${plusieurs ? `${nombre} nouvelles annonces légales` : "Nouvelle annonce légale"} sur ${premiere.nom.slice(0, 80)}`,
+    html: gabarit(plusieurs ? "Nouvelles annonces légales" : "Nouvelle annonce légale", corps),
+    texte: [quoi, "", ...lignes, `Arrêter tous mes suivis : ${toutArreter}`, "Un clic suffit, et votre adresse est effacée de ces suivis."].join("\n"),
+    // Le bouton « Se désabonner » de la messagerie, quand elle en montre un.
+    entetes: { "List-Unsubscribe": `<${base()}/api/ne-plus-suivre/${ctx.jeton}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+  };
 }

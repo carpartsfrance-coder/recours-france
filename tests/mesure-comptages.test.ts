@@ -34,7 +34,7 @@ const comptes = async () => {
 
 test("les pages sont comptées par genre, ni les images, ni la navigation interne, ni les espaces privés", async () => {
   servir("/entreprises/a-327125878"); servir("/entreprises/b-327125879", { statut: 500 }); servir("/entreprises/b-327125879", { statut: 503 }); servir("/boutiques/a-fr", { statut: 404 }); servir("/sitemap-guides.xml"); servir("/");
-  for (const u of ["/_next/static/x.js", "/logo.png", "/api/vue", "/admin/mesure", "/mon-espace/dossier/jeton-secret", "//autre.example/x"]) servir(u);
+  for (const u of ["/_next/static/x.js", "/logo.png", "/api/vue", "/admin/mesure", "/mon-espace/dossier/jeton-secret", "/ne-plus-suivre/jeton-secret", "//autre.example/x"]) servir(u);
   servir("/entreprises/a-327125878", { entetes: { rsc: "1" } }); servir("/entreprises/a-327125878", { methode: "POST" });
   await ecrireComptages(base.prisma, muet);
   assert.deepEqual(await comptes(), { "page entreprise 200": 1, "page entreprise 5xx": 2, "page boutique 404": 1, "page plan 200": 1, "page accueil 200": 1, "duree entreprise 50": 1, "duree plan 50": 1, "duree accueil 50": 1 });

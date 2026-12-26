@@ -38,6 +38,12 @@ ALTER TABLE "FichierPlan" DROP CONSTRAINT "FichierPlan_jeuId_fkey";
 ALTER TABLE "AffectationEssai" DROP CONSTRAINT "AffectationEssai_essai_fkey";
 
 -- DropIndex
+DROP INDEX "SuiviEntreprise_email_idx";
+
+-- DropIndex
+DROP INDEX "SuiviEntreprise_jeton_idx";
+
+-- DropIndex
 DROP INDEX "Boutique_domaine_trgm_idx";
 
 -- DropIndex
@@ -66,6 +72,11 @@ ALTER TABLE "Mediateur" DROP COLUMN "alias",
 DROP COLUMN "cecmcUrl",
 DROP COLUMN "cecmcVerifieLe",
 DROP COLUMN "retireLe";
+
+-- AlterTable
+ALTER TABLE "SuiviEntreprise" DROP COLUMN "annoncesEnvoyees",
+DROP COLUMN "dernierEssaiLe",
+DROP COLUMN "jeton";
 
 -- DropTable
 DROP TABLE "CorrectionBoutique";

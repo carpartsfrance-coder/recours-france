@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
+import { prisma } from "@/lib/db";
 import { chargerEntreprise } from "@/lib/fiche";
 import { suivreEntreprise } from "../actions";
 import { formatSiren } from "@/lib/format";
+import { suivisEnService } from "@/lib/suivis";
 import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
@@ -19,10 +21,17 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   };
 }
 
+/**
+ * Demander un courriel quand une annonce paraît.
+ *
+ * La page promet ce que la chaîne de la nuit fait vraiment, et rien avant : tant
+ * que le BODACC n'est pas lu ou que les courriels ne partent pas, elle le dit.
+ */
 export default async function SuivreFiche({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
+  const enService = await suivisEnService(prisma);
 
   return (
     <Page
@@ -35,27 +44,39 @@ export default async function SuivreFiche({ params }: { params: Promise<{ slug: 
       <div className="rf-conteneur" style={{ padding: "36px 32px 56px", maxWidth: 760 }}>
         <h1 className="rf-h1 rf-h1--moyen">Suivre {entreprise.denomination}</h1>
         <p className="rf-texte rf-texte--fort rf-mt-12">
-          Recevez un email quand une annonce légale est publiée sur cette entreprise ({typo(`SIREN ${formatSiren(entreprise.siren)}`)}) : dépôt de comptes, changement de siège, procédure devant le tribunal,
-          fermeture.
+          {enService ? "Recevez un email" : "Demandez à recevoir un email"} quand une annonce légale paraît sur cette entreprise ({typo(`SIREN ${formatSiren(entreprise.siren)}`)}) : dépôt de comptes, vente,
+          changement de siège ou de dirigeants, procédure devant le tribunal, radiation du registre.
         </p>
+
+        {enService ? null : (
+          <div className="rf-encart rf-encart--alerte rf-mt-20" role="note">
+            <strong>Ces emails ne partent pas en ce moment.</strong> Vous pouvez quand même laisser votre adresse : votre demande est gardée et
+            servira dès qu’ils partiront.
+          </div>
+        )}
 
         <div className="rf-carte rf-mt-24" style={{ padding: 24 }}>
           <FormulaireAction
             action={suivreEntreprise}
-            libelle="Activer le suivi"
-            note="Aucun compte n’est créé. Vous pouvez vous désinscrire en un clic depuis n’importe quelle alerte."
+            libelle={enService ? "Suivre cette entreprise" : "Enregistrer ma demande"}
+            note={
+              <>
+                Aucun compte n’est créé. Votre adresse ne sert qu’à ce suivi. Chaque email contient un lien pour tout arrêter en un clic : votre
+                adresse est alors effacée de nos suivis. Voir nos <Link href="/donnees-personnelles">règles sur vos données</Link>.
+              </>
+            }
           >
             <input type="hidden" name="slug" value={slug} />
             <label className="rf-champ__label" htmlFor="email">
               Votre adresse email
             </label>
-            <input id="email" name="email" type="email" required className="rf-input" placeholder="vous@courriel.fr" />
+            <input id="email" name="email" type="email" autoComplete="email" required className="rf-input" placeholder="vous@courriel.fr" />
           </FormulaireAction>
         </div>
 
         <div className="rf-encart rf-encart--doux rf-mt-20">
-          Les alertes portent uniquement sur des données publiques (Sirene, INPI, BODACC). Elles ne contiennent
-          rien sur les clients qui ont ouvert un dossier.
+          Les annonces viennent du BODACC, le bulletin officiel. Une entreprise peut rester des mois sans qu’il en paraisse une. Vous recevez
+          au plus un email par jour, même si vous suivez plusieurs entreprises. Il ne contient rien sur les clients qui ont ouvert un dossier.
         </div>
 
         <p className="rf-mt-20">

@@ -43,7 +43,7 @@ test("de la source au plan de site, en une fois", async () => {
   const f = await fichier("jour.jsonl", [annonce(10, "collective", { n: 1, dateparution: "2026-12-18", jugement: JSON.stringify({ famille: "Jugement d'ouverture", nature: "Jugement d'ouverture de liquidation judiciaire", date: "2026-12-15" }) })]);
   const dites: string[] = [];
   const b = await nuit(base.prisma, { maintenant: LE, dossier, choisies: ["bodacc"], sources: { bodacc: source(async () => [{ chemin: f, millesime: "2026-12-20", url: null, attendues: 1, fenetre: null }]) }, dire: (t) => dites.push(t) });
-  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["decisions", "FAITE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"], ["mesure", "FAITE"]], dites.join("\n"));
+  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["decisions", "FAITE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["suivis", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"], ["mesure", "FAITE"]], dites.join("\n"));
   assert.equal(await base.prisma.procedureCollective.count({ where: { siren: siren(1), enCours: true } }), 1);
   assert.equal((await base.prisma.fichePublique.findFirst({ where: { cle: siren(1) } }))?.etat, "INDEXABLE", "l’annonce du jour a fait naître la fiche");
   assert.ok((await base.prisma.jeuPlan.findFirst({ where: { etat: "ACTIF" }, include: { contenus: true } }))!.contenus.some((c) => c.nom.includes("entreprises") && c.adresses === 1), "et le plan de site la cite déjà");
@@ -74,15 +74,15 @@ test("une source en panne n’arrête ni les autres sources, ni les fiches", asy
   assert.equal(b.aSurveiller.length, 1);
   assert.ok(existsSync(tronque), "un fichier refusé reste là pour être examiné");
   assert.equal(await base.prisma.procedureCollective.count(), 1, "la source saine a été lue");
-  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "FAITE", "ETEINTE", "FAITE", "FAITE", "FAITE"]);
+  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "FAITE", "ETEINTE", "ETEINTE", "FAITE", "FAITE", "FAITE"]);
 });
 
 test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n’est pas une panne", async () => {
   const b = await nuit(base.prisma, { maintenant: LE, dossier });
-  assert.deepEqual(b.etapes.filter((e) => e.etat === "ETEINTE").map((e) => e.nom), ["collecte", "robot", "cache"]);
+  assert.deepEqual(b.etapes.filter((e) => e.etat === "ETEINTE").map((e) => e.nom), ["collecte", "robot", "cache", "suivis"]);
   const noms = async () => (await taches.etatDesTaches()).map((t) => t.nom);
   const eteintes = await noms();
-  for (const n of ["collecte", "robot", "cache", "scores"]) assert.ok(!eteintes.includes(n as never), n);
+  for (const n of ["collecte", "robot", "cache", "suivis", "scores"]) assert.ok(!eteintes.includes(n as never), n);
   assert.ok(eteintes.includes("sync") && eteintes.includes("fiches"));
   process.env.COLLECTE_AUTO = "bodacc, sirene-unites-jour";
   process.env.ROBOT_ACTIF = "oui";
@@ -90,6 +90,7 @@ test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n�
   delete process.env.COLLECTE_AUTO;
   delete process.env.ROBOT_ACTIF;
   assert.ok(allumees.includes("collecte") && allumees.includes("robot") && !allumees.includes("sync"), "l’import remplace la synchronisation fiche à fiche");
+  assert.ok(!allumees.includes("suivis"), "tant que les courriels sont éteints, le suivi n’est pas attendu");
 });
 
 test("une seule exécution à la fois, et seulement les étapes demandées", async () => {
@@ -98,7 +99,7 @@ test("une seule exécution à la fois, et seulement les étapes demandées", asy
   assert.equal(await base.prisma.executionTache.count(), 0);
   await base.prisma.verrouTache.deleteMany();
   assert.deepEqual((await nuit(base.prisma, { dossier, seulement: ["compteurs", "plan"] })).etapes.map((e) => e.nom), ["compteurs", "plan"]);
-  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["decisions", "fiches", "compteurs", "plan", "mesure"]);
+  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["decisions", "fiches", "suivis", "compteurs", "plan", "mesure"]);
   await assert.rejects(nuit(base.prisma, { seulement: ["fiche"] }), /Étape inconnue : fiche/);
 });
 

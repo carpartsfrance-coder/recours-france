@@ -106,6 +106,11 @@ ADD COLUMN     "cecmcUrl" TEXT,
 ADD COLUMN     "cecmcVerifieLe" TIMESTAMP(3),
 ADD COLUMN     "retireLe" TIMESTAMP(3);
 
+-- AlterTable
+ALTER TABLE "SuiviEntreprise" ADD COLUMN     "annoncesEnvoyees" TEXT[] DEFAULT ARRAY[]::TEXT[],
+ADD COLUMN     "dernierEssaiLe" TIMESTAMP(3),
+ADD COLUMN     "jeton" TEXT;
+
 -- CreateTable
 CREATE TABLE "CorrectionBoutique" (
     "id" TEXT NOT NULL,
@@ -1080,6 +1085,12 @@ CREATE INDEX "MesureRecherche_jour_idx" ON "MesureRecherche"("jour");
 
 -- CreateIndex
 CREATE INDEX "PassageRobot_dernierLe_idx" ON "PassageRobot"("dernierLe");
+
+-- CreateIndex
+CREATE INDEX "SuiviEntreprise_email_idx" ON "SuiviEntreprise"("email");
+
+-- CreateIndex
+CREATE INDEX "SuiviEntreprise_jeton_idx" ON "SuiviEntreprise"("jeton");
 
 -- AddForeignKey
 ALTER TABLE "PartieAnnonce" ADD CONSTRAINT "PartieAnnonce_annonceId_fkey" FOREIGN KEY ("annonceId") REFERENCES "AnnonceLegale"("id") ON DELETE CASCADE ON UPDATE CASCADE;

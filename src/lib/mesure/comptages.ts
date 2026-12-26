@@ -63,7 +63,7 @@ export function adressesDe(entetes: IncomingMessage["headers"]): string[] {
 export function noterReponse(r: { methode?: string; url?: string; entetes: IncomingMessage["headers"]; statut: number; ms: number; le?: Date }): void {
   if ((r.methode !== "GET" && r.methode !== "HEAD") || r.entetes.rsc !== undefined || r.entetes["next-router-prefetch"] !== undefined) return;
   const chemin = cheminDe(r.url?.startsWith("/") && !r.url.startsWith("//") ? r.url : null);
-  if (!chemin || /^\/(_next|api|admin|mon-espace)(\/|$)/.test(chemin) || (/\.[a-z0-9]{2,5}$/i.test(chemin) && !/\.xml$|^\/robots\.txt$/.test(chemin))) return;
+  if (!chemin || /^\/(_next|api|admin|mon-espace|ne-plus-suivre)(\/|$)/.test(chemin) || (/\.[a-z0-9]{2,5}$/i.test(chemin) && !/\.xml$|^\/robots\.txt$/.test(chemin))) return;
   const famille = familleDe(chemin);
   const le = r.le ?? new Date();
   const detail = r.statut >= 500 ? "5xx" : String(r.statut);

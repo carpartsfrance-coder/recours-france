@@ -6,8 +6,9 @@
  *   npm run nuit -- --sans=robot              toutes sauf une
  *   npm run nuit -- liste                     ce qui serait fait, sans rien faire
  *
- * Étapes : collecte, robot, fiches, cache, compteurs, plan. Les deux premières
- * sont éteintes tant que COLLECTE_AUTO et ROBOT_ACTIF ne sont pas réglées.
+ * Étapes : collecte, robot, decisions, fiches, cache, suivis, compteurs, plan,
+ * mesure. Les deux premières sont éteintes tant que COLLECTE_AUTO et ROBOT_ACTIF
+ * ne sont pas réglées ; « suivis », tant que COLLECTE_AUTO ne contient pas bodacc.
  */
 import "dotenv/config";
 import { prisma } from "../src/lib/db";

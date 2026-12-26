@@ -1,8 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { z } from "zod";
+import { cadence } from "@/lib/cadence";
 import { RECU, donneesCorrection, schemaCorrection } from "@/lib/corrections";
+import { courrielValide } from "@/lib/courriel";
 import { prisma } from "@/lib/db";
 import { chargerEntreprise } from "@/lib/fiche";
 import { envoyerAccuseDemande, envoyerDemandeDePiece } from "@/lib/emails";
@@ -11,6 +14,7 @@ import { referenceValide } from "@/lib/refs";
 import { AVIS_ACTIFS } from "@/lib/config";
 import { echeanceDepuis, motifRecevable, DELAI_REPONSE_JOURS } from "@/lib/contestations";
 import { creerJetonSuivi } from "@/lib/auth";
+import { enregistrerSuivi, suivisEnService, SUIVIS_PAR_ADRESSE } from "@/lib/suivis";
 
 export type EtatDemande = { message?: string; erreur?: string; succes?: boolean };
 
@@ -185,26 +189,36 @@ export async function revendiquerEntreprise(
 
 const schemaSuivi = z.object({
   slug: z.string().min(1),
-  email: z.string().trim().toLowerCase().email("Indiquez une adresse email valide."),
+  email: z.string().trim().toLowerCase().refine(courrielValide),
 });
 
+/** Personne ne suit dix entreprises en une minute ; un robot qui inscrit des adresses, si. */
+const suiviAutorise = cadence(10);
+
+/**
+ * Enregistre une demande de suivi. La chaîne de la nuit fait le reste (`suivis.ts`).
+ *
+ * La réponse est la même que l'adresse soit déjà inscrite ou non : le formulaire
+ * ne dit pas qui suit quoi. Elle répète l'adresse, seule façon de voir une faute
+ * de frappe, puisque aucun courriel de confirmation ne part.
+ */
 export async function suivreEntreprise(_precedent: EtatDemande, donnees: FormData): Promise<EtatDemande> {
   const analyse = schemaSuivi.safeParse(Object.fromEntries(donnees.entries()));
   if (!analyse.success) return { erreur: "Indiquez une adresse email valide." };
   const d = analyse.data;
+  if (!suiviAutorise(await headers())) return { erreur: "Trop de demandes à la suite. Réessayez dans une minute." };
 
   const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
-
-  await prisma.suiviEntreprise.upsert({
-    where: { entrepriseId_email: { entrepriseId: entreprise.id, email: d.email } },
-    create: { entrepriseId: entreprise.id, email: d.email },
-    update: {},
-  });
+  if (!(await enregistrerSuivi(prisma, entreprise.id, d.email))) {
+    return { erreur: `Une même adresse peut suivre ${SUIVIS_PAR_ADRESSE} entreprises au plus. Arrêtez un suivi depuis l’un de nos emails, puis réessayez.` };
+  }
 
   return {
     succes: true,
-    message: `Suivi enregistré. Vous serez alerté lorsqu’une annonce légale est publiée sur ${entreprise.denomination}.`,
+    message: (await suivisEnService(prisma))
+      ? `C’est noté. Nous écrirons à ${d.email} quand une annonce légale paraîtra sur ${entreprise.denomination}. Aucun email de confirmation n’est envoyé : vérifiez que l’adresse est juste.`
+      : `C’est noté pour ${d.email}, mais les emails de suivi ne partent pas en ce moment. Votre demande est gardée et servira dès qu’ils partiront.`,
   };
 }
 

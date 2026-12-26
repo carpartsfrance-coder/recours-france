@@ -8,6 +8,9 @@ const DOSSIER = path.join(RACINE, "prisma/evolutions/2026-12-faits");
 const AVANT = path.join(DOSSIER, "schema-avant.prisma");
 const APRES = path.join(RACINE, "prisma/schema.prisma");
 
+/** Une demande de suivi d'avant : elle doit traverser chaque changement de schéma. */
+const SUIVI = `INSERT INTO "SuiviEntreprise" (id, "entrepriseId", email) VALUES ('f', 'a', 'lea@exemple.invalid');`;
+
 let base: BaseEssai;
 before(async () => {
   base = await baseNeuve(AVANT);
@@ -19,7 +22,8 @@ before(async () => {
       ('c', 'gamma-000000003', '000000003', 'GAMMA', '3 rue C', 'CHEZ GAMMA', 'patron@gamma.invalid', '0100000003', now());
     INSERT INTO "Signalement" (id, reference, "entrepriseId", categorie, "sousCategorie", "dateFaits", email, "majLe") VALUES ('s', 'RF-1', 'b', 'LIVRAISON', 'Retard', '2026-08-01', 'personne@dossier.invalid', now());
     INSERT INTO "CompteAnnuel" (id, "entrepriseId", exercice, confidentiel, "chiffreAffaires") VALUES ('k', 'a', 2024, false, 1234.50);
-    INSERT INTO "Boutique" (id, domaine, nom, slug, "entrepriseId", "majLe") VALUES ('o', 'alpha.example', 'Alpha', 'alpha-example', 'a', now());`);
+    INSERT INTO "Boutique" (id, domaine, nom, slug, "entrepriseId", "majLe") VALUES ('o', 'alpha.example', 'Alpha', 'alpha-example', 'a', now());
+    ${SUIVI}`);
 });
 after(() => base.fermer());
 
@@ -45,6 +49,7 @@ test("aller, retour : le schéma concorde à chaque étape et aucune donnée d'o
   psqlFichier(base.nom, path.join(DOSSIER, "monter.sql"));
   assert.match(pousserSchema(base.nom, APRES), /already in sync/, "monter.sql ne donne pas exactement le schéma actuel");
   assert.equal(compter(), depart);
+  assert.equal(psql(base.nom, `SELECT email FROM "SuiviEntreprise"`), "lea@exemple.invalid");
 
   // Des retraits prononcés avec le nouveau site, dont un levé depuis.
   psql(base.nom, `
@@ -76,5 +81,16 @@ test("aller, retour : le schéma concorde à chaque étape et aucune donnée d'o
   verifier("retour complet");
   assert.equal(psql(base.nom, `SELECT denomination || ' ' || siren FROM "Entreprise" WHERE id = 'a'`), "ALPHA 055800001");
   assert.equal(psql(base.nom, `SELECT "chiffreAffaires" FROM "CompteAnnuel" WHERE id = 'k'`), "1234.50");
+  assert.equal(psql(base.nom, `SELECT email FROM "SuiviEntreprise"`), "lea@exemple.invalid", "une demande de suivi s’est perdue au retour");
   assert.equal(psql(base.nom, `SELECT count(*) FROM archives.retraits_2026_12`), "6", "les retraits ne sont pas archivés");
+});
+
+test("posé d'un trait, comme le fait l'hébergeur, le schéma garde les suivis déjà demandés", async () => {
+  const b = await baseNeuve(AVANT);
+  try {
+    psql(b.nom, `INSERT INTO "Entreprise" (id, slug, siren, denomination, "majLe") VALUES ('a', 'alpha-055800001', '055800001', 'ALPHA', now()); ${SUIVI}`);
+    // Sans --accept-data-loss : au moindre risque de perte, la commande refuse.
+    pousserSchema(b.nom, APRES);
+    assert.equal(psql(b.nom, `SELECT email || ', ' || cardinality("annoncesEnvoyees") || ' annonce envoyée' FROM "SuiviEntreprise" WHERE jeton IS NULL`), "lea@exemple.invalid, 0 annonce envoyée");
+  } finally { await b.fermer(); }
 });

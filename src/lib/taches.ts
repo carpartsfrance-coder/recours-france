@@ -13,13 +13,13 @@
  * l'extérieur par /api/sante.
  */
 import { prisma } from "./db";
-import { envoyer, gabarit, versTexte } from "./mailer";
-import { robotActif, sourcesChoisies } from "./options";
+import { envoiReelActif, envoyer, gabarit, versTexte } from "./mailer";
+import { robotActif, sourcesChoisies, suivisEteints } from "./options";
 
 /** `attendue` : une fonction éteinte ne doit pas passer pour une tâche en panne. */
 type Tache = { libelle: string; toleranceHeures: number; attendue?: () => boolean };
 
-export type NomTache = "sync" | "scores" | "compteurs" | "purge" | "relances" | "contestations" | "collecte" | "robot" | "decisions" | "fiches" | "cache" | "plan" | "mesure";
+export type NomTache = "sync" | "scores" | "compteurs" | "purge" | "relances" | "contestations" | "collecte" | "robot" | "decisions" | "fiches" | "cache" | "suivis" | "plan" | "mesure";
 
 export const TACHES: Record<NomTache, Tache> = {
   // Les imports de la nuit remplacent la synchronisation fiche à fiche.
@@ -35,6 +35,7 @@ export const TACHES: Record<NomTache, Tache> = {
   decisions: { libelle: "Relecture des corrections faites à la main", toleranceHeures: 36 },
   fiches: { libelle: "Mise à jour des fiches publiées", toleranceHeures: 36 },
   cache: { libelle: "Effacement des pages changées", toleranceHeures: 36, attendue: () => Boolean(process.env.SECRET_INTERNE) },
+  suivis: { libelle: "Courriels aux personnes qui suivent une entreprise", toleranceHeures: 36, attendue: () => suivisEteints(sourcesChoisies(), envoiReelActif()) === null },
   plan: { libelle: "Plan de site", toleranceHeures: 36 },
   mesure: { libelle: "Relevés de mesure", toleranceHeures: 36 },
 };

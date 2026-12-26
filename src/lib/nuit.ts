@@ -3,9 +3,10 @@
  *
  * Ce que le site montre dépend de travaux qui se suivent : lire les sources,
  * visiter des sites, recomposer les fiches touchées, effacer du cache celles
- * qui ont changé, refaire les listes, puis le plan de site. Dans un autre ordre,
- * le plan annoncerait un changement que la page ne montre pas encore. La mesure
- * vient en dernier : elle photographie ce que Google va trouver.
+ * qui ont changé, prévenir ceux qui les suivent, refaire les listes, puis le plan
+ * de site. Dans un autre ordre, le plan ou un courriel annoncerait un changement
+ * que la page ne montre pas encore. La mesure vient en dernier : elle
+ * photographie ce que Google va trouver.
  *
  * Une étape qui échoue n'arrête pas les suivantes : une source en panne ne doit
  * pas empêcher de retirer une fiche. La commande se termine tout de même en
@@ -21,18 +22,22 @@ import { avecVerrou, VerrouPris } from "./collecte/verrou";
 import { DOSSIER_COLLECTE, SOURCES, type Source } from "./connecteurs";
 import { versJour, type Jour } from "./dates";
 import { relireDecisions } from "./faits/corrections";
+import { envoiReelActif, envoyer, type Message } from "./mailer";
 import { photographier } from "./mesure/conduire";
 import { budgetInspections, inspecterPages, releverPerformances } from "./mesure/relever-google";
 import { panelARelever } from "./mesure/releves";
 import { SearchConsole } from "./mesure/search-console";
-import { reglage, robotActif, sourcesChoisies } from "./options";
+import { reglage, robotActif, sourcesChoisies, suivisEteints, suivisParNuit } from "./options";
 import { recalculerAnnuaire } from "./publication/annuaire";
 import { preparerPlan } from "./publication/plan";
 import { purger } from "./publication/purge";
 import { reconstruire, toucherTout } from "./publication/reconstruire";
 import { recalculerSelections } from "./publication/selections";
 import { alimenter, bientotPerimes, passer } from "./robot/file";
+import { envoyerSuivis } from "./suivis";
 import { executerTache, prevenir, type Bilan, type NomTache } from "./taches";
+
+type Courriel = { actif: () => boolean; envoyer: (m: Message) => Promise<{ envoye: boolean }> };
 
 export type OptionsNuit = {
   /** Ne faire que ces étapes, ou toutes sauf celles-ci. */
@@ -45,8 +50,10 @@ export type OptionsNuit = {
   choisies?: string[];
   dossier?: string;
   searchConsole?: () => SearchConsole | null;
+  /** Les essais lisent les courriels au lieu de les envoyer. */
+  courriel?: Courriel;
 };
-type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire: (texte: string) => void; sources: Record<string, Source>; choisies: string[]; dossier: string; searchConsole: () => SearchConsole | null };
+type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire: (texte: string) => void; sources: Record<string, Source>; choisies: string[]; dossier: string; searchConsole: () => SearchConsole | null; courriel: Courriel };
 type Etape = { nom: NomTache; quoi: string; /** Pourquoi elle ne tourne pas, ou null. */ eteinte?: (c: Contexte) => string | null; faire: (c: Contexte) => Promise<Bilan & { aSurveiller?: string[] }> };
 
 const nf = (n: number) => n.toLocaleString("fr-FR");
@@ -133,6 +140,18 @@ export const ETAPES: Etape[] = [
     },
   },
   {
+    nom: "suivis", quoi: "Prévenir ceux qui suivent une entreprise", eteinte: (c) => suivisEteints(c.choisies, c.courriel.actif()),
+    async faire(c) {
+      const b = await envoyerSuivis(c.client, { maintenant: c.maintenant, plafond: suivisParNuit(), envoyer: c.courriel.envoyer });
+      c.dire(`    ${nf(b.envoyes)} courriel(s) parti(s)${b.echecs ? `, ${nf(b.echecs)} en échec` : ""}${b.enAttente ? `, ${nf(b.enAttente)} pour la nuit prochaine` : ""}`);
+      if (b.motif && b.envoyes === 0) throw new Error(`aucun courriel n’est parti (${b.motif}). Nouvel essai la nuit prochaine.`);
+      const aSurveiller: string[] = [];
+      if (b.motif) aSurveiller.push(`Suivi des entreprises : ${nf(b.envoyes)} courriel(s) partis, ${nf(b.echecs)} en échec (${b.motif}). Nouvel essai la nuit prochaine.`);
+      if (b.arret === "plafond") aSurveiller.push(`Suivi des entreprises : ${nf(b.enAttente)} personne(s) attendent leur courriel, la limite de ${nf(suivisParNuit())} par nuit est atteinte. La suite part la nuit prochaine. Avant d’augmenter SUIVIS_PAR_NUIT, vérifiez combien de courriels par jour accepte votre service d’envoi.`);
+      return { traites: b.envoyes, echecs: b.echecs, detail: `${b.enAttente} en attente`, aSurveiller };
+    },
+  },
+  {
     nom: "compteurs", quoi: "Refaire l’annuaire et les sélections",
     async faire(c) {
       const a = await recalculerAnnuaire(c.client, { maintenant: c.maintenant });
@@ -182,7 +201,7 @@ export async function nuit(client: PrismaClient, o: OptionsNuit = {}): Promise<B
   if (inconnues.length) throw new Error(`Étape inconnue : ${inconnues.join(", ")}. Étapes : ${ETAPES.map((e) => e.nom).join(", ")}`);
   const debut = Date.now();
   const maintenant = o.maintenant ?? new Date();
-  const c: Contexte = { client, maintenant, aujourdhui: versJour(maintenant)!, dire: o.dire ?? (() => undefined), sources: o.sources ?? SOURCES, choisies: o.choisies ?? sourcesChoisies(), dossier: o.dossier ?? DOSSIER_COLLECTE, searchConsole: o.searchConsole ?? (() => SearchConsole.depuisEnvironnement()) };
+  const c: Contexte = { client, maintenant, aujourdhui: versJour(maintenant)!, dire: o.dire ?? (() => undefined), sources: o.sources ?? SOURCES, choisies: o.choisies ?? sourcesChoisies(), dossier: o.dossier ?? DOSSIER_COLLECTE, searchConsole: o.searchConsole ?? (() => SearchConsole.depuisEnvironnement()), courriel: o.courriel ?? { actif: envoiReelActif, envoyer } };
   const faites: EtapeFaite[] = [];
   const aSurveiller: string[] = [];
   const derouler = async (prolonger: () => Promise<void>) => {

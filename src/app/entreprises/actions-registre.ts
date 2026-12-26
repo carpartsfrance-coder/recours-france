@@ -2,7 +2,7 @@
 
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { empreinteIp } from "@/lib/auth";
+import { cadence } from "@/lib/cadence";
 import { prisma } from "@/lib/db";
 import { formatSiren } from "@/lib/format";
 import { estRetiree } from "@/lib/fiche";
@@ -24,22 +24,12 @@ export type EtatRegistre = {
 };
 
 /** Dix appels par minute et par visiteur : assez pour chercher, trop peu pour aspirer. */
-const PAR_MINUTE = 10;
-const appels = new Map<string, number[]>();
-async function autorise(): Promise<boolean> {
-  const cle = empreinteIp((await headers()).get("x-forwarded-for")?.split(",")[0]) ?? "inconnu";
-  const maintenant = Date.now();
-  const recents = (appels.get(cle) ?? []).filter((t) => maintenant - t < 60_000);
-  if (recents.length >= PAR_MINUTE) return false;
-  if (appels.size > 5_000) appels.clear();
-  appels.set(cle, [...recents, maintenant]);
-  return true;
-}
+const autorise = cadence(10);
 
 export async function chercherAuRegistre(_: EtatRegistre, donnees: FormData): Promise<EtatRegistre> {
   const requete = String(donnees.get("q") ?? "").trim().slice(0, 120);
   if (requete.length < 3) return { erreur: "Saisissez au moins trois caractères." };
-  if (!(await autorise())) return { requete, erreur: "Trop de recherches à la suite. Réessayez dans une minute." };
+  if (!autorise(await headers())) return { requete, erreur: "Trop de recherches à la suite. Réessayez dans une minute." };
   try {
     const api = await rechercherEntreprises(requete, { parPage: 10 });
     const sirens = api.resultats.map((r) => r.siren);
@@ -69,7 +59,7 @@ export async function ouvrirDepuisRegistre(donnees: FormData): Promise<void> {
   const siren = String(donnees.get("siren") ?? "").replace(/\D/g, "");
   if (!/^\d{9}$/.test(siren)) redirect("/signaler");
   let e = await prisma.entreprise.findUnique({ where: { siren }, select: { slug: true } });
-  if (!e && (await autorise()) && !(await estRetiree(siren))) {
+  if (!e && autorise(await headers()) && !(await estRetiree(siren))) {
     await synchroniserEntreprise(siren).catch(() => null);
     e = await prisma.entreprise.findUnique({ where: { siren }, select: { slug: true } });
   }

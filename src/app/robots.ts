@@ -8,8 +8,8 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: "*",
         allow: "/",
-        // Espaces privés : suivi de signalement, administration, pièces justificatives.
-        disallow: ["/admin", "/mon-espace", "/signaler/confirmation", "/api/justificatifs"],
+        // Espaces privés : suivi de signalement, administration, pièces justificatives, arrêt d'un suivi.
+        disallow: ["/admin", "/mon-espace", "/signaler/confirmation", "/api/justificatifs", "/ne-plus-suivre"],
       },
     ],
     // L'index, et non /sitemap.xml : le plan est découpé en milliers de

@@ -38,6 +38,8 @@ envVarGroups:
         value: "100"
       # COLLECTE_AUTO (sources lues chaque nuit) et ROBOT_ACTIF (« oui ») sont à
       # ajouter dans l'interface, une source à la fois. Absents : tout est éteint.
+      # Avec « bodacc », les courriels de « Suivre cette entreprise » partent aussi :
+      # 50 par nuit au plus. SUIVIS_PAR_NUIT change ce nombre, « 0 » les arrête.
 
 services:
   - type: web
@@ -151,9 +153,10 @@ services:
 # Elles se surveillent mutuellement : une tâche qui ne s'exécute pas est une
 # anomalie, et /api/sante répond 503 quand une chaîne prend du retard.
 #
-# Toute la chaîne de la nuit, dans l'ordre : sources, robot, fiches, cache,
-# annuaire, plan de site, mesure (src/lib/nuit.ts). Les deux premières étapes
-# restent éteintes tant que COLLECTE_AUTO et ROBOT_ACTIF ne sont pas posées.
+# Toute la chaîne de la nuit, dans l'ordre : sources, robot, corrections, fiches,
+# cache, courriels de suivi, annuaire, plan de site, mesure (src/lib/nuit.ts). Les
+# deux premières étapes restent éteintes tant que COLLECTE_AUTO et ROBOT_ACTIF ne
+# sont pas posées ; les courriels de suivi attendent la lecture du BODACC.
 #
 # Le nom « recours-compteurs » est gardé à dessein : en changer créerait une
 # seconde tâche sans supprimer la première.
