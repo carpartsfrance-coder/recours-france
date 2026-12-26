@@ -71,6 +71,7 @@ référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
 | 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`fff4c76`, à mettre en ligne en premier) |
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
+| 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |
 | 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
 
 ## Ce qui a été vérifié
@@ -99,10 +100,10 @@ référence ; les cases ci-dessous suivent son ordre.
 | Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
 | Essais bloquants du cahier des charges | 7 parcours complets | `npm test` ([ESSAIS.md](ESSAIS.md)) |
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
-| Page déjà en mémoire, société retirée, vrai serveur | 18 contrôles | `npm run essai:cache` |
+| Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 22 contrôles | `npm run essai:cache` |
 | Premier visiteur et 12 situations, téléphone et ordinateur | 58 contrôles | `npm run essai:navigateur` |
 
-Au 26 décembre : 43 fichiers d'essai, 445 essais, tous réussis en 1 min 46 s avec cinq processus.
+Au 26 décembre : 44 fichiers d'essai, 452 essais, tous réussis en 1 min 46 s avec cinq processus.
 
 **Avant et après, sur le même stock** (7 053 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
 de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)) :

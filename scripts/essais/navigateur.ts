@@ -7,7 +7,9 @@
  * donnée finit par « .invalid » : aucun courriel ne peut arriver nulle part.
  * Aucun lien extérieur n'est ouvert, le dossier déposé est supprimé à la fin.
  *
- *   npm run essai:navigateur -- [--site=http://localhost:3310] [--sortie=dossier] [--echelle=2] [--sans-captures]
+ *   npm run build && npm run essai:navigateur -- [--sortie=dossier] [--echelle=2] [--sans-captures] [--port=3310]
+ *
+ * L'essai lance lui-même le site ; `--site=http://localhost:3310` en vise un déjà lancé.
  *
  * Playwright n'est pas une dépendance du projet : installez-le à côté
  * (npm install --no-save playwright && npx playwright install chromium).
@@ -15,6 +17,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { options } from "../collecte/garde";
+import { lancerSite, type SiteLance } from "./serveur";
 
 const RECIT = "Commande payée le 3 décembre, jamais reçue. Le service client ne répond plus à mes messages.";
 
@@ -84,7 +87,8 @@ const REGARDER = `(() => {
 
 async function main() {
   const { o } = options();
-  const site = (typeof o.site === "string" ? o.site : "http://localhost:3310").replace(/\/+$/, "");
+  const lance: SiteLance | null = typeof o.site === "string" ? null : await lancerSite(Number(o.port ?? 3310));
+  const site = lance?.site ?? String(o.site).replace(/\/+$/, "");
   if (!["localhost", "127.0.0.1"].includes(new URL(site).hostname)) throw new Error("Cet essai dépose un dossier : il ne vise qu’un site local.");
   const sortie = path.resolve(typeof o.sortie === "string" ? o.sortie : "captures");
   mkdirSync(sortie, { recursive: true });
@@ -208,7 +212,7 @@ async function main() {
       }
       console.log(`  Sites extérieurs cités, non ouverts : ${[...sites].sort().join(", ")}`);
     }
-  } finally { await nav.close(); }
+  } finally { await nav.close(); await lance?.arreter(); }
   console.log(rates ? `\n${rates} contrôle(s) en échec.` : `\nTous les contrôles sont réussis. Captures dans ${sortie}`);
   if (rates) process.exitCode = 1;
 }

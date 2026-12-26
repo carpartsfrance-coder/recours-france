@@ -36,6 +36,17 @@ const nextConfig: NextConfig = {
    * de son passage précédent, vieille de plusieurs semaines.
    */
   expireTime: 86_400,
+
+  /**
+   * Les pages prêtes restent dans une mémoire à nous, limitée et sans disque.
+   *
+   * Celle de Next écrit 180 Ko par fiche sans jamais faire le ménage, et rend au
+   * redémarrage une page qu'on avait effacée. Tout est expliqué dans le fichier.
+   * `MEMOIRE_PAGES=non` revient à celle de Next.
+   */
+  ...(/^(non|0|false|off)$/i.test((process.env.MEMOIRE_PAGES ?? "").trim())
+    ? {}
+    : { cacheHandler: require.resolve("./src/lib/publication/memoire-pages.js"), cacheMaxMemorySize: 0 }),
   experimental: {
     serverActions: {
       // Les justificatifs sont limités à 10 Mo par pièce, 5 pièces par signalement.

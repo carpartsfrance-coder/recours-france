@@ -62,6 +62,7 @@
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
     "mesure:graphe": "tsx scripts/mesure/graphe.ts",
     "mesure:performances": "tsx scripts/mesure/performances.ts",
+    "mesure:charge": "tsx scripts/mesure/charge.ts",
     "mesure:essai": "tsx scripts/mesure/essai.ts",
     "mesure:google": "tsx scripts/mesure/google.ts",
     "mesure:importer-gsc": "tsx scripts/mesure/importer-gsc.ts"

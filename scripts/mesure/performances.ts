@@ -26,8 +26,9 @@ const PAR_MODELE = Number(option("nombre") ?? 40);
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 async function transactions(): Promise<number> {
-  // PostgreSQL ne publie ses compteurs qu'une fois la connexion au repos.
-  await pause(1100);
+  // PostgreSQL ne publie les derniers compteurs d'une connexion qu'après dix secondes de
+  // repos. Lus plus tôt, ils comptent dans un modèle les requêtes du précédent.
+  await pause(10_500);
   await prisma.$executeRawUnsafe("SELECT pg_stat_clear_snapshot()");
   const [l] = await prisma.$queryRawUnsafe<{ n: number }[]>(
     `SELECT (xact_commit + xact_rollback)::float8 AS n FROM pg_stat_database WHERE datname = current_database()`,
