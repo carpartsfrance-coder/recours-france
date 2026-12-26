@@ -31,7 +31,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!liste) return {};
   const libelle = libelleSecteur(code);
   return metaListe({
-    titre: `${libelle} : trouver une entreprise et la contacter`, chemin, page, pages: liste.pages, index: propositionDe("secteur", lieu, { recensees: 1, proposees: liste.total }),
+    titre: `${libelle} : trouver une entreprise et la contacter`, chemin, page, pages: liste.pages, index: await propositionDe("secteur", lieu, { recensees: 1, proposees: liste.total }),
     description: `Les entreprises du secteur « ${libelle} », par département : fiches documentées, contacts vérifiés, dossiers publics et démarches en cas de litige.`,
   });
 }

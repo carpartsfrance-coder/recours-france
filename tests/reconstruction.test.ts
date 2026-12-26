@@ -109,6 +109,24 @@ test("une sortie massive est bloquée, relue, puis accordée ou annulée", async
   assert.equal((await lireFiche(base.prisma, "ENTREPRISE", siren(1), apres(4)))!.contenu.contacts.length, 1);
 });
 
+test("une fiche entre sur Google par une publication, et une publication annulée l’en retire", async () => {
+  await societes(3);
+  await contacts(2);
+  const lue = async (n: number) => { const { decision: d } = (await lireFiche(base.prisma, "ENTREPRISE", siren(n), JOUR))!; return [d.etat, d.motifs[0], d.robots.index, d.dansPlan]; };
+  const attend = ["CONSULTABLE", "a-publier", false, false];
+  assert.deepEqual([await lue(1), await lue(3)], [attend, ["CONSULTABLE", "aucun-service", false, false]], "prête, mais personne ne l’a encore publiée");
+  // La 2 a un signalement : l'ancienne règle la montrait déjà. Elle ne quitte pas Google en attendant le calcul.
+  const { id: entrepriseId } = await base.prisma.entreprise.findUniqueOrThrow({ where: { siren: siren(2) } });
+  await base.prisma.signalement.create({ data: { reference: "RF-2026-0001", entrepriseId, categorie: "LIVRAISON", dateFaits: new Date("2026-11-02"), email: "personne@dossier.invalid", moderation: "PUBLIE" } });
+  assert.deepEqual((await lue(2)).slice(2), [true, true]);
+
+  await toucherTout(base.prisma, "initialisation");
+  const [p] = (await refaire()).publications;
+  assert.deepEqual([(await lue(1))[0], (await lue(2))[0]], ["INDEXABLE", "INDEXABLE"]);
+  assert.deepEqual(await annuler(base.prisma, p.id), { restaurees: 0, effacees: 2 });
+  assert.deepEqual([await lue(1), (await lue(2))[2]], [attend, true]);
+});
+
 test("retrait : effacé partout, et un retour en arrière ne le ramène pas", async () => {
   await societes(2);
   await contacts(2);

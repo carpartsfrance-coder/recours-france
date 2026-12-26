@@ -73,9 +73,11 @@ export async function redresserVers(chemin: string, recherche: Recherche): Promi
   permanentRedirect(adressePage(chemin, lirePage(page) ?? 1));
 }
 
-/** La page et le plan de site lisent la même décision. */
-export const propositionDe = (niveau: Niveau, lieu: Lieu | null, compte: { recensees: number; proposees: number }): boolean =>
-  lieu ? lieu.indexable : deciderListe(niveau, compte, { politique: politiqueActive(), maintenant: new Date() }).indexable;
+const dejaCalcule = cache(async (): Promise<boolean> => (await prisma.fichePublique.findFirst({ where: { type: "ANNUAIRE" }, select: { cle: true } })) !== null);
+
+/** La page et le plan de site lisent la même décision. Une liste née dans la journée attend celle de la nuit. */
+export const propositionDe = async (niveau: Niveau, lieu: Lieu | null, compte: { recensees: number; proposees: number }): Promise<boolean> =>
+  lieu ? lieu.indexable : deciderListe(niveau, compte, { politique: politiqueActive(), maintenant: new Date(), nouvelle: await dejaCalcule() }).indexable;
 
 export function metaListe(o: { titre: string; description: string; chemin: string; page: number; pages: number; index: boolean }): Metadata {
   const { titre, description, chemin, page, pages } = o;

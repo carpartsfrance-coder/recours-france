@@ -182,4 +182,6 @@ test("changer de règle ne fait sortir aucun département d’un coup", () => {
     assert.deepEqual([d.indexable, d.motif, d.sursisJusquau], [true, "sursis", J(180)]);
   }
   assert.equal(deciderListe("commune", { recensees: 900, proposees: 0 }, { politique: "services", maintenant: LE, avant: null }).indexable, false, "une commune n’était pas proposée : rien à préserver");
+  // Une première société s'installe dans un département, des mois plus tard : cette liste n'a jamais été sur Google.
+  assert.deepEqual(deciderListe("departement", { recensees: 1, proposees: 1 }, { politique: "services", maintenant: LE, avant: null, nouvelle: true }), { indexable: false, motif: "liste-courte", sursisJusquau: null });
 });

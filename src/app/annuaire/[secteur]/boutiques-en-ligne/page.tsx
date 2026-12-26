@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!liste) return {};
   const libelle = libelleSecteur(code);
   return metaListe({
-    titre: `Boutiques en ligne : ${libelle}`, chemin, page, pages: liste.pages, index: propositionDe("boutiques", lieu, { recensees: 0, proposees: liste.total }),
+    titre: `Boutiques en ligne : ${libelle}`, chemin, page, pages: liste.pages, index: await propositionDe("boutiques", lieu, { recensees: 0, proposees: liste.total }),
     description: `Les sites marchands du secteur « ${libelle} » : qui vend, comment joindre le service client, quelles conditions de retour et de garantie.`,
   });
 }

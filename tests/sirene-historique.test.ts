@@ -90,7 +90,7 @@ describe("la mémoire de Sirene", () => {
     await noms([...LIGNES, ...[4, 5].map((k) => periode(k, "ANCIENNE ENSEIGNE", "2015-01-01", ilYA(200))), periode(6, "ANCIENNE MAISON", "2015-01-01", ilYA(2500))]);
     const { contenu: c, decision } = await fiche(1);
     assert.deepEqual(c.anciensNoms, [{ nom: "LES PNEUS DE GUINES", jusquAu: ilYA(200) }, { nom: "MAISON DES PNEUS", jusquAu: ilYA(400) }]);
-    assert.deepEqual([decision.etat, decision.services], ["INDEXABLE", ["identite_historique"]]);
+    assert.deepEqual([decision.motifs, decision.services], [["a-publier"], ["identite_historique"]], "l’ancien nom suffit : elle entrera à la prochaine publication");
     assert.match(c.reponse[0].texte, /^SOCIÉTÉ ESSAI 1 s’appelait LES PNEUS DE GUINES jusqu’au .+ C’est la même société, avec le même SIREN\.$/);
     assert.match(c.questions[0].question, /^Ma facture est au nom de LES PNEUS DE GUINES/);
     assert.match(c.titre, /anciennement LES PNEUS DE GUINES$/);

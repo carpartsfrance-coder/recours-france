@@ -39,7 +39,7 @@ async function laCommune(r: Awaited<ReturnType<typeof resoudre>>): Promise<{ nom
   const lieu = await leLieu(r.chemin);
   if (lieu) return { nom: lieu.libelle, recensees: lieu.recensees, index: lieu.indexable };
   const direct = await compteDirect(r.secteur, r.code, r.commune);
-  return direct ? { nom: communeEnTitre(direct.nom), recensees: direct.recensees, index: propositionDe("commune", null, { recensees: direct.recensees, proposees: 0 }) } : null;
+  return direct ? { nom: communeEnTitre(direct.nom), recensees: direct.recensees, index: await propositionDe("commune", null, { recensees: direct.recensees, proposees: 0 }) } : null;
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {

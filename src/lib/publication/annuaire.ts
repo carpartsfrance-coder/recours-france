@@ -147,9 +147,11 @@ export type DecisionListe = { indexable: boolean; motif: string; sursisJusquau: 
  *
  * La règle d'origine montrait tous les secteurs et départements, aucune commune.
  * La nouvelle regarde ce que la liste contient. Une page déjà proposée ne sort
- * pas d'un coup : elle a le même délai que les fiches.
+ * pas d'un coup : elle a le même délai que les fiches. `nouvelle` désigne une
+ * liste apparue depuis le premier calcul : l'ancienne règle ne l'a jamais
+ * montrée, elle n'a donc rien à préserver.
  */
-export function deciderListe(niveau: Niveau, compte: { recensees: number; proposees: number }, c: { politique: Politique; maintenant: Date; avant?: ListeAvant | null }): DecisionListe {
+export function deciderListe(niveau: Niveau, compte: { recensees: number; proposees: number }, c: { politique: Politique; maintenant: Date; avant?: ListeAvant | null; nouvelle?: boolean }): DecisionListe {
   const oui = (motif: string, sursisJusquau: Date | null = null): DecisionListe => ({ indexable: true, motif, sursisJusquau });
   const peuplee = compte.recensees + compte.proposees > 0;
   const origine = peuplee && (niveau === "secteur" || niveau === "departement");
@@ -158,7 +160,7 @@ export function deciderListe(niveau: Niveau, compte: { recensees: number; propos
   if (compte.proposees >= SEUIL_LISTE) return oui("liste-utile");
   const { avant } = c;
   if (avant?.indexable && !avant.sursisJusquau && avant.politique === "services" && compte.proposees >= SEUIL_SORTIE) return oui("liste-utile");
-  if (peuplee && (avant ? avant.indexable : origine)) {
+  if (peuplee && (avant ? avant.indexable : origine && !c.nouvelle)) {
     const bascule = !avant || avant.politique !== "services";
     const fin = avant?.sursisJusquau ?? new Date(c.maintenant.getTime() + (bascule ? SURSIS_BASCULE_JOURS : SURSIS_COLLECTE_JOURS) * 86_400_000);
     if (fin > c.maintenant) return oui("sursis", fin);
@@ -201,7 +203,7 @@ export async function simulerListes(client: Client, fiches: { type: string; sect
   for (const l of lieux.values()) {
     const b = bilan[l.niveau];
     const avant = l.avant ? l.avant.indexable : !lignes.length && deciderListe(l.niveau, l, { politique: "origine", maintenant: c.maintenant }).indexable;
-    const apres = deciderListe(l.niveau, l, { ...c, avant: l.avant });
+    const apres = deciderListe(l.niveau, l, { ...c, avant: l.avant, nouvelle: !l.avant && lignes.length > 0 });
     if (avant) b.avant++;
     if (apres.indexable) b.apres++;
     if (!avant && apres.indexable) b.entrees++;
@@ -268,7 +270,7 @@ export async function recalculerAnnuaire(client: PrismaClient, o: { politique?: 
     let [entrees, sorties] = [0, 0];
     const aEcrire = comptes.map((c) => {
       const a = avant.get(c.chemin) ?? null;
-      const d = deciderListe(c.niveau, c, { politique, maintenant, avant: a });
+      const d = deciderListe(c.niveau, c, { politique, maintenant, avant: a, nouvelle: !a && lignes.length > 0 });
       const change = !a || a.empreinte !== c.empreinte;
       parNiveau[c.niveau].pages++;
       if (d.indexable) parNiveau[c.niveau].proposees++;

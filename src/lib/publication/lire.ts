@@ -5,11 +5,15 @@
  * avec la même fonction : une société dont on ne connaît que l'identité a donc
  * sa page, sans occuper la base. Un retrait est vérifié à chaque lecture : il
  * s'applique avant même que la fiche soit reconstruite.
+ *
+ * Une fiche entre sur Google par une publication, jamais au hasard d'une
+ * lecture. Le plan de site, les listes et la page disent ainsi la même chose, et
+ * une publication annulée emporte vraiment les fiches qu'elle avait ajoutées.
  */
 import { versJour } from "../dates";
 import type { Client } from "../faits/retraits";
 import { masquesDe } from "./commun";
-import { deciderPublication, type Decision } from "./decider";
+import { deciderPublication, selonRegleOrigine, type Decision } from "./decider";
 import { composer, contexteCourant, precedentes, type TypeSuivi } from "./reconstruire";
 import { FORME, type ContenuBoutique, type ContenuEntreprise } from "./types";
 
@@ -66,6 +70,10 @@ export async function lireFiche(client: Client, type: TypeSuivi, cle: string, ma
   }
   const [fiches, avant, contexte] = await Promise.all([composer(client, type, [cle], maintenant), precedentes(client, type, [cle]), contexteCourant(client, maintenant)]);
   const fiche = fiches.get(cle) ?? null;
-  const decision = deciderPublication(fiche, { ...contexte, precedente: avant.get(cle) ?? null });
-  return fiche && decision.statutHttp === 200 ? { contenu: fiche.contenu, decision, liee: fiche.liee !== false, origine: "direct" } : null;
+  const jugee = deciderPublication(fiche, { ...contexte, precedente: avant.get(cle) ?? null });
+  if (!fiche || jugee.statutHttp !== 200) return null;
+  // Déjà proposée, ou montrée par l'ancienne règle : elle garde sa place sans attendre.
+  const attend = jugee.robots.index && !(l ? l.indexable : selonRegleOrigine(fiche));
+  const decision: Decision = attend ? { ...jugee, etat: "CONSULTABLE", motifs: ["a-publier"], robots: { index: false, follow: true }, dansAnnuaire: false, dansPlan: false, sursisJusquau: null } : jugee;
+  return { contenu: fiche.contenu, decision, liee: fiche.liee !== false, origine: "direct" };
 }

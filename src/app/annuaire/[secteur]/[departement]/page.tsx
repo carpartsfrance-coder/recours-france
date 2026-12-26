@@ -27,7 +27,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const [lieu, liste] = await Promise.all([leLieu(r.chemin), laPageDe("ENTREPRISE", r.secteur, r.code, null, page)]);
   if (!liste) return {};
   return metaListe({
-    titre: `${r.libelle} — ${r.nom} (${r.code})`, chemin: r.chemin, page, pages: liste.pages, index: propositionDe("departement", lieu, { recensees: 1, proposees: liste.total }),
+    titre: `${r.libelle} — ${r.nom} (${r.code})`, chemin: r.chemin, page, pages: liste.pages, index: await propositionDe("departement", lieu, { recensees: 1, proposees: liste.total }),
     description: `Entreprises du secteur « ${r.libelle} » dans le département ${r.nom} (${r.code}), commune par commune : contacts vérifiés, dossiers publics et démarches en cas de litige.`,
   });
 }

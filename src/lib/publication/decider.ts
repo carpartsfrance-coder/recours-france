@@ -63,6 +63,7 @@ export const LIBELLES_MOTIF: Record<string, string> = {
   "regle-origine": "Répond à la règle du 30 septembre 2026",
   "hors-regle-origine": "Ne répond pas à la règle du 30 septembre 2026",
   vague: "Prête, en attente du prochain palier d’ouverture",
+  "a-publier": "Prête : proposée à la prochaine publication",
   sursis: "Maintenue le temps de revérifier une information",
   "source-en-panne": "Une source est en panne : le dernier état valable est gardé",
 };
