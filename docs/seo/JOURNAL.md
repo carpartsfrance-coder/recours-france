@@ -43,6 +43,10 @@ part de `a9d08a3`, tient dans trois fichiers et se pose sur `main` par simple av
 de travail le contient déjà, sans effet sur elle. Son accord du 26 décembre ne portait que sur le premier : redemander avant tout
 envoi vers `main`.
 
+**À réunir aussi, avec son accord** : le travail sur les deux promesses est sur la branche `claude/elegant-turing-h06zpx`. Elle part de
+la branche de travail et la contient. Sans cette réunion, l'étape 6 mettrait en ligne un site sans les courriels de suivi, et qui
+annonce encore l'alerte à l'entreprise.
+
 ## Décisions prises
 
 | Date | Décision | Raison |
@@ -164,9 +168,9 @@ envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 56 fichiers d'essai, 533 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
-dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet, et les
-deux du suivi, ajoutées ensuite, aussi.
+Au 26 décembre : 56 fichiers d'essai, 533 essais, tous réussis en trois minutes au plus, dans l'ordre alphabétique d'une base
+locale comme dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet, et les deux du
+suivi, ajoutées ensuite, aussi.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
 de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)). Le comparatif
