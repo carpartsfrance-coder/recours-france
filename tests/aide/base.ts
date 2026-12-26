@@ -25,6 +25,9 @@ if (!process.env.DATABASE_URL && existsSync(path.join(RACINE, ".env"))) {
 function serveur(base: string): string {
   const u = exigerBaseLocale(process.env.BASE_ESSAI_URL ?? process.env.DATABASE_URL);
   u.pathname = `/${base}`;
+  // Les fichiers d'essai tournent ensemble : chacun se contente de peu, pour que
+  // tous tiennent dans les connexions d'un PostgreSQL ordinaire.
+  if (!u.searchParams.has("connection_limit")) { u.searchParams.set("connection_limit", "4"); u.searchParams.set("pool_timeout", "60"); }
   return u.toString();
 }
 

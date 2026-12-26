@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { createServer, type Server } from "node:http";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { after, before, beforeEach, describe, test } from "node:test";
@@ -267,7 +267,9 @@ describe("téléchargement", () => {
       if (chemin === "/coupe" && nb === 1) {
         r.writeHead(200, { "content-length": contenu.length, etag });
         r.write(contenu.subarray(0, 20_000));
-        return setTimeout(() => r.destroy(), 30);
+        // La coupure vient une fois le début écrit sur le disque, quelle que soit la charge de la machine.
+        const guet = setInterval(() => { if (statSync(path.join(d, "coupe.txt.partiel"), { throwIfNoEntry: false })?.size) { clearInterval(guet); r.destroy(); } }, 10);
+        return;
       }
       if (q.headers["if-none-match"] === etag) return r.writeHead(304).end();
       const m = q.headers.range?.match(/bytes=(\d+)-/);

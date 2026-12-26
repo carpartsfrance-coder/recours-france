@@ -74,7 +74,10 @@ const AUTOUR = { ENTREPRISE: ["/dossiers", "/contester", "/revendiquer", "/signa
 export async function toutesLesSurfaces(prisma: PrismaClient, recherches: string[], enPlus: string[] = []): Promise<Map<string, string>> {
   const { pages, xml } = await photographierPublic(prisma, enPlus);
   const [societes, boutiques] = [await prisma.entreprise.findMany({ select: { siren: true, slug: true } }), await prisma.boutique.findMany({ select: { slug: true } })];
+  // Un dossier par société et par site : tous passent par la même page.
+  const dossiers = await prisma.signalement.findMany({ where: { moderation: "PUBLIE" }, distinct: ["entrepriseId", "boutiqueId"], select: { reference: true, entreprise: { select: { slug: true } } } });
   const adresses = [
+    ...dossiers.map((d) => `/signaler/${d.entreprise?.slug ?? "autre"}/publie/${d.reference}`),
     ...societes.flatMap((e) => [`/entreprises/${e.slug}`, ...AUTOUR.ENTREPRISE.map((x) => `/entreprises/${e.slug}${x}`), `/api/entreprises/${e.siren}`, `/signaler/${e.slug}`]),
     ...boutiques.flatMap((b) => [`/boutiques/${b.slug}`, ...AUTOUR.BOUTIQUE.map((x) => `/boutiques/${b.slug}${x}`), `/signaler/${b.slug}?via=${b.slug}`]),
     ...recherches.flatMap((q) => [`/api/recherche?q=${encodeURIComponent(q)}`, `/signaler?q=${encodeURIComponent(q)}`, `/entreprises?q=${encodeURIComponent(q)}`, `/boutiques?q=${encodeURIComponent(q)}`]),
