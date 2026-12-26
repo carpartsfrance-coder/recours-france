@@ -126,6 +126,22 @@ describe("import", () => {
     assert.equal(await base.prisma.verrouTache.count(), 0);
   });
 
+  test("une tâche arrêtée à la main rend son verrou aussitôt, et n'écrit plus", async () => {
+    const veilleur = () => undefined; // sans lui, l'essai lui-même s'arrêterait
+    process.on("SIGTERM", veilleur);
+    try {
+      await avecVerrou(base.prisma, "nuit", () => avecVerrou(base.prisma, "import:x", async (v) => {
+        process.emit("SIGTERM");
+        for (let i = 0; i < 100 && (await base.prisma.verrouTache.count()) > 0; i++) await new Promise((r) => setTimeout(r, 20));
+        await assert.rejects(v.prolonger(), VerrouPerdu);
+        await avecVerrou(base.prisma, "import:x", async () => undefined);
+      }));
+      assert.equal(process.listenerCount("SIGTERM"), 1, "plus aucune écoute ne reste une fois le travail fini");
+    } finally {
+      process.off("SIGTERM", veilleur);
+    }
+  });
+
   test("une ligne fautive est isolée, ses voisines passent, et elle se rejoue", async () => {
     const lignes = serie(1, 400);
     lignes[123].denominationUniteLegale = "FAUTIVE";
