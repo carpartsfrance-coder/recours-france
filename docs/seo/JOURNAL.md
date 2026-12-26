@@ -81,6 +81,7 @@ envoi vers `main`.
 | 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
 | 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`a9d08a3`, à mettre en ligne en premier) |
 | 26 déc. | Une seule règle pour l'adresse d'un visiteur, à l'écran, au serveur et à l'envoi (`src/lib/courriel.ts`) | « jean;dupont@… » écrivait à « dupont@… » : un inconnu recevait le lien privé |
+| 26 déc. | `npm run liens-prives` compte aussi les adresses mal écrites, à regarder avant de rallumer les rappels | le site en ligne les accepte encore, et un rappel porte le lien privé |
 | 26 déc. | `nodemailer` 7 → 11.4, qui apporte ses types (`@types/nodemailer` retiré) | vingt failles publiées ; commit séparé (`7a11a2d`), réversible seul |
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
 | 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |

@@ -3,6 +3,7 @@
  * peut l'appeler.
  */
 import type { PrismaClient } from "@prisma/client";
+import { courrielValide } from "./courriel";
 
 /**
  * Ferme les liens privés ouverts avant une date, sans toucher aux dossiers : la
@@ -14,4 +15,13 @@ export async function fermerLiensPrives(client: PrismaClient, avant: Date, appli
   });
   if (appliquer) await client.jetonAcces.updateMany({ where: { id: { in: vises.map((v) => v.id) } }, data: { expireLe: new Date() } });
   return { liens: vises.length, dossiers: new Set(vises.map((v) => v.signalementId)).size };
+}
+
+/**
+ * Combien de dossiers portent une adresse mal écrite. Le site d'avant acceptait
+ * « jean;dupont@… », et ses rappels, lien privé compris, partent chez « dupont@… ».
+ */
+export async function adressesMalEcrites(client: PrismaClient): Promise<number> {
+  const dossiers = await client.signalement.findMany({ select: { email: true } });
+  return dossiers.filter((d) => !courrielValide(d.email)).length;
 }
