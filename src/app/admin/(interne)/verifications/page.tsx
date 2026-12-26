@@ -57,7 +57,7 @@ export default async function Verifications({ searchParams }: { searchParams: Pr
       </nav>
 
       {vue === "reglees" ? (
-        <div className="rf-carte rf-mt-20 rf-tableau__defilement">
+        <div className="rf-carte rf-mt-20 rf-tableau__defilement" tabIndex={0}>
           <table className="rf-tableau">
             <thead><tr><th>Réglée le</th><th>Question</th><th>Sujet</th><th>Décision</th><th>Par</th></tr></thead>
             <tbody>

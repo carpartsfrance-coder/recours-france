@@ -37,7 +37,7 @@ export function EnteteSite({
       <div className="rfh__piste">
         <Logo taille={40} priorite />
 
-        <form action="/entreprises" className="rfh-recherche" role="search">
+        <form action="/entreprises" className="rfh-recherche" role="search" aria-label="Recherche rapide">
           <Loupe taille={17} />
           <input
             type="search"

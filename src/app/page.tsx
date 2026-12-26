@@ -91,8 +91,8 @@ export default async function Accueil() {
               <strong style={{ fontSize: 14 }}>Vérifier une entreprise avant d’acheter</strong>
               <span className="rf-legende">Données publiques Sirene · RNE/INPI · BODACC</span>
             </div>
-            <form className="rf-recherche rf-mt-12" action="/entreprises" role="search">
-              <label className="rf-vh" htmlFor="recherche-accueil">
+            <form className="rf-recherche rf-mt-12" action="/entreprises" role="search" aria-labelledby="recherche-accueil-titre">
+              <label id="recherche-accueil-titre" className="rf-vh" htmlFor="recherche-accueil">
                 Nom commercial, raison sociale, SIREN ou site internet
               </label>
               <input

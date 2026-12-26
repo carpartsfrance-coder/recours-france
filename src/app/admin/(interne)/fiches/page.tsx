@@ -147,7 +147,7 @@ async function Fiche({ type, cle, demande }: { type: TypeSuivi; cle: string; dem
 
       <Bloc titre={`Contacts lus sur les sites · ${contacts.length}`}>
         {contacts.length === 0 ? <p className="rf-legende">Aucun contact enregistré.</p> : (
-          <div className="rf-tableau__defilement"><table className="rf-tableau rf-admin-empile"><thead><tr><th>Contact</th><th>Preuve</th><th>État</th><th>Décision</th></tr></thead><tbody>
+          <div className="rf-tableau__defilement" tabIndex={0}><table className="rf-tableau rf-admin-empile"><thead><tr><th>Contact</th><th>Preuve</th><th>État</th><th>Décision</th></tr></thead><tbody>
             {contacts.map((k) => (
               <tr key={k.id}>
                 <td><strong style={{ overflowWrap: "anywhere" }}>{k.valeur}</strong><span className="rf-micro" style={{ display: "block" }}>{LIBELLES_CANAL[k.type] ?? k.type}{k.service && k.service !== "tous" ? ` · ${k.service}` : ""}{k.destinataires === "PROFESSIONNELS" ? " · réservé aux professionnels, jamais montré" : ""}</span></td>
@@ -163,7 +163,7 @@ async function Fiche({ type, cle, demande }: { type: TypeSuivi; cle: string; dem
       {c ? (
         <Bloc titre={`Ce que la page affiche, ligne par ligne · ${lignes.length}`}>
           <p className="rf-micro" style={{ marginBottom: 8 }}>Titre dans Google : {c.titre}<br />Description : {c.description}</p>
-          <div className="rf-tableau__defilement"><table className="rf-tableau rf-admin-empile"><thead><tr><th>Bloc</th><th>Affiché</th><th>Source et preuve</th></tr></thead><tbody>
+          <div className="rf-tableau__defilement" tabIndex={0}><table className="rf-tableau rf-admin-empile"><thead><tr><th>Bloc</th><th>Affiché</th><th>Source et preuve</th></tr></thead><tbody>
             {lignes.map((l, i) => (
               <tr key={i}>
                 <td style={{ whiteSpace: "nowrap" }}>{l.bloc}</td><td style={{ overflowWrap: "anywhere" }}>{l.valeur}</td>

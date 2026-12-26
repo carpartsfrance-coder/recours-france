@@ -88,7 +88,7 @@ export default async function Signalements({
         ))}
       </form>
 
-      <div className="rf-carte rf-mt-20 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-20 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
           <thead>
             <tr>

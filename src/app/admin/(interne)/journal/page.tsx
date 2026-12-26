@@ -18,7 +18,7 @@ export default async function Journal() {
         d’un signalement, déclassement, correction ou retrait d’une fiche, traitement d’une demande. Le journal est conservé cinq ans.
       </p>
 
-      <div className="rf-carte rf-mt-20 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-20 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
           <thead>
             <tr>

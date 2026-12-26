@@ -64,8 +64,8 @@ export function Perimetre({ recensees, proposees, ou, parDepartement = false }: 
 
 export function ChercherIci({ secteur, departement, ou }: { secteur?: string; departement?: string; ou: string }) {
   return (
-    <form action="/entreprises" className="rfa-chercher" role="search">
-      <label htmlFor="rfa-q">{typo(`Trouver une entreprise ${ou}`)}</label>
+    <form action="/entreprises" className="rfa-chercher" role="search" aria-labelledby="rfa-q-titre">
+      <label id="rfa-q-titre" htmlFor="rfa-q">{typo(`Trouver une entreprise ${ou}`)}</label>
       <div>
         <input id="rfa-q" name="q" type="search" className="rf-input" placeholder="Nom, SIREN ou site internet" autoComplete="off" required minLength={2} />
         {secteur ? <input type="hidden" name="secteur" value={secteur} /> : null}

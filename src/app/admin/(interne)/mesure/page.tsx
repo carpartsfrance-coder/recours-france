@@ -71,7 +71,7 @@ export default async function Mesure() {
 
 function Decisions({ lignes }: { lignes: LigneDecision[] }) {
   return (
-    <div className="rf-carte rf-mt-12 rf-tableau__defilement">
+    <div className="rf-carte rf-mt-12 rf-tableau__defilement" tabIndex={0}>
       <table className="rf-tableau rf-admin-empile">
         <thead><tr><th>Ce qu’on regarde</th><th>État</th><th>Constat</th><th>À faire</th></tr></thead>
         <tbody>

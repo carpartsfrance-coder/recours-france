@@ -47,9 +47,9 @@ export default async function Donnees() {
 
       <h2 className="rf-mt-28" style={{ fontSize: 17, fontWeight: 700 }}>Publications</h2>
       <p className="rf-legende rf-mt-4">Quand trop de fiches sortiraient d’un coup, le programme s’arrête et vous demande.</p>
-      <div className="rf-carte rf-mt-12 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-12 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
-          <thead><tr><th>Date</th><th>État</th><th>Fiches</th><th>Entrées</th><th>Sorties</th><th>Pourquoi</th><th /></tr></thead>
+          <thead><tr><th>Date</th><th>État</th><th>Fiches</th><th>Entrées</th><th>Sorties</th><th>Pourquoi</th><th><span className="rf-vh">Action</span></th></tr></thead>
           <tbody>
             {ordre.map((p) => {
               const m = (p.motifs ?? {}) as Motifs;
@@ -76,7 +76,7 @@ export default async function Donnees() {
       </div>
 
       <h2 className="rf-mt-28" style={{ fontSize: 17, fontWeight: 700 }}>Sources</h2>
-      <div className="rf-carte rf-mt-12 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-12 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
           <thead><tr><th>Source</th><th>État</th><th>Dernier import</th><th>Ce qu’il a donné</th></tr></thead>
           <tbody>
@@ -93,7 +93,7 @@ export default async function Donnees() {
       </div>
 
       <h2 className="rf-mt-28" style={{ fontSize: 17, fontWeight: 700 }}>Tâches de nuit</h2>
-      <div className="rf-carte rf-mt-12 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-12 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
           <thead><tr><th>Tâche</th><th>État</th><th>Dernière réussite</th></tr></thead>
           <tbody>

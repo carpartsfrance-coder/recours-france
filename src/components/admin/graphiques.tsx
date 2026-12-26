@@ -19,7 +19,7 @@ export function Chiffres({ children }: { children: ReactNode }) {
   return (
     <details className="rfm-chiffres">
       <summary>Voir les chiffres</summary>
-      <div className="rf-tableau__defilement">{children}</div>
+      <div className="rf-tableau__defilement" tabIndex={0}>{children}</div>
     </details>
   );
 }

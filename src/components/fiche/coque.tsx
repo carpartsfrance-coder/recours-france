@@ -43,9 +43,9 @@ export function Coque({ fil, cta, barre, pied, children }: { fil: Maille[]; cta:
       <main id="contenu">{children}</main>
       <Pied mention={pied} />
       {barre ? (
-        <div className="rfe-barre">
+        <nav className="rfe-barre" aria-label="Accès rapide">
           <Link href={barre.href} rel="nofollow" className="rfe-btn rfe-btn--plein">{typo(barre.libelle)}</Link>
-        </div>
+        </nav>
       ) : null}
     </div>
   );

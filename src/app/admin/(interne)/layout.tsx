@@ -86,7 +86,7 @@ export default async function LayoutInterne({ children }: { children: React.Reac
           </p>
         </div>
       </nav>
-      <div className="rf-admin__contenu">{children}</div>
+      <main id="contenu" className="rf-admin__contenu">{children}</main>
     </div>
   );
 }

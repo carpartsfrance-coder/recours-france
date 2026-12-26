@@ -164,7 +164,7 @@ export default async function TableauDeBord() {
               Tout voir
             </Link>
           </div>
-          <div className="rf-tableau__defilement">
+          <div className="rf-tableau__defilement" tabIndex={0}>
             <table className="rf-tableau">
               <thead>
                 <tr>
