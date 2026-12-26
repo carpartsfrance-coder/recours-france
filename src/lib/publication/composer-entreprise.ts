@@ -297,8 +297,9 @@ function reponseImmediate(c: ContenuEntreprise, aujourdhui: Jour): FaitCourt[] {
   const i = c.identite;
   if (faits.length < 3 && c.etablissements.ouverts > 1) dire("etablissements", `${c.etablissements.ouverts} établissements ouverts en France${i.commune ? `, avec un siège ${aCommune(i.commune)}` : ""}.`, { source: "Sirene (Insee)", texte: "Établissements actifs", url: "https://www.sirene.fr/", le: null, vuLe: i.etatVuLe });
   if (faits.length < 3 && i.creeeLe) {
-    const ans = Math.floor(ecartJours(i.creeeLe, i.cesseeLe ?? aujourdhui) / 365.25);
-    const depuis = i.active ? `existe depuis ${annee(i.creeeLe)}` : `a existé ${ans < 1 ? "moins d’un an" : `${ans} an${ans > 1 ? "s" : ""}`}`;
+    // Fermée sans date connue : sa durée de vie est inconnue, elle ne se compte pas jusqu'à aujourd'hui.
+    const ans = i.cesseeLe ? Math.floor(ecartJours(i.creeeLe, i.cesseeLe) / 365.25) : 0;
+    const depuis = i.active ? `existe depuis ${annee(i.creeeLe)}` : !i.cesseeLe ? `a été créée en ${annee(i.creeeLe)}` : `a existé ${ans < 1 ? "moins d’un an" : `${ans} an${ans > 1 ? "s" : ""}`}`;
     dire("anciennete", `${c.nom} ${depuis}${i.activite ? ` et ${i.active ? "déclare" : "déclarait"} l’activité « ${min(i.activite)} »` : ""}${i.commune && c.etablissements.ouverts <= 1 ? `, ${aCommune(i.commune)}` : ""}.`, { source: "Sirene (Insee)", texte: "Unité légale", url: "https://www.sirene.fr/", le: i.creeeLe, vuLe: i.etatVuLe });
   }
   return faits.slice(0, 3);

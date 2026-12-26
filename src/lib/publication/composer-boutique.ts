@@ -64,7 +64,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie 
   const complet: ContenuBoutique = {
     forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: (vendeur?.prouve ? exploitant?.secteur : null) ?? "vente-distance",
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, rappelsAutres, derniereActivite: versJour(b.derniereActivite),
-    evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
+    evenement: evenement(nom, vendeur, precedents, procedures, versJour(d.societes.get(vendeur?.siren ?? "")?.cesseeLe), aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
     // Quand la page propose déjà plusieurs vendeurs, « une autre société est déclarée » ne dit rien de plus.
     enControle: messagesEnControle(d.enControle.filter((q) => q.champ !== "exploitant" || choix.length === 0)), masques: masquesDe(d.restrictions),
@@ -115,9 +115,9 @@ function depuisRattachement(d: DonneesBoutique, r: { siren: string; source: stri
 }
 const communeDe = (d: DonneesBoutique, siren: string): string | null => { const s = d.societes.get(siren); return s && !s.retiree && s.commune ? communeEnTitre(s.commune) : null; };
 
-function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: ExploitantBoutique[], procedures: ReturnType<typeof procedurePublique>[], aujourdhui: Jour): EvenementImportant | null {
+function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: ExploitantBoutique[], procedures: ReturnType<typeof procedurePublique>[], cesseeLe: Jour | null, aujourdhui: Jour): EvenementImportant | null {
   if (vendeur?.siren) {
-    const grave = evenementImportant({ aujourdhui, nom: nommer(vendeur, "la société"), procedures, active: vendeur.active !== false, cesseeLe: null, cessions: [], sites: [], rappels: [] });
+    const grave = evenementImportant({ aujourdhui, nom: nommer(vendeur, "la société"), procedures, active: vendeur.active !== false, cesseeLe, cessions: [], sites: [], rappels: [] });
     if (grave) return { ...grave, texte: `${nommer(vendeur, "La société")} exploite ${nom}. ${grave.texte}` };
   }
   const ancien = precedents.find((p) => p.au);

@@ -35,7 +35,7 @@ export function Evenement({ e }: { e: EvenementImportant }) {
       <Icone taille={20} />
       <div>
         <p className="rff-evenement__t">
-          {typo(e.titre)} <time dateTime={e.le}>{jourLong(e.le)}</time>
+          {typo(e.titre)} {e.le ? <time dateTime={e.le}>{jourLong(e.le)}</time> : null}
         </p>
         <p>{typo(e.texte)}</p>
         <p className="rff-evenement__c">{typo(e.consequence)}</p>

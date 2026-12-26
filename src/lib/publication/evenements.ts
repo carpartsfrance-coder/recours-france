@@ -118,7 +118,7 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
     return {
       cle: "cessation", titre: "Entreprise fermée", texte: `Le répertoire Sirene la déclare cessée${d.cesseeLe ? ` depuis le ${jourLong(d.cesseeLe)}` : ""}.${suite}`,
       consequence: cession ? "Pour un achat fait avant la reprise, le nouveau propriétaire n’est pas forcément tenu de répondre : regardez la date et le SIREN de votre facture." : "Elle ne peut plus traiter une réclamation. Regardez sur votre facture si un autre vendeur, un repreneur ou un assureur est indiqué.",
-      le: d.cesseeLe ?? cession?.le ?? d.aujourdhui, preuve: cession?.preuve ?? { source: "Sirene (Insee)", texte: "État administratif de l’unité légale", url: "https://www.sirene.fr/", le: d.cesseeLe, vuLe: null },
+      le: d.cesseeLe ?? cession?.le ?? null, preuve: cession?.preuve ?? { source: "Sirene (Insee)", texte: "État administratif de l’unité légale", url: "https://www.sirene.fr/", le: d.cesseeLe, vuLe: null },
       lien: cession?.acheteur.chemin ? { libelle: `Voir la fiche de ${nommer(cession.acheteur, "la société")}`, url: cession.acheteur.chemin } : null,
     };
   }

@@ -36,7 +36,8 @@ export type EvenementImportant = {
   texte: string;
   /** Ce que cela change pour le client. */
   consequence: string;
-  le: Jour;
+  /** Vide quand la source ne donne pas de date. Jamais le jour du calcul : la page semblerait changer chaque nuit. */
+  le: Jour | null;
   preuve: Preuve;
   lien: { libelle: string; url: string } | null;
 };
