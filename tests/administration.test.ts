@@ -95,6 +95,15 @@ describe("l’administration, sur la démonstration", () => {
     assert.equal(new Map((await etat.etatDesSources(p())).map((s) => [s.nom, s])).get("bodacc")!.arrete?.motif, "Moitié moins de lignes que la veille");
   });
 
+  test("« ce qui a changé » se lit : aucun nom de champ, aucun code du programme", async () => {
+    const versions = await p().versionFiche.findMany({ select: { cle: true, contenu: true } });
+    assert.ok(versions.length > 60);
+    for (const { cle, contenu } of versions) for (const d of differences(null, contenu)) {
+      assert.match(d.bloc, /^[A-ZÀ-Ý][^A-Z]* ?/, `${cle}, bloc « ${d.bloc} »`);
+      for (const ligne of d.plus) assert.doesNotMatch(ligne.replace(/https?:\S+/g, ""), /^[a-z]\w* : |\b[A-Z]{2,}_[A-Z_]+\b|\[object|undefined/, `${cle}, ${d.bloc}`);
+    }
+  });
+
   // ── Masquer ────────────────────────────────────────────────────────────────
 
   test("un courriel masqué sur la société l’est sur son site et dans les courriers, et inversement", async () => {

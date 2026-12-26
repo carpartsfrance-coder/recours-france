@@ -180,7 +180,7 @@ function limitesDe(groupes: Groupe[], r: Reglages, t: Rapport["technique"], visi
   const seuls = groupes.filter((g) => "ABCD".includes(g.groupe) && g.panel < 100).map((g) => g.groupe);
   if (seuls.length) l.push(`Moins de cent fiches suivies dans ${seuls.length > 1 ? "les groupes" : "le groupe"} ${seuls.join(", ")} : seuls de très grands écarts seraient visibles.`);
   const croises = Object.entries(r.liens ?? {}).flatMap(([de, vers]) => Object.entries(vers).filter(([g]) => "ABCD".includes(de) && "ABCD".includes(g) && g !== de).map(([, n]) => n)).reduce((a, b) => a + b, 0);
-  if (croises) l.push(`${croises.toLocaleString("fr-FR")} liens passent d’un groupe à l’autre : l’effet des liens est un peu sous-estimé.`);
+  if (croises) l.push(`${croises === 1 ? "Un lien passe" : `${croises.toLocaleString("fr-FR")} liens passent`} d’un groupe à l’autre : l’effet des liens est un peu sous-estimé.`);
   l.push("Deux observations ne prouvent pas une présence continue entre les deux dates.");
   return l;
 }

@@ -8,6 +8,7 @@ import { formatDate, formatNombre } from "@/lib/format";
 import { PARTITIONS } from "@/lib/publication/commun";
 import { libelleMotif, ouvertureActive, politiqueActive } from "@/lib/publication/decider";
 import { etatDesTaches } from "@/lib/taches";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -85,7 +86,7 @@ export default async function Donnees() {
                 <td><strong>{s.source.connecteur.titre}</strong><span className="rf-micro" style={{ display: "block", marginTop: 3 }}>{s.source.editeur} · {s.source.cadence} · {s.automatique ? "lue chaque nuit" : "import à la main"}</span></td>
                 <td><span className={`rf-badge rf-badge--xs ${ETATS[s.etat].classe}`}>{ETATS[s.etat].libelle}</span>{s.arrete ? <span className="rf-micro" style={{ display: "block", marginTop: 5 }}>{ARRETS[s.arrete.etat]}{s.arrete.motif ? ` : ${s.arrete.motif}` : ""}</span> : null}</td>
                 <td className="rf-nombres">{s.dernier ? <>{formatDate(s.dernier.finLe)}<span className="rf-micro" style={{ display: "block", marginTop: 3 }}>{s.jours === 0 ? "aujourd’hui" : `il y a ${s.jours} jour${s.jours! > 1 ? "s" : ""}`} · {fichierDe(s.dernier.millesime)}</span></> : "—"}</td>
-                <td className="rf-micro" style={{ minWidth: 240 }}>{s.dernier ? `Lignes lues : ${formatNombre(s.dernier.lues)} · nouvelles : ${formatNombre(s.dernier.creees)} · modifiées : ${formatNombre(s.dernier.modifiees)} · identiques : ${formatNombre(s.dernier.inchangees)} · écartées : ${formatNombre(s.dernier.rejetees)}` : s.source.aConfirmer ? `À vérifier avant le premier import : ${s.source.aConfirmer}` : "—"}{s.misesDeCote ? <strong style={{ display: "block", marginTop: 3 }}>Mises de côté : {formatNombre(s.misesDeCote)}</strong> : null}</td>
+                <td className="rf-micro" style={{ minWidth: 240 }}>{s.dernier ? typo(`Lignes lues : ${formatNombre(s.dernier.lues)} · nouvelles : ${formatNombre(s.dernier.creees)} · modifiées : ${formatNombre(s.dernier.modifiees)} · identiques : ${formatNombre(s.dernier.inchangees)} · écartées : ${formatNombre(s.dernier.rejetees)}`) : s.source.aConfirmer ? `À vérifier avant le premier import : ${s.source.aConfirmer}` : "—"}{s.misesDeCote ? <strong style={{ display: "block", marginTop: 3 }}>Mises de côté : {formatNombre(s.misesDeCote)}</strong> : null}</td>
               </tr>
             ))}
           </tbody>

@@ -125,4 +125,7 @@ Ces fichiers n'étaient plus appelés par rien. Ils restent dans l'historique gi
 - **L'accès à Google.** Les outils attendent un accès en lecture à la Search Console, ou ses exports.
 - **Deux promesses du site actuel** que rien ne tient : l'alerte par courriel de « Suivre cette entreprise », et « Alerte de
   l'entreprise, en cours » à la fin d'un dépôt.
+- **Le formulaire de réclamation arrive avec trois réponses déjà cochées** (type de problème, période, solution), comme
+  avant. Une personne pressée peut publier un choix qu'elle n'a pas fait. Les décocher demande un geste de plus au client :
+  c'est à vous de choisir.
 - **Deux mises à jour majeures**, `nodemailer` et Prisma, à traiter à part.
