@@ -6,13 +6,15 @@
  */
 import { spawn, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { exigerBaseLocale } from "./base-locale";
 
 export type SiteLance = { site: string; secret: string; redemarrer(): Promise<void>; arreter(): Promise<void> };
 
 const RACINE = path.resolve(__dirname, "../..");
+/** Les options de « npm start » : l'essai lance le site comme l'hébergeur le lance. */
+const DEMARRAGE: string[] = JSON.parse(readFileSync(path.join(RACINE, "package.json"), "utf8")).scripts.start.split(" ").slice(1);
 const repond = (site: string) => fetch(`${site}/api/vivant`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok, () => false);
 
 export async function lancerSite(port = 3310, autres: Record<string, string> = {}): Promise<SiteLance> {
@@ -28,7 +30,7 @@ export async function lancerSite(port = 3310, autres: Record<string, string> = {
   let serveur: ChildProcess | null = null;
 
   const demarrer = async () => {
-    const lance = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { cwd: RACINE, env, stdio: ["ignore", "ignore", "inherit"] });
+    const lance = spawn(process.execPath, ["node_modules/next/dist/bin/next", ...DEMARRAGE, "-p", String(port)], { cwd: RACINE, env, stdio: ["ignore", "ignore", "inherit"] });
     serveur = lance;
     for (let i = 0; i < 120; i++) {
       if (await repond(site)) return;

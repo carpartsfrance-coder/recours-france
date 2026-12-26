@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev -p 3200",
     "build": "prisma generate && next build",
-    "start": "next start",
+    "start": "next start --keepAliveTimeout 120000",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",
     "db:generate": "prisma generate",

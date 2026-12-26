@@ -4,7 +4,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { createServer, get, type ClientRequest, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { after, before, beforeEach, test } from "node:test";
-import { guichet, reglerLesEntrees } from "../src/lib/affluence";
+import { guichet, porte, reglerLesEntrees } from "../src/lib/affluence";
 
 const attendre = (ms: number) => new Promise<void>((r) => { setTimeout(r, ms); });
 /** Ce que le site est en train de préparer, dans l'ordre d'arrivée. */
@@ -12,14 +12,19 @@ const enCours = new Map<string, ServerResponse>();
 const vues: string[] = [];
 const contexte = new AsyncLocalStorage<string>();
 const contextes: (string | undefined)[] = [];
+/** Combien de visiteurs étaient entrés quand chaque page a commencé. */
+let entres = 0;
+const entresAlors: number[] = [];
 const serveur = createServer((q, r) => {
   contextes.push(contexte.getStore());
   contexte.enterWith(q.url!);
-  vues.push(q.url!); enCours.set(q.url!, r);
+  vues.push(q.url!); enCours.set(q.url!, r); entresAlors.push(entres);
   r.on("close", () => enCours.delete(q.url!));
   // Comme une vraie page : elle finit d'elle-même, dans son propre contexte.
   if (q.url!.startsWith("/seule")) setTimeout(() => r.end("ok"), 20);
-});
+  // Une page qui se calcule : tant qu'elle travaille, Node ne fait rien d'autre.
+  if (q.url!.startsWith("/lourde")) { const fin = performance.now() + 15; while (performance.now() < fin); r.end("ok"); }
+}).on("connection", () => { entres++; });
 const finir = (chemin: string) => { enCours.get(chemin)!.end("ok"); };
 let port = 0;
 const demander = (chemin: string) => {
@@ -39,7 +44,7 @@ before(async () => {
   await new Promise<void>((r) => serveur.listen(0, "127.0.0.1", r));
   port = (serveur.address() as AddressInfo).port;
 });
-beforeEach(() => { vues.length = 0; contextes.length = 0; });
+beforeEach(() => { vues.length = 0; contextes.length = 0; entres = 0; entresAlors.length = 0; });
 after(() => serveur.close());
 
 test("deux pages à la fois, les autres dans l'ordre", async () => {
@@ -121,4 +126,31 @@ test("file pleine, ou attente trop longue : on dit quand repasser", async () => 
   await attendre(120);
   assert.deepEqual(suite, ["servie", "refusée"]);
   assert.deepEqual(g.etat(), { occupees: 1, attendent: 0 });
+});
+
+test("la foule entre avant que la première page commence : personne n'attend dehors", async () => {
+  // Quatre servis ou en file au plus : les autres apprennent tout de suite qu'il faut repasser.
+  const r = await Promise.all(Array.from({ length: 40 }, (_, i) => demander(`/lourde-${i}`).reponse));
+  assert.equal(entresAlors[0], 40);
+  assert.deepEqual([r.filter((x) => x.statut === 200).length, r.filter((x) => x.statut === 503).length], [6, 34]);
+});
+
+test("une foule qui ne tarit pas ne retient pas les pages plus que de raison", async () => {
+  const p = porte(60);
+  const arrivees = setInterval(() => p.entrer(), 0);
+  let encore = true;
+  const sansFin = () => { p.entrer(); if (encore) setImmediate(sansFin); };
+  sansFin();
+  const debut = performance.now();
+  const ordre: string[] = [];
+  await new Promise<void>((fait) => { p.puis(() => ordre.push("a")); p.puis(() => { ordre.push("b"); fait(); }); });
+  const attendu = performance.now() - debut;
+  encore = false; clearInterval(arrivees);
+  assert.deepEqual(ordre, ["a", "b"]);
+  assert.ok(attendu >= 55 && attendu < 400, `${attendu} ms`);
+  // La foule passée, la page suivante part aussitôt.
+  await attendre(5);
+  const calme = performance.now();
+  await new Promise<void>((fait) => p.puis(fait));
+  assert.ok(performance.now() - calme < 40);
 });

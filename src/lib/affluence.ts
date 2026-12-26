@@ -12,6 +12,12 @@
  *
  * Deux files. Une page gardée en mémoire ne patiente pas derrière celles qu'il
  * faut composer, encore moins derrière celles qu'une base en panne retient.
+ *
+ * Encore faut-il entrer. Node n'accepte qu'une connexion par tour de boucle, et
+ * un tour qui prépare plusieurs pages dure un quart de seconde sur la petite
+ * machine. La foule restait à la porte, où ni la file ni sa limite ne la voient :
+ * on y attendait cinquante secondes, la sonde de l'hébergeur avec les autres.
+ * Avant de commencer une page, on laisse donc entrer tous ceux qui frappent.
  */
 import { AsyncResource } from "node:async_hooks";
 import { Server, type IncomingMessage, type ServerResponse } from "node:http";
@@ -62,6 +68,36 @@ export function guichet({ places, occupationMs, attenteMs, longueur }: Limites) 
   };
 }
 
+/**
+ * La porte : une page commence quand plus personne n'attend dehors.
+ *
+ * Un tour de boucle qui n'a que des connexions à recevoir en prend un dixième de
+ * milliseconde ; six cents arrivants sont dedans avant qu'on ait eu le temps de
+ * composer trois pages. `patienceMs` borne l'attente si la foule ne tarit pas.
+ */
+export function porte(patienceMs = 1_000) {
+  let entrees = 0;
+  let vues = -1;
+  let depuis = 0;
+  let pretsAPartir: (() => void)[] = [];
+  const tour = () => {
+    if (entrees !== vues && performance.now() - depuis < patienceMs) { vues = entrees; setImmediate(tour); return; }
+    const partent = pretsAPartir;
+    pretsAPartir = [];
+    for (const commencer of partent) commencer();
+  };
+  return {
+    entrer(): void { entrees++; },
+    puis(commencer: () => void): void {
+      if (pretsAPartir.push(commencer) > 1) return;
+      // Le premier tour regarde toujours dehors, même si rien n'a encore bougé.
+      vues = -1;
+      depuis = performance.now();
+      setImmediate(tour);
+    },
+  };
+}
+
 /** Ce que l'hébergeur demande pour savoir si le site vit, un retrait à appliquer, un fichier tout prêt : jamais d'attente. */
 const SANS_ATTENDRE = /^\/(api\/(vivant|interne)(\/|\?|$)|_next\/static\/)/;
 
@@ -84,15 +120,18 @@ export function reglerLesEntrees(places = pagesALaFois(), limites = LIMITES): vo
   memoire.__affluence = true;
   const pretes = guichet({ places, ...limites });
   const aPreparer = guichet({ places, ...limites });
+  const entree = porte();
   const emettre = Server.prototype.emit as (this: Server, evenement: string | symbol, ...suite: unknown[]) => boolean;
   Server.prototype.emit = function (this: Server, evenement: string | symbol, ...suite: unknown[]): boolean {
+    if (evenement === "connection") entree.entrer();
     const [demande, reponse] = suite as [IncomingMessage, ServerResponse];
     const adresse = evenement === "request" ? demande.url ?? "" : null;
     if (adresse === null || SANS_ATTENDRE.test(adresse)) return emettre.call(this, evenement, ...suite);
     // Son tour vient quand une autre finit. Sans cela, elle hériterait de ce que Next retient de l'autre demande.
     const commencer = AsyncResource.bind(() => { emettre.call(this, evenement, ...suite); });
     const file = memoire.__pagePrete?.(adresse.split("?", 1)[0]) ? pretes : aPreparer;
-    file.entrer(reponse, commencer, () => refuser(reponse));
+    // Parti pendant qu'on lui ouvrait : rien à préparer.
+    file.entrer(reponse, () => entree.puis(() => { if (!reponse.destroyed) commencer(); }), () => refuser(reponse));
     return true;
   };
 }
