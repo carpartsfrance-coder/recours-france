@@ -69,6 +69,8 @@ services:
     # /api/vivant, surtout pas /api/sante : cette dernière répond 503 dès
     # qu'une tâche planifiée est en retard — bon pour une alerte, désastreux
     # pour une sonde, qui redémarrerait un service en parfait état de marche.
+    # Base tombée, elle reste au vert une demi-heure : le site sert encore les
+    # pages qu'il a en mémoire, et repart seul au retour de la base.
     healthCheckPath: /api/vivant
     # Aucun disque. Les justificatifs vivent en base, dans la table
     # ContenuJustificatif : la ligne et les octets sont écrits, sauvegardés et
@@ -156,8 +158,10 @@ services:
 # Le nom « recours-compteurs » est gardé à dessein : en changer créerait une
 # seconde tâche sans supprimer la première.
 #
-# Un import complet de Sirene demande 500 Mo de mémoire : il se lance depuis un
-# ordinateur, pas d'ici. Les nouveautés du jour, elles, passent sans peine.
+# Un import complet de Sirene se lance depuis un ordinateur, pas d'ici : la
+# mémoire suffirait (383 Mo mesurés), mais le fichier des établissements pèse
+# 2,7 Go, et Render ne dit pas s'il y a la place. Les nouveautés du jour, elles,
+# passent sans peine.
   - type: cron
     name: recours-compteurs
     runtime: node

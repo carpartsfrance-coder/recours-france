@@ -86,22 +86,35 @@ phrases inexactes ; la nouvelle ne le remplit pas.
 
 ## La vitesse et la solidité
 
+Ordinateur à quatre cœurs, sauf mention contraire. Les deux sites ont été mesurés l'un après l'autre.
+
 | | Avant | Après |
 |---|---:|---:|
-| Première ouverture d'une société avec des comptes | 44 ms, 21 requêtes | 32 ms, 5 requêtes |
-| Société déjà ouverte | 6 ms | 8 ms |
-| Boutique déjà ouverte | 19 ms, 8 requêtes | 7 ms, aucune |
-| Recherche parmi 120 000 sociétés | 1 859 ms | 24 ms |
+| Première ouverture d'une société avec des comptes | 44 ms, 21 requêtes | 31 ms, 4 requêtes |
+| Première ouverture d'une société connue par sa seule identité | 41 ms, 18 requêtes | 33 ms, 12 requêtes |
+| Boutique déjà ouverte | 18 ms, 8 requêtes | 7 ms, aucune |
+| Recherche parmi 120 000 sociétés | 1 846 ms | 24 ms |
 | Poids médian d'une fiche société | 109 Ko | 75 Ko |
 | Poids médian d'une fiche boutique | 112 Ko | 58 Ko |
-| Société inconnue | **erreur 500**, 1,9 s | introuvable (404), 85 ms |
-| 100 visiteurs à la fois | 145 pages par seconde | 277 pages par seconde |
-| Page de commune relue, 20 à la fois | 71 ms | 257 ms |
-| Place prise sur le disque par fiche visitée | 237 Ko, jamais effacés | aucune |
+| Société inconnue | **erreur 500**, 1,8 s | introuvable (404), 84 ms |
+| Un robot qui ouvre 2 000 fiches jamais lues | 47 par seconde | 51 par seconde |
+| 100 visiteurs à la fois | 148 pages par seconde | 218 pages par seconde |
+| Les mêmes : attente des 5 % les moins bien servis | 1,3 s | 0,7 s |
+| Place prise sur le disque par fiche visitée | 229 Ko, jamais effacés | aucune |
+| **Petite machine de 512 Mo**, 600 visiteurs à la fois : contrôles de l'hébergeur manqués | 27 sur 34, il redémarre le site | aucun sur 32 |
+| Les mêmes : attente au pire | 33 s | 13 s |
+| Base coupée : une page jamais ouverte répond | **erreur 500** | « indisponible, revenez dans deux minutes » (503) |
+| Base muette trente secondes : après son retour | encore 35 s d'erreurs 500 | aucune erreur, première page juste en 1,6 s |
+| Pendant ces pannes, le contrôle de l'hébergeur | échoue : il redémarre le site | réussit |
+| Au téléphone (Lighthouse) : vitesse ; accessibilité | 100 ; 96 à 100 | 99 à 100 ; 100 |
+| Première ouverture d'une boutique | 20 ms | 28 ms |
+| Page de commune relue, 20 à la fois | 60 ms | 249 ms |
+| Accueil relu | 21 ms | 25 ms |
 
-Une ligne recule : la page d'une commune se lit maintenant dans la base à chaque visite. C'est ce qui fait disparaître
-aussitôt une société qui se retire. Toutes les mesures, et celles sur dix millions de sociétés, sont dans
-[CHARGE.md](CHARGE.md).
+Les trois dernières lignes reculent. La page d'une boutique contient davantage : preuves des contacts, conditions de vente.
+Celle d'une commune se lit maintenant dans la base à chaque visite : c'est ce qui fait disparaître aussitôt une société qui
+se retire. L'accueil lit en plus ses sélections de fiches. Toutes les mesures, et celles sur dix millions de sociétés, sont
+dans [CHARGE.md](CHARGE.md).
 
 ## La couverture des sources
 
@@ -164,8 +177,8 @@ Pour lire n'importe quelle fiche de cette façon : `npm run publication -- expli
 
 Relevés dans `docs/seo/releves/` : `comparaison.json` (toutes les fiches, phrase par phrase), `avant-graphe.json` et
 `apres-graphe.json` (liens), `avant-pages.json` et `apres-pages.json` (29 pages de référence), `avant-performances.json`,
-`apres-performances.json`, `avant-charge.json` et `apres-charge.json`. L'outil de comparaison se relance :
-`npm run mesure:comparer`.
+`apres-performances.json`, `avant-charge.json`, `apres-charge.json`, `petite-machine.json`, `avant-panne-base.json` et
+`panne-base.json`. L'outil de comparaison se relance : `npm run mesure:comparer`.
 
 Ce qui n'est pas mesuré ici : les pages réellement indexées et les clics. Google ne lit pas la machine d'essai. Le suivi
 après la mise en ligne est dans [PROTOCOLE.md](PROTOCOLE.md).

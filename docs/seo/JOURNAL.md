@@ -1,7 +1,7 @@
 # Journal des travaux SEO et données
 
-Pour reprendre le travail : lire ce fichier, puis [DIAGNOSTIC.md](DIAGNOSTIC.md). Le cahier des charges est la
-référence ; les cases ci-dessous suivent son ordre.
+Pour reprendre le travail : lire ce fichier, puis [LIVRAISON.md](LIVRAISON.md) et [DIAGNOSTIC.md](DIAGNOSTIC.md). Le
+cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 
 ## Règles à ne pas oublier
 
@@ -29,8 +29,8 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] P2 : administration : vérifications, atelier d'une fiche, données et publication (`/admin/verifications`, `/admin/fiches`, `/admin/donnees`)
 - [x] P2 : mesure d'impact : groupes A/B/C/D, relevés Google, comptages, tableau de bord ([PROTOCOLE.md](PROTOCOLE.md), `/admin/mesure`)
 - [x] Essais bloquants, démonstration de bout en bout, cache chaud, parcours et captures dans un vrai navigateur ([ESSAIS.md](ESSAIS.md))
-- [ ] Mesures de charge, coût par lot, extrapolation
-- [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`)
+- [x] Mesures de charge, coût par lot, extrapolation ([CHARGE.md](CHARGE.md))
+- [ ] Livraison ([LIVRAISON.md](LIVRAISON.md), [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md))
 
 ## Décisions prises
 
@@ -69,7 +69,7 @@ référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Seules les conditions de vente en vigueur, lues depuis moins de 180 jours, sont citées ; un contact s'efface après 120 jours sans relecture | une règle périmée tromperait plus qu'elle n'aide |
 | 26 déc. | Un site qui nomme une autre société n'a plus de vendeur affiché, tant que rien ne tranche | ni l'ancien (« Vérifié » à tort), ni le nouveau (sans preuve) |
 | 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
-| 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`fff4c76`, à mettre en ligne en premier) |
+| 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`a9d08a3`, à mettre en ligne en premier) |
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
 | 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |
 | 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
@@ -85,8 +85,15 @@ référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Les essais ignorent les réglages du fichier `.env` | un réglage de l'ordinateur faisait échouer la démonstration |
 | 26 déc. | Une visite de site attend son tour en base, elle n'est jamais jetée ; un seul PDF ouvert à la fois | à trente sites à la fois, une visite sur douze était perdue |
 | 26 déc. | Un contact à moins de quarante jours de sa péremption passe devant les sites jamais lus | il disparaissait de la fiche avant d'avoir été relu |
-| 26 déc. | Le robot oublie chaque page sitôt lue, et abandonne celles de plus de 150 000 éléments ou de huit secondes de calcul | une page piégée l'occupait cent secondes, ou prenait toute la mémoire |
+| 26 déc. | Le robot oublie chaque page sitôt lue, et abandonne celles de plus de 150 000 éléments ou de douze secondes de calcul | une page piégée l'occupait cent secondes, ou prenait toute la mémoire |
+| 26 déc. | Le robot a trois minutes pour enregistrer une visite ; réglage conseillé : 2 500 sites par nuit, 12 à la fois | sous des pages très lourdes, neuf visites sur soixante étaient perdues ; et 600 par nuit ne gardent à jour que 48 000 sites |
+| 26 déc. | Une fiche ouverte seule demande d'abord quelles tables parlent d'elle | trente questions, dont vingt sans réponse, pour une société connue par sa seule identité |
 | 26 déc. | Une étape qui a tué la nuit passe en dernier la fois suivante | sans cela, plus aucune fiche n'aurait été publiée |
+| 26 déc. | Si la base n'a répondu à personne depuis onze secondes (une heure dans une tâche), on renonce et l'on prend des connexions neuves | la bibliothèque attendait sans fin une réponse qui ne viendrait plus |
+| 26 déc. | La sonde de l'hébergeur reste au vert pendant une panne de la base, une demi-heure au plus ; une surveillance extérieure regarde `/api/sante` | un redémarrage ferait perdre les pages encore lisibles, sans réparer la base |
+| 26 déc. | Douze pages préparées à la fois, les autres attendent, trente secondes au plus (`PAGES_A_LA_FOIS`) | six cents visiteurs remplissaient la mémoire, et l'hébergeur tuait le site |
+| 26 déc. | Avant de commencer une page, le site laisse entrer tous ceux qui frappent | Node n'ouvre qu'une fois entre deux pages : la foule attendait cinquante secondes dehors, où notre limite ne la voyait pas |
+| 26 déc. | `npm start` garde ses connexions deux minutes ; en s'éteignant, le site ferme chacune dès sa réponse partie | Render les réutilise, et une connexion fermée au mauvais moment donne une erreur 502 ; sans l'extinction, changer de version prenait deux minutes |
 | 26 déc. | La nuit, le robot, les imports et le site se mesurent dans une vraie machine de 512 Mo et un demi-processeur | c'est celle de l'hébergeur ; les chiffres d'un ordinateur de bureau ne prouvent rien |
 
 ## Ce qui a été vérifié
@@ -94,16 +101,19 @@ référence ; les cases ci-dessous suivent son ordre.
 | Étape | Essais | Commande |
 |---|---|---|
 | Migration aller-retour, index sans blocage | 2 | `npm test` |
-| Imports, BODACC, comptes | 37 | idem |
+| Imports, BODACC, comptes | 40 | idem |
 | Analyses, parcours, référentiels, graphique | 34 | idem |
-| Pannes, routes et disponibilité | 10 | idem |
-| Robot : réseau, lecture, enregistrement | 68 | idem |
+| Pannes, routes, disponibilité, réglages laissés vides | 17 | idem |
+| Base muette, sonde de l'hébergeur, foule à l'entrée, extinction | 13 | idem |
+| Robot : réseau, lecture, enregistrement | 81 | idem |
 | Contacts et médiateur affichés | 3 | idem |
-| Composition, décision, versions, simulation, plan de site | 53 | idem |
+| Composition, décision, versions, simulation, conditions de vente, plan de site | 65 | idem |
+| Une fiche ouverte seule dit la même chose que recomposée la nuit (retirer une des 26 tables lues fait échouer l'essai) | 2 | idem |
 | Une fiche ne change que le jour annoncé (toute la vitrine, sur quatre ans) | 2 | idem |
-| Annuaire, pages, liens, graphe | 31 | idem |
+| Annuaire, pages, liens, graphe, pages qui nomment une société | 37 | idem |
+| Pages gardées en mémoire : place tenue, effacement, course | 7 | idem |
 | Alerte de procédure collective | 6 | idem |
-| Chaîne de la nuit, relecture d'une seule société | 7 | idem |
+| Chaîne de la nuit, relecture d'une seule société | 9 | idem |
 | Médiateurs, RGE, RappelConso | 24 | idem |
 | Registre national (faux registre local) | 21 | idem |
 | SignalConso, DGCCRF | 6 | idem |
@@ -117,9 +127,12 @@ référence ; les cases ci-dessous suivent son ordre.
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
 | Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 22 contrôles | `npm run essai:cache` |
 | Premier visiteur et 15 situations, téléphone et ordinateur | 64 contrôles | `npm run essai:navigateur` |
-| Recherche : nom exact, site, faute de frappe, affluence | 5 | `npm test` |
+| Recherche : nom exact, site, faute de frappe, affluence | 4 | `npm test` |
+| Accessibilité (axe, WCAG A et AA), téléphone et ordinateur | 34 pages publiques, 14 écrans d'administration, aucun défaut | à la main |
+| Vitesse au téléphone, stabilité, réponse aux gestes (Lighthouse) | 9 pages, avant et après | [CHARGE.md](CHARGE.md), chapitre 8 |
 | Panne de la base sous 20 visiteurs : coupée, muette, lente | relevé | `npm run mesure:panne` |
 | Nuit, simulation, recherche, retrait, plan de site et retour arrière sur dix millions de sociétés fictives | relevé | [CHARGE.md](CHARGE.md) |
+| Site, nuit, première publication, imports et robot dans une machine de 512 Mo et un demi-processeur | relevé | idem |
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
 Au 26 décembre : 46 fichiers d'essai, 468 essais, tous réussis en 1 min 52 s avec quatre processus.
@@ -157,8 +170,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.
-- **Fuite en ligne aujourd'hui** : la page publique d'un dossier affiche son lien privé. Le correctif `fff4c76` s'applique
-  seul ; `npm run liens-prives -- --appliquer` ferme ensuite les liens déjà vus, une fois.
+- **Fuite en ligne aujourd'hui** : la page publique d'un dossier affiche son lien privé. Le correctif `a9d08a3`, écrit à
+  part, se met en ligne seul ; `npm run liens-prives -- --appliquer` ferme ensuite les liens déjà vus, une fois.
 - Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
   « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.

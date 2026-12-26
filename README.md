@@ -11,7 +11,8 @@ et de ce que chaque professionnel écrit sur son propre site : service client,
 conditions de vente, vendeur réel. Elles sont croisées avec les signalements
 déposés.
 
-**Pour aller plus loin** : [mise en service](docs/seo/MISE-EN-SERVICE.md) ·
+**Pour aller plus loin** : [ce qui est livré](docs/seo/LIVRAISON.md) ·
+[mise en service](docs/seo/MISE-EN-SERVICE.md) ·
 [commandes et durées](docs/seo/COMMANDES.md) ·
 [charge et coûts](docs/seo/CHARGE.md) ·
 [essais](docs/seo/ESSAIS.md) ·
@@ -174,8 +175,9 @@ Sans clé ni identifiant, la plateforme fonctionne avec les sources libres.
 Chaque fait est gardé avec **sa source, sa preuve et sa date de lecture**,
 affichées sur la fiche. Un import refusé laisse l'état précédent en ligne.
 
-Une fiche n'entre sur Google que si elle rend un service, et seulement par une
-publication que l'on peut annuler. Voir `src/lib/publication/decider.ts`.
+Une fiche n'entre sur Google que par une publication, que l'on peut annuler. Avec
+`REGLE_INDEXATION=services`, il faut aussi qu'elle rende un service concret. Voir
+`src/lib/publication/decider.ts`.
 
 ## Règles métier codées
 

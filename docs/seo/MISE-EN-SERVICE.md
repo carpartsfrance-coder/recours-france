@@ -34,8 +34,9 @@ Une seule fois, pour avoir les nouvelles commandes sur votre ordinateur :
 git fetch origin && git checkout claude/amazing-bohr-voiras && npm install
 ```
 
-Il faut Node 22 et `psql`, déjà nécessaires aux anciens scripts du projet. Les gros imports demandent 500 Mo de mémoire :
-ils passent sur votre ordinateur, pas sur une machine Render à 512 Mo.
+Il faut Node 22 et `psql`, déjà nécessaires aux anciens scripts du projet. Les deux gros fichiers Sirene se lancent de votre
+ordinateur, pas de Render : le plus lourd pèse 2,7 Go, et Render ne dit pas s'il y a la place. Comptez 2 h 30, avec une
+connexion qui envoie au moins 30 Mbit/s. Coupé, l'import reprend où il en était.
 
 > **N'utilisez plus `scripts/transferer-vers-production.sh`.** Il vidait `Entreprise` « en cascade », donc aussi les
 > signalements, les avis et les justificatifs, alors qu'il affirmait le contraire. Il refuse maintenant une base déjà
@@ -184,6 +185,7 @@ Render, jamais dans le dépôt.
 | `ROBOT_CONTACT` | votre adresse de contact | Le robot dit qui il est |
 | `ALERTE_EMAIL` et `SMTP_*` | les vôtres | Sans elles, une nuit en échec ne prévient personne |
 | `MEMOIRE_PAGES_MO` | `48`, ou `300` sur une machine de 2 Go | Fiches gardées prêtes à servir |
+| `PAGES_A_LA_FOIS` | `12` | Pages préparées en même temps. Un jour de foule, les autres visiteurs patientent au lieu de faire tomber le site |
 
 Puis fusionnez la branche dans `main` :
 
@@ -197,6 +199,14 @@ git push origin main
 Render relance `prisma db push`, qui ne trouve plus rien à faire, puis bascule. Regardez ensuite : l'accueil, une société
 connue, une boutique, un rayon de l'annuaire, un numéro inventé (il doit répondre « introuvable », plus « erreur »), et
 déposez un dossier d'essai avec votre propre adresse.
+
+**Si vous fusionnez sans avoir fait l'étape 3**, le site démarre quand même (essayé) : toutes les pages répondent, et le plan
+de site reste l'ancien. Mais les listes de l'annuaire et de l'accueil sont vides jusqu'à la première nuit. Lancez-la aussitôt,
+avec la troisième commande de l'étape 3.
+
+**Si vous faites surveiller le site par un service extérieur**, donnez-lui l'adresse `/api/sante`, pas `/api/vivant`. La
+seconde ne sert qu'à Render, pour savoir s'il doit redémarrer le site : elle reste au vert une demi-heure pendant une panne de
+la base, car redémarrer ferait perdre les pages encore lisibles.
 
 ## 7. Le même jour
 
@@ -238,6 +248,11 @@ l'ordre du gain attendu pour les visiteurs ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.m
 Ensuite, Sirene au jour le jour (clé gratuite de l'Insee, `SIRENE_API_KEY`) évite d'attendre le fichier du mois.
 
 Une fois une source vérifiée à la main, ajoutez son nom à `COLLECTE_AUTO` : la nuit s'en charge.
+
+**Le robot doit suivre.** Un contact s'efface de la fiche après 120 jours sans relecture. Le réglage de départ, 600 sites
+par nuit, en garde 48 000 à jour. Pour les 185 000 sites connus, posez sur la tâche de nuit `ROBOT_PAR_NUIT=2500` et
+`ROBOT_PARALLELE=12` : 1 h 16 de travail par nuit, que la machine de 512 Mo tient sans peine ([CHARGE.md](CHARGE.md)).
+Montez en deux ou trois semaines. La page « Données » de l'administration prévient quand il ne suit plus.
 
 Les sites officiels n'étaient pas joignables depuis la machine d'essai. Au premier passage, une colonne au nom différent
 fait **refuser** le fichier, sans rien toucher : le message dit laquelle.
@@ -283,6 +298,7 @@ Un réglage suffit presque toujours. Il s'applique au redémarrage du site, et �
 | L'essai | `ESSAIS=non` | Toutes les fiches redeviennent complètes |
 | Les comptages | `COMPTAGES=non` | Plus rien n'est compté |
 | La mémoire des pages | `MEMOIRE_PAGES=non` | Retour à celle de Next, sur le disque |
+| La file d'attente des jours de foule | `PAGES_A_LA_FOIS=0` | Toutes les pages commencent aussitôt, comme sur l'ancien site |
 
 **Une publication** se défait seule :
 
@@ -361,5 +377,6 @@ Une sauvegarde ne connaît pas les retraits demandés depuis. Sans précaution, 
 - **Les alertes.** `ALERTE_EMAIL` et les réglages `SMTP_*` sont à saisir dans Render sur chaque tâche : sans eux, une panne ne
   prévient personne. Render n'ajoute pas de lui-même un secret à un service qui existe déjà.
 - **L'accès à la Search Console**, en lecture seule, pour que la mesure commence.
-- **La machine.** Pendant la montée, une machine Render « Standard » (2 Go, un processeur) est conseillée : voir
-  [CHARGE.md](CHARGE.md).
+- **La machine.** Pendant la montée, une machine Render « Standard » (2 Go, un processeur) est conseillée pour le site, avec
+  `MEMOIRE_PAGES_MO=300` : elle ouvre presque trois fois plus de fiches nouvelles par seconde ([CHARGE.md](CHARGE.md)). La nuit, elle,
+  tient dans la petite.

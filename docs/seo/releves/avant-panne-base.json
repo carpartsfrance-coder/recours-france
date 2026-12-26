@@ -1,0 +1,292 @@
+{
+ "faitLe": "2026-12-26T10:34:03.661Z",
+ "bilan": [
+  {
+   "phase": "tout va bien",
+   "quoi": "fiche déjà lue",
+   "demandes": 191,
+   "statuts": "200 × 191",
+   "médiane (ms)": 24,
+   "au pire (ms)": 68,
+   "dit de revenir": true
+  },
+  {
+   "phase": "tout va bien",
+   "quoi": "fiche jamais lue",
+   "demandes": 88,
+   "statuts": "200 × 88",
+   "médiane (ms)": 159,
+   "au pire (ms)": 283,
+   "dit de revenir": true
+  },
+  {
+   "phase": "tout va bien",
+   "quoi": "annuaire",
+   "demandes": 125,
+   "statuts": "200 × 125",
+   "médiane (ms)": 88,
+   "au pire (ms)": 240,
+   "dit de revenir": true
+  },
+  {
+   "phase": "tout va bien",
+   "quoi": "recherche",
+   "demandes": 5,
+   "statuts": "200 × 5",
+   "médiane (ms)": 2074,
+   "au pire (ms)": 2082,
+   "dit de revenir": true
+  },
+  {
+   "phase": "tout va bien",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 4,
+   "statuts": "200 × 4",
+   "médiane (ms)": 10,
+   "au pire (ms)": 44,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base coupée",
+   "quoi": "fiche déjà lue",
+   "demandes": 467,
+   "statuts": "200 × 467",
+   "médiane (ms)": 12,
+   "au pire (ms)": 76,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base coupée",
+   "quoi": "fiche jamais lue",
+   "demandes": 308,
+   "statuts": "200 × 2, 500 × 306",
+   "médiane (ms)": 93,
+   "au pire (ms)": 126,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base coupée",
+   "quoi": "annuaire",
+   "demandes": 309,
+   "statuts": "500 × 309",
+   "médiane (ms)": 94,
+   "au pire (ms)": 116,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base coupée",
+   "quoi": "recherche",
+   "demandes": 274,
+   "statuts": "500 × 274",
+   "médiane (ms)": 94,
+   "au pire (ms)": 116,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base coupée",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 12,
+   "statuts": "503 × 12",
+   "médiane (ms)": 5,
+   "au pire (ms)": 41,
+   "dit de revenir": false
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "fiche déjà lue",
+   "demandes": 330,
+   "statuts": "200 × 330",
+   "médiane (ms)": 21,
+   "au pire (ms)": 47,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "fiche jamais lue",
+   "demandes": 170,
+   "statuts": "200 × 170",
+   "médiane (ms)": 134,
+   "au pire (ms)": 253,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "annuaire",
+   "demandes": 227,
+   "statuts": "200 × 227",
+   "médiane (ms)": 74,
+   "au pire (ms)": 166,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "recherche",
+   "demandes": 15,
+   "statuts": "200 × 15",
+   "médiane (ms)": 1999,
+   "au pire (ms)": 2080,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 8,
+   "statuts": "200 × 8",
+   "médiane (ms)": 10,
+   "au pire (ms)": 26,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base muette",
+   "quoi": "fiche déjà lue",
+   "demandes": 1336,
+   "statuts": "200 × 1336",
+   "médiane (ms)": 11,
+   "au pire (ms)": 32,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base muette",
+   "quoi": "fiche jamais lue",
+   "demandes": 10,
+   "statuts": "500 × 10",
+   "médiane (ms)": 10034,
+   "au pire (ms)": 10035,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base muette",
+   "quoi": "annuaire",
+   "demandes": 7,
+   "statuts": "500 × 4, sans réponse × 3",
+   "médiane (ms)": 10011,
+   "au pire (ms)": 25002,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base muette",
+   "quoi": "recherche",
+   "demandes": 10,
+   "statuts": "500 × 10",
+   "médiane (ms)": 10009,
+   "au pire (ms)": 10031,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base muette",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 1,
+   "statuts": "sans réponse × 1",
+   "médiane (ms)": 25004,
+   "au pire (ms)": 25004,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "fiche déjà lue",
+   "demandes": 1772,
+   "statuts": "200 × 1772",
+   "médiane (ms)": 12,
+   "au pire (ms)": 30,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "fiche jamais lue",
+   "demandes": 16,
+   "statuts": "200 × 1, 500 × 15",
+   "médiane (ms)": 10033,
+   "au pire (ms)": 10047,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "annuaire",
+   "demandes": 15,
+   "statuts": "500 × 15",
+   "médiane (ms)": 10008,
+   "au pire (ms)": 10024,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "recherche",
+   "demandes": 15,
+   "statuts": "500 × 15",
+   "médiane (ms)": 10017,
+   "au pire (ms)": 10046,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base revenue",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 33,
+   "statuts": "200 × 33",
+   "médiane (ms)": 6,
+   "au pire (ms)": 16,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base lente",
+   "quoi": "fiche déjà lue",
+   "demandes": 440,
+   "statuts": "200 × 440",
+   "médiane (ms)": 12,
+   "au pire (ms)": 27,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base lente",
+   "quoi": "fiche jamais lue",
+   "demandes": 0,
+   "statuts": "",
+   "médiane (ms)": 0,
+   "au pire (ms)": 0,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base lente",
+   "quoi": "annuaire",
+   "demandes": 0,
+   "statuts": "",
+   "médiane (ms)": 0,
+   "au pire (ms)": 0,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base lente",
+   "quoi": "recherche",
+   "demandes": 0,
+   "statuts": "",
+   "médiane (ms)": 0,
+   "au pire (ms)": 0,
+   "dit de revenir": true
+  },
+  {
+   "phase": "base lente",
+   "quoi": "sonde de l’hébergeur",
+   "demandes": 4,
+   "statuts": "200 × 4",
+   "médiane (ms)": 1208,
+   "au pire (ms)": 1210,
+   "dit de revenir": true
+  }
+ ],
+ "en cours lors d’un changement": {
+  "200": 33,
+  "500": 50,
+  "503": 1
+ },
+ "reprises": [
+  {
+   "première page juste (ms)": 117,
+   "erreurs après le retour": 0,
+   "dernière erreur (ms)": 0
+  },
+  {
+   "première page juste (ms)": 30954,
+   "erreurs après le retour": 45,
+   "dernière erreur (ms)": 35453
+  }
+ ]
+}

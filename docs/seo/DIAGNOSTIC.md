@@ -84,8 +84,20 @@ D'où viennent ces adresses : la recherche publique (`src/app/entreprises/page.t
 des sociétés trouvées dans le registre mais absentes de la base, et chacune devient un lien vers une page 500. Une
 société cessée, non importée, tombe dans ce cas.
 
-Autres sources possibles des 5xx, *probables* : requêtes coupées à douze secondes par la base avant le 3 septembre
-(`2957ea1`), plan de site en erreur du 24 au 25 août (`29ab9a6`).
+Autres sources *probables*, avant le 3 septembre : requêtes coupées à douze secondes par la base (`2957ea1`), plan de site en
+erreur du 24 au 25 août (`29ab9a6`).
+
+Quatre autres sont *possibles*. Les trois premières se reproduisent en essai avec le code en ligne ; rien ne dit d'ici
+qu'elles sont arrivées en production :
+
+| Situation | Ce que fait le site en ligne |
+|---|---|
+| La base s'interrompt, même quelques secondes | 500 sur toute page qui n'est pas en cache. La sonde de l'hébergeur échoue aussi : il redémarre le site |
+| Une foule ou un robot pressé, sur la machine de 512 Mo | La sonde attend jusqu'à 48 secondes, contre 5 permises. Une fois, la mémoire pleine a arrêté le site |
+| Chaque fiche visitée laisse 229 Ko sur le disque | La place manque un jour. L'hébergeur remplace alors la machine ; il ne publie pas la limite |
+| L'hébergeur réutilise une connexion que le site ferme au bout de cinq secondes | 502, d'après la documentation de Render et de Next. Non observé ici |
+
+L'onglet « Events » du site, dans Render, montre les redémarrages et leur date : c'est le premier endroit où regarder.
 
 ### 3.3 Titres et `noindex` placés trop tard dans la page — réfuté
 
@@ -205,4 +217,5 @@ en deux secondes. Une recherche en prenait autant.
 | Export Search Console, pages et couverture | parcours de chaque adresse entre le 4 et le 5 octobre | `npm run mesure:importer-gsc -- <fichier.csv>` |
 | Journaux du serveur, août à décembre | passages réels de Googlebot, vraies erreurs 5xx | fichier de journaux Render |
 | Historique des déploiements Render | changement hors dépôt en octobre | capture ou export |
+| Redémarrages du site, onglet « Events » de Render | origine des 22 743 erreurs 5xx | capture |
 | Base de production en lecture seule | contenu réel de `ygonnin` et `design-appart` | requêtes bornées |

@@ -14,6 +14,9 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 | `npm run essai:vague` | Répétition de l'essai A/B/C/D avec des données Google inventées | 1 min 48 s |
 | `npm run mesure:explorer` | Parcours de tout le site par les seuls liens HTML | 18 min pour 120 000 sociétés |
 | `npm run mesure:panne` | La base coupée, puis muette, puis lente, avec 20 visiteurs sur le site | 2 min |
+| `npm run mesure:charge` | Un robot pressé, une foule de 100 visiteurs ou plus (`--foule=100,600`), mille adresses inventées | 2 min |
+| `npm run mesure:imports` | Les quatre gros imports, à froid puis rejoués, sur 100 000 sociétés fictives | 1 min 30 s |
+| `npm run mesure:robot` | Le robot sur 400 faux sites, lus deux fois : pages, poids, travail, visites perdues | 2 min 50 s |
 | `npm run mesure:comparer` | Deux versions du site sur les mêmes sociétés, phrase par phrase ([AVANT-APRES.md](AVANT-APRES.md)) | 7 min pour 7 447 fiches |
 | `npm run essai:grand-stock` | Une base fictive de dix millions de sociétés, pour lancer dessus la nuit et le site ([CHARGE.md](CHARGE.md)) | 4 min 32 s |
 
@@ -33,7 +36,7 @@ base d'essai.
 | 5 | Annonce rectifiée ou close, événement reçu dans le désordre, médiateur contradictoire, sanction incertaine | `bodacc-comptes` : rectificatif avant l'annonce, annulation, tous les ordres d'arrivée ; `decisions-humaines` : deux médiateurs, décision administrative ; `tendances-decisions` |
 | 6 | Ancien APE puis NAF 2025, code qui change de sens, catégorie ambiguë | `naf-2025`, `referentiels`, `parcours` |
 | 7 | Opposition ou retrait avec cache chaud, vieux flux rejoué, sauvegarde restaurée : rien ne reparaît | `bloquants` 4 ; `essai:cache`, redémarrage compris ; `memoire-pages` : effacer supprime, une page en préparation n'est pas gardée ; `reconstruction` : retrait, retour en arrière ; `collecte` : aucun vieux fichier ne la ramène ; `administration`, `pages-liees` |
-| 8 | Robot face à une adresse interdite, une redirection, une consigne malveillante, un fichier énorme : refus propre, journal expurgé | `bloquants` 5 ; `robot-reseau` : adresses internes, adresses déguisées, document piégé ; `robot-extraction` : consigne cachée |
+| 8 | Robot face à une adresse interdite, une redirection, une consigne malveillante, un fichier énorme : refus propre, journal expurgé | `bloquants` 5 ; `robot-reseau` : adresses internes, adresses déguisées, document piégé ; `robot-extraction` : consigne cachée, page démesurée ou sans fin |
 | 9 | Fiche sans avis ni bilan : le premier visiteur accède au service ; signalement et courrier préservés | `bloquants` 6 et 7 ; `essai:navigateur` |
 | 10 | Parcours sans JavaScript d'un grand annuaire paginé | `annuaire-pages` : chaque fiche atteinte une fois et une seule ; `mesure:explorer` : 38 751 pages ouvertes, 29 382 fiches sur 29 382 |
 | 11 | Plan de site : adresses uniques, canoniques, publiques et admissibles ; dépassement des limites | `plan` : contenu exact, coupure en nombre et en poids ; `demonstration` ; `npm run plan -- controler` |
@@ -77,7 +80,14 @@ Ils ont servi. Les plus sérieux, tous corrigés.
 - la page publique d'un dossier affichait son lien privé (`fff4c76`) ;
 - le script de transfert vers la production aurait effacé les dossiers des consommateurs (`0d327b3`) ;
 - les relances et les contestations plantent au démarrage, faute de l'adresse du site (`6b351c8`) ;
-- après une coupure de la base, le site restait en panne jusqu'à son redémarrage (`a55ae6a`) ;
+- après une coupure de la base, le site restait en panne jusqu'à son redémarrage (`a55ae6a`) ; et quand elle se taisait
+  sans raccrocher, une page pouvait ne jamais répondre (`5033820`) ;
+- la base tombée, la sonde demandait à l'hébergeur de redémarrer le site : il y perdait les pages encore lisibles
+  (`5033820`) ;
+- six cents visiteurs à la fois remplissaient la mémoire de la petite machine, qui arrêtait le site (`42421c7`), ou le
+  laissaient muet quarante-huit secondes devant le contrôle de l'hébergeur (`9efdd58`) ;
+- le site fermait au bout de cinq secondes les connexions que Render garde et réutilise : d'après Render, une demande qui
+  tombe à cet instant revient en erreur 502 (`9efdd58`) ;
 - chaque fiche visitée s'écrivait sur le disque sans jamais en partir, et une page retirée en revenait (`6243ddc`) ;
 - un réglage numérique laissé vide valait zéro (`6b351c8`) ;
 - un récit d'exemple, laissé tel quel, devenait l'histoire du client (`6233525`) ;
@@ -94,4 +104,9 @@ Ils ont servi. Les plus sérieux, tous corrigés.
   se voyait pas (`7a3a998`) ;
 - une tâche arrêtée en route bloquait la suivante, parfois six heures (`238075f`, `2fefaf8`) ;
 - sur dix millions de sociétés, la deuxième nuit manquait de mémoire (`2fefaf8`) ;
-- une fiche retirée pouvait attendre son effacement derrière un million d'autres (`6f4cef1`).
+- une fiche retirée pouvait attendre son effacement derrière un million d'autres (`6f4cef1`) ;
+- une page piégée occupait le robot cent secondes ou prenait toute sa mémoire (`d9f3047`) ;
+- une base occupée un instant arrêtait la tournée du robot, ou lui faisait perdre des visites (`bbd1e04`, `4f5f918`,
+  `91bcb5e`) ;
+- une fiche jamais lue s'ouvrait moins vite que sur l'ancien site (`91bcb5e`) ;
+- des gris trop pâles et des écrans d'administration sans zone principale (`a4b810d`).
