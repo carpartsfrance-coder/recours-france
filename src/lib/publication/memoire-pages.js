@@ -72,6 +72,12 @@ function oublierDurees() {
   }
 }
 
+/** Une page servie telle quelle, sans rien préparer : elle a sa propre file à l'entrée du site (`lib/affluence.ts`). */
+globalThis.__pagePrete = (chemin) => {
+  const e = pages.get(chemin);
+  return e !== undefined && Date.now() - e.lastModified < (e.cacheControl?.expire ?? Infinity) * 1000;
+};
+
 module.exports = class MemoirePages {
   async get(cle) {
     const e = pages.get(cle);
