@@ -9,8 +9,12 @@
  */
 import vm from "node:vm";
 
-/** Quatre fois le temps que prend, sur la plus petite machine, la plus lourde des pages acceptées. */
-export const CALCUL_MS = 8_000;
+/**
+ * Le double de ce que demande, dans une machine de 512 Mo et un demi-processeur, la
+ * plus lourde des pages acceptées : quatre mégaoctets de vrai texte, six secondes.
+ * Une page normale ne doit pas être perdue parce que la machine est lente ou occupée.
+ */
+export const CALCUL_MS = 12_000;
 
 /** Lancée par un calcul qui se sait déjà hors de proportion. */
 export class TropComplexe extends Error {}
