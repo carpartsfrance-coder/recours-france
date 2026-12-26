@@ -478,7 +478,7 @@ test("déposer, suivre, écrire : le dossier paraît aussitôt, et rien de priv�
   assert.deepEqual([...surfaces].filter(([, x]) => PRIVE.test(x)).map(([a]) => a), []);
 
   // Les liens privés d'avant le correctif se ferment en une fois ; le dossier reste, un autre lien se demande.
-  const { fermerLiensPrives } = await import("../src/lib/liens-prives");
+  const { adressesMalEcrites, fermerLiensPrives } = await import("../src/lib/liens-prives");
   const demain = new Date(Date.now() + 86_400_000);
   assert.deepEqual(await fermerLiensPrives(base.prisma, new Date(Date.now() - 86_400_000), true), { liens: 0, dossiers: 0 }, "seuls les liens plus anciens que la date donnée");
   assert.deepEqual([await fermerLiensPrives(base.prisma, demain, false), (await ouvrir(depose.suivi)).document.includes("RECIT-SECRET")], [{ liens: 1, dossiers: 1 }, true], "compter ne ferme rien");
@@ -486,6 +486,13 @@ test("déposer, suivre, écrire : le dossier paraît aussitôt, et rien de priv�
   const ferme = await ouvrir(depose.suivi);
   assert.ok(!ferme.document.includes("RECIT-SECRET") && /Ce lien de suivi a expiré/.test(ferme.document) && /Recevoir un nouveau lien/.test(ferme.document));
   assert.equal((await ouvrir(`${depose.suivi}/courrier`)).status, 404);
+
+  // Une adresse mal écrite, acceptée par le site d'avant, se compte avant de rallumer les rappels.
+  assert.equal(await adressesMalEcrites(base.prisma), 0);
+  const { email } = await base.prisma.signalement.findUniqueOrThrow({ where: { reference: depose.reference } });
+  await base.prisma.signalement.update({ where: { reference: depose.reference }, data: { email: email.replace("@", ";x@") } });
+  assert.equal(await adressesMalEcrites(base.prisma), 1);
+  await base.prisma.signalement.update({ where: { reference: depose.reference }, data: { email } });
 
   // Un dossier retiré par son auteur, ou par la modération, ne répond plus sous aucune de ses adresses publiques.
   await base.prisma.signalement.update({ where: { reference: depose.reference }, data: { moderation: "RETIRE" } });

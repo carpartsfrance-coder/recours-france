@@ -86,6 +86,7 @@ annonce encore l'alerte à l'entreprise.
 | 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
 | 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`a9d08a3`, à mettre en ligne en premier) |
 | 26 déc. | Une seule règle pour l'adresse d'un visiteur, à l'écran, au serveur et à l'envoi (`src/lib/courriel.ts`) | « jean;dupont@… » écrivait à « dupont@… » : un inconnu recevait le lien privé |
+| 26 déc. | `npm run liens-prives` compte aussi les adresses mal écrites, à regarder avant de rallumer les rappels | le site en ligne les accepte encore, et un rappel porte le lien privé |
 | 26 déc. | `nodemailer` 7 → 11.4, qui apporte ses types (`@types/nodemailer` retiré) | vingt failles publiées ; commit séparé (`7a11a2d`), réversible seul |
 | 26 déc. | « Suivre cette entreprise » tient sa promesse, par la tâche de nuit : un courriel par personne et par jour, 50 par nuit (`SUIVIS_PAR_NUIT`) | choix du propriétaire. L'offre gratuite du service d'envoi s'arrête à 100 courriels par jour, et les autres messages du site y puisent aussi |
 | 26 déc. | La page « Suivre » juge sur ce qui est vraiment parti, pas sur les réglages, et dit quand rien ne part | un réglage peut être posé et la nuit ne pas tourner |

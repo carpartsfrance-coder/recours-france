@@ -103,6 +103,11 @@ Telles que `render.yaml` les décrit, les tâches `recours-relances` et `recours
 d'entreprise n'est traitée**. À moins que vous ne l'ayez ajoutée à la main, corrigez-le dans Render, sans attendre le reste :
 sur chacune des deux tâches, ajoutez `APP_URL` = `https://recours-france.fr`.
 
+**Une précaution pour les rappels.** Le site actuel accepte une adresse où « ; » ou « , » remplace un point :
+« jean;dupont@… ». Son rappel, lien privé compris, partirait chez « dupont@… ». La commande `npm run liens-prives`, plus haut,
+compte ces dossiers. Si elle en trouve, n'ajoutez `APP_URL` qu'à `recours-contestations`, et rallumez les rappels avec la nouvelle
+version du site, qui refuse ces adresses.
+
 Avant leur premier vrai passage, regardez ce qu'elles feraient, dans l'onglet « Shell » du site sur Render. Sans
 `--appliquer`, ces deux commandes n'envoient et n'écrivent rien :
 
