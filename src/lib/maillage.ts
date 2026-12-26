@@ -59,6 +59,33 @@ export const cheminCommune = (secteur: string, code: string, commune: string) =>
   return d ? `/annuaire/${secteur}/${d}/${slug(commune)}` : null;
 };
 
+/** Au-delà de ce temps, une page se passe de ses liens plutôt que de tomber en erreur. */
+const DELAI_LIENS_MS = 3_000;
+
+/** Exécute une lecture avec des réglages de la base qui ne valent que pour elle. */
+async function avec<T>(reglages: string[], lecture: Prisma.PrismaPromise<T>): Promise<T> {
+  const resultats = await prisma.$transaction([...reglages.map((r) => prisma.$executeRawUnsafe(`SET LOCAL ${r}`)), lecture]);
+  return resultats[resultats.length - 1] as T;
+}
+
+/**
+ * Lit une donnée d'accompagnement sans jamais faire tomber la page.
+ *
+ * La base coupe toute requête à douze secondes, et une requête coupée donnait
+ * une erreur 500, à chaque visite. Une liste de liens ne vaut pas une page :
+ * celle-ci est coupée à trois secondes, et la page s'affiche sans elle. Toute
+ * autre erreur continue de remonter.
+ */
+export async function bornee<T, S>(quoi: string, lecture: Prisma.PrismaPromise<T>, sinon: S, reglages: string[] = []): Promise<T | S> {
+  try {
+    return await avec([`statement_timeout = ${DELAI_LIENS_MS}`, ...reglages], lecture);
+  } catch (e) {
+    if (!/57014|statement timeout/.test(String(e))) throw e;
+    console.error(`[maillage] ${quoi} : plus de ${DELAI_LIENS_MS} ms, page servie sans.`);
+    return sinon;
+  }
+}
+
 /** Champs communs aux listes de l'annuaire. */
 export const CHAMPS_LISTE = {
   id: true,
@@ -84,6 +111,9 @@ export type LigneListe = {
   _count: { signalements: number };
 };
 
+/** À partir de ce nombre de sociétés, un lieu se lit dans l'ordre de l'index. */
+const LIEU_DENSE = 15_000;
+
 /**
  * Liste d'entreprises, celles qui portent un signal d'abord.
  *
@@ -94,10 +124,16 @@ export type LigneListe = {
  * ordre alphabétique. Ce dernier tri seul remonterait les dénominations
  * commençant par une ponctuation, « # HASHTAG LAVAGE » ou « +AUTO », et
  * donnerait à la page l'aspect d'un déversement de données brutes.
+ *
+ * `nombre` est celui du lieu, s'il est connu. Dans une grande ville, la base se
+ * croit dix fois plus petite qu'elle n'est, et choisit de lire toutes les
+ * sociétés pour les trier : on l'oblige alors à suivre l'ordre alphabétique de
+ * l'index, qui s'arrête dès que la page est pleine.
  */
 export async function listerAvecSignalDAbord(
   where: Prisma.EntrepriseWhereInput,
   take: number,
+  nombre = 0,
 ): Promise<LigneListe[]> {
   const lignes: LigneListe[] = [];
   const vus: string[] = [];
@@ -108,14 +144,21 @@ export async function listerAvecSignalDAbord(
     {},
   ];
 
-  for (const filtre of etapes) {
+  const ordonnee = nombre > LIEU_DENSE ? ["enable_sort = off"] : [];
+  for (const [rang, filtre] of etapes.entries()) {
     if (lignes.length >= take) break;
-    const lot = await prisma.entreprise.findMany({
+    const lecture = prisma.entreprise.findMany({
       where: { ...where, ...filtre, ...(vus.length ? { id: { notIn: vus } } : {}) },
       select: CHAMPS_LISTE,
       orderBy: { denomination: "asc" },
       take: take - lignes.length,
     });
+    // Les deux premières lectures disent seulement qui passe devant. La
+    // dernière fait la page : elle garde le temps entier, et son erreur.
+    const lot: LigneListe[] =
+      rang === 0 ? await bornee("sociétés signalées", lecture, [])
+      : rang === 1 ? await bornee("sociétés dont le site est connu", lecture, [], ordonnee)
+      : await avec(ordonnee, lecture);
     lignes.push(...lot);
     vus.push(...lot.map((l) => l.id));
   }
@@ -156,6 +199,35 @@ export async function decomptes(secteur?: string): Promise<Map<string, number>> 
   );
 }
 
+export type CommuneFournie = { communeSlug: string; commune: string; nombre: number };
+
+/**
+ * Les communes d'un département qui comptent le plus d'entreprises d'un secteur.
+ *
+ * Le regroupement portait sur `commune`, le nom en clair, absent de l'index :
+ * pour compter, la base ouvrait une à une toutes les sociétés du secteur dans
+ * le département. Relevé en production le 26 décembre 2026, quatre pages
+ * d'annuaire sur trente-deux en erreur 500, dont Paris, Marseille et Nice.
+ *
+ * On compte donc sur la forme normalisée, que l'index contient, puis on lit un
+ * seul nom par commune retenue.
+ */
+export function communesDuDepartement(secteur: string, departement: string, combien: number): Promise<CommuneFournie[]> {
+  return bornee("communes du département", prisma.$queryRaw<CommuneFournie[]>`
+    SELECT g."communeSlug", nom.commune, g.nombre
+    FROM (
+      SELECT "communeSlug", count(*)::int AS nombre FROM "Entreprise"
+      WHERE secteur = ${secteur} AND departement = ${departement} AND "etatAdministratif" = 'ACTIVE' AND "communeSlug" IS NOT NULL
+      GROUP BY "communeSlug" ORDER BY count(*) DESC, "communeSlug" LIMIT ${combien}
+    ) g
+    CROSS JOIN LATERAL (
+      SELECT e.commune FROM "Entreprise" e
+      WHERE e.secteur = ${secteur} AND e.departement = ${departement} AND e."communeSlug" = g."communeSlug" AND e.commune IS NOT NULL
+      LIMIT 1
+    ) nom
+    ORDER BY g.nombre DESC, g."communeSlug"`, []);
+}
+
 export type Voisine = {
   id: string;
   slug: string;
@@ -165,21 +237,23 @@ export type Voisine = {
   signalements: number;
 };
 
-const CHAMPS = {
-  id: true,
-  slug: true,
-  denomination: true,
-  commune: true,
-  nafLibelle: true,
-  _count: { select: { signalements: true } },
-} as const;
-
-function aplatir(lignes: { _count: { signalements: number } }[]): Voisine[] {
-  return lignes.map((l) => {
-    const { _count, ...reste } = l as Record<string, unknown> & { _count: { signalements: number } };
-    return { ...(reste as Omit<Voisine, "signalements">), signalements: _count.signalements };
-  });
-}
+/**
+ * Huit voisines au plus, lues sans aucun tri. En SQL, et c'est tout l'intérêt.
+ *
+ * Le tri par nom avait été retiré le 3 septembre pour cette raison précise,
+ * mais `findMany` limité par `take` ajoute de lui-même « ORDER BY id », que
+ * rien ne montre dans le code : la correction n'a jamais agi. Pour rendre les
+ * huit premières, la base devait toujours lire toutes les sociétés du secteur
+ * dans la ville. Relevé en production le 26 décembre 2026 : cinq fiches sur
+ * soixante en erreur 500 à chaque visite, à Paris et à Marseille.
+ *
+ * Sans tri, elle prend les huit premières que l'index lui donne et s'arrête.
+ */
+const lire = (ou: Prisma.Sql, combien = 8): Promise<Voisine[]> =>
+  bornee("entreprises voisines", prisma.$queryRaw<Voisine[]>`
+    SELECT e.id, e.slug, e.denomination, e.commune, e."nafLibelle",
+      (SELECT count(*)::int FROM "Signalement" s WHERE s."entrepriseId" = e.id) AS signalements
+    FROM "Entreprise" e WHERE e."etatAdministratif" = 'ACTIVE' AND ${ou} LIMIT ${combien}`, []);
 
 /**
  * Entreprises du même secteur, en privilégiant celles qui portent une
@@ -192,28 +266,13 @@ function aplatir(lignes: { _count: { signalements: number } }[]): Voisine[] {
  * puis on complète avec une lecture d'index. Le résultat est le même, à ceci
  * près qu'il s'obtient en quelques millisecondes.
  */
-async function voisinesDuSecteur(secteur: string, siren: string) {
-  const hors = { siren: { not: siren } };
-  const actives = { etatAdministratif: "ACTIVE" as const };
-
-  const signales = await prisma.entreprise.findMany({
-    where: { ...hors, ...actives, secteur, signalements: { some: { moderation: "PUBLIE" } } },
-    select: CHAMPS,
-    take: 8,
-  });
+async function voisinesDuSecteur(secteur: string, siren: string): Promise<Voisine[]> {
+  const meme = Prisma.sql`e.secteur = ${secteur} AND e.siren <> ${siren}`;
+  const signales = await lire(Prisma.sql`${meme} AND e.id IN (SELECT "entrepriseId" FROM "Signalement" WHERE moderation = 'PUBLIE')`);
   if (signales.length >= 8) return signales;
 
-  const complement = await prisma.entreprise.findMany({
-    where: {
-      ...hors,
-      ...actives,
-      secteur,
-      siteWeb: { not: null },
-      id: { notIn: signales.map((e) => e.id) },
-    },
-    select: CHAMPS,
-    take: 8 - signales.length,
-  });
+  const complement = await lire(Prisma.sql`${meme} AND e."siteWeb" IS NOT NULL
+    AND e.id <> ALL(${signales.map((e) => e.id)}::text[])`, 8 - signales.length);
   return [...signales, ...complement];
 }
 
@@ -233,52 +292,17 @@ export async function voisines(entreprise: {
   commune: string | null;
   communeSlug: string | null;
 }): Promise<{ memeVille: Voisine[]; memeDepartement: Voisine[]; memeSecteur: Voisine[] }> {
-  const hors = { siren: { not: entreprise.siren } };
-  const actives = { etatAdministratif: "ACTIVE" as const };
-
+  const { siren, secteur, departement, communeSlug } = entreprise;
   const [memeVille, memeDepartement, memeSecteur] = await Promise.all([
     // Sur la forme normalisée, et avec le département : c'est la seule
-    // combinaison que couvre l'index composite. Filtrer sur le libellé de
-    // commune, un texte sans index, coûtait 1 327 ms — l'essentiel du temps
-    // d'affichage de la fiche.
-    // Sans tri par dénomination, et c'est délibéré.
-    //
-    // Avec `ORDER BY denomination LIMIT 8`, PostgreSQL préfère l'index
-    // alphabétique du secteur — il le parcourt dans l'ordre en écartant ce qui
-    // n'est pas de la commune, et s'arrête aux huit premières trouvées. Le plan
-    // paraît bon parce que la limite est petite ; il est en réalité non borné.
-    // Quand les correspondances sont rares dans l'ordre alphabétique du
-    // secteur, le parcours ne s'arrête jamais : coût estimé six millions et
-    // demi, et en production des fiches coupées à douze secondes par
-    // `statement_timeout`.
-    //
-    // Sans le tri, il utilise l'index composite exact — secteur, département,
-    // commune, état — lit au plus huit entrées et s'arrête. Le plan devient
-    // borné par construction, quelle que soit la valeur cherchée.
-    //
-    // Le prix est que la liste des voisines n'est plus alphabétique. Elle sert
-    // le maillage interne, où l'ordre n'a aucune importance.
-    entreprise.communeSlug && entreprise.departement && entreprise.secteur
-      ? prisma.entreprise.findMany({
-          where: {
-            ...hors,
-            ...actives,
-            secteur: entreprise.secteur,
-            departement: entreprise.departement,
-            communeSlug: entreprise.communeSlug,
-          },
-          select: CHAMPS,
-          take: 8,
-        })
+    // combinaison que couvre l'index composite.
+    communeSlug && departement && secteur
+      ? lire(Prisma.sql`e.secteur = ${secteur} AND e.departement = ${departement} AND e."communeSlug" = ${communeSlug} AND e.siren <> ${siren}`)
       : [],
-    entreprise.departement && entreprise.secteur
-      ? prisma.entreprise.findMany({
-          where: { ...hors, ...actives, departement: entreprise.departement, secteur: entreprise.secteur },
-          select: CHAMPS,
-          take: 8,
-        })
+    departement && secteur
+      ? lire(Prisma.sql`e.secteur = ${secteur} AND e.departement = ${departement} AND e.siren <> ${siren}`)
       : [],
-    entreprise.secteur ? voisinesDuSecteur(entreprise.secteur, entreprise.siren) : [],
+    secteur ? voisinesDuSecteur(secteur, siren) : [],
   ]);
 
   const vus = new Set<string>();
@@ -290,9 +314,9 @@ export async function voisines(entreprise: {
     });
 
   return {
-    memeVille: filtrer(aplatir(memeVille)),
-    memeDepartement: filtrer(aplatir(memeDepartement)),
-    memeSecteur: filtrer(aplatir(memeSecteur)),
+    memeVille: filtrer(memeVille),
+    memeDepartement: filtrer(memeDepartement),
+    memeSecteur: filtrer(memeSecteur),
   };
 }
 

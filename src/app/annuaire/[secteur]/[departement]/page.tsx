@@ -2,10 +2,11 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/chrome";
-import { prisma } from "@/lib/db";
 import { formatNombre } from "@/lib/format";
 import {
   cheminCommune,
+  communesDuDepartement,
+  decomptes,
   listerAvecSignalDAbord,
   cheminSecteur,
   departementDepuisSlug,
@@ -58,17 +59,13 @@ export default async function Departement({
 
   const base = { secteur: r.secteur, departement: r.code, etatAdministratif: "ACTIVE" as const };
 
-  const [communes, entreprises, total] = await Promise.all([
-    prisma.entreprise.groupBy({
-      by: ["commune"],
-      _count: { _all: true },
-      where: { ...base, commune: { not: null } },
-      orderBy: { _count: { commune: "desc" } },
-      take: 200,
-    }),
+  // Le total vient de la table de compteurs, comme sur la page du secteur.
+  const [communes, entreprises, parDepartement] = await Promise.all([
+    communesDuDepartement(r.secteur, r.code, 200),
     listerAvecSignalDAbord(base, 80),
-    prisma.entreprise.count({ where: base }),
+    decomptes(r.secteur),
   ]);
+  const total = parDepartement.get(r.code) ?? 0;
 
   // Une page de département sans une seule entreprise n'apporte rien et dilue
   // le budget d'exploration : elle n'existe pas.
@@ -99,12 +96,11 @@ export default async function Departement({
               style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}
             >
               {communes.map((c) => {
-                const nom = c.commune!;
-                const href = cheminCommune(r.secteur, r.code, nom);
+                const href = cheminCommune(r.secteur, r.code, c.communeSlug);
                 return href ? (
-                  <Link key={nom} href={href} className="rf-carte" style={CARTE}>
-                    <span style={{ fontWeight: 650 }}>{nom}</span>
-                    <span className="rf-micro"> · {formatNombre(c._count._all)}</span>
+                  <Link key={c.communeSlug} href={href} className="rf-carte" style={CARTE}>
+                    <span style={{ fontWeight: 650 }}>{c.commune}</span>
+                    <span className="rf-micro"> · {formatNombre(c.nombre)}</span>
                   </Link>
                 ) : null;
               })}

@@ -5,7 +5,9 @@ import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
 import { formatNombre } from "@/lib/format";
 import {
+  bornee,
   cheminCommune,
+  communesDuDepartement,
   listerAvecSignalDAbord,
   cheminDepartement,
   cheminSecteur,
@@ -93,22 +95,13 @@ export default async function Commune({ params }: { params: Params }) {
     etatAdministratif: "ACTIVE" as const,
   };
 
-  const [entreprises, total, voisines] = await Promise.all([
-    listerAvecSignalDAbord(base, 120),
-    prisma.entreprise.count({ where: base }),
-    prisma.entreprise.groupBy({
-      by: ["commune", "communeSlug"],
-      _count: { _all: true },
-      where: {
-        secteur: r.secteur,
-        departement: r.code,
-        etatAdministratif: "ACTIVE",
-        communeSlug: { not: r.slugCommune },
-      },
-      orderBy: { _count: { commune: "desc" } },
-      take: 12,
-    }),
+  // Le total d'abord, lu dans l'index seul : la liste en a besoin.
+  const total = await bornee("décompte de la commune", prisma.entreprise.count({ where: base }), null);
+  const [entreprises, communes] = await Promise.all([
+    listerAvecSignalDAbord(base, 120, total ?? 0),
+    communesDuDepartement(r.secteur, r.code, 13),
   ]);
+  const voisines = communes.filter((c) => c.communeSlug !== r.slugCommune).slice(0, 12);
 
   return (
     <Page
@@ -125,9 +118,10 @@ export default async function Commune({ params }: { params: Params }) {
           {r.libelle} à {r.nomCommune}
         </h1>
         <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 720 }}>
-          {formatNombre(total)} entreprise{total > 1 ? "s" : ""} de ce secteur {total > 1 ? "sont" : "est"}{" "}
-          immatriculée{total > 1 ? "s" : ""} à {r.nomCommune} ({r.nomDept}). Un litige avec l’une d’elles
-          peut être déclaré gratuitement, sans passer par un avocat.
+          {total === null
+            ? `Entreprises de ce secteur immatriculées à ${r.nomCommune} (${r.nomDept}).`
+            : `${formatNombre(total)} entreprise${total > 1 ? "s" : ""} de ce secteur ${total > 1 ? "sont" : "est"} immatriculée${total > 1 ? "s" : ""} à ${r.nomCommune} (${r.nomDept}).`}{" "}
+          Un litige avec l’une d’elles peut être déclaré gratuitement, sans passer par un avocat.
         </p>
 
         <div className="rf-pile rf-mt-24" style={{ gap: 8 }}>
@@ -149,7 +143,7 @@ export default async function Commune({ params }: { params: Params }) {
           ))}
         </div>
 
-        {total > entreprises.length ? (
+        {total !== null && total > entreprises.length ? (
           <p className="rf-micro rf-mt-16">
             {formatNombre(total - entreprises.length)} autres entreprises de ce secteur à {r.nomCommune}{" "}
             ne sont pas listées ici. Utilisez la{" "}
@@ -163,10 +157,10 @@ export default async function Commune({ params }: { params: Params }) {
             <h2 className="rf-h2 rf-mt-32">Ailleurs dans {r.nomDept}</h2>
             <div className="rf-ligne rf-mt-12" style={{ gap: 8, flexWrap: "wrap" }}>
               {voisines.map((v) => {
-                const href = v.communeSlug ? cheminCommune(r.secteur, r.code, v.commune!) : null;
+                const href = cheminCommune(r.secteur, r.code, v.communeSlug);
                 return href ? (
                   <Link key={v.communeSlug} href={href} className="rf-puce">
-                    {v.commune} ({formatNombre(v._count._all)})
+                    {v.commune} ({formatNombre(v.nombre)})
                   </Link>
                 ) : null;
               })}
