@@ -5,7 +5,8 @@
  * régulières, pour deux raisons :
  *
  *  — une page hostile peut faire exploser une expression régulière ; l'analyseur
- *    normalisé est linéaire ;
+ *    normalisé, lui, avance toujours. Il peut encore être lent, ou gourmand : le
+ *    nombre d'éléments est plafonné ici, le temps l'est par `borner` ;
  *  — savoir si un titre ou un `noindex` est réellement dans le `<head>` n'a de
  *    sens qu'après la construction de l'arbre. Une balise écrite trop tard dans
  *    le flux finit dans le `<body>`, et tous les moteurs ne l'y lisent pas.
@@ -13,7 +14,8 @@
  * Aucun script n'est exécuté : ce que ce module voit est ce que verrait un
  * visiteur sans JavaScript.
  */
-import { parse, type DefaultTreeAdapterTypes as T } from "parse5";
+import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes as T } from "parse5";
+import { TropComplexe } from "./borne";
 
 export type Element = T.Element;
 type Noeud = T.Node;
@@ -78,11 +80,12 @@ export function trouver(racine: Noeud, nom: string): Element | null {
   return null;
 }
 
-/** Texte visible, un bloc par ligne, espaces réduites. */
-export function texteDe(racine: Noeud, ignorer: (e: Element) => boolean = () => false): string {
+/** Texte visible, un bloc par ligne, espaces réduites. `max` : s'arrêter là, un lien n'a pas besoin de plus. */
+export function texteDe(racine: Noeud, ignorer: (e: Element) => boolean = () => false, max = Infinity): string {
   const sortie: string[] = [];
   const pile: (Noeud | string)[] = [racine];
-  while (pile.length > 0) {
+  let longueur = 0;
+  while (pile.length > 0 && longueur < max) {
     const n = pile.pop()!;
     if (typeof n === "string") {
       sortie.push(n);
@@ -90,6 +93,7 @@ export function texteDe(racine: Noeud, ignorer: (e: Element) => boolean = () => 
     }
     if (n.nodeName === "#text") {
       sortie.push((n as T.TextNode).value);
+      longueur += (n as T.TextNode).value.length;
       continue;
     }
     if (estElement(n)) {
@@ -104,6 +108,7 @@ export function texteDe(racine: Noeud, ignorer: (e: Element) => boolean = () => 
   }
   return sortie
     .join("")
+    .slice(0, max)
     .replace(/[^\S\n]+/g, " ")
     .split("\n")
     .map((l) => l.trim())
@@ -158,8 +163,27 @@ export function adresseAbsolue(href: string, base: string): string | null {
   }
 }
 
+/**
+ * Un catalogue de quatre mégaoctets compte cent dix mille éléments. La même
+ * taille faite de balises vides en compterait plus d'un million, et leur arbre
+ * prendrait à lui seul toute la mémoire d'une petite machine.
+ */
+export const NOEUDS_MAX = 150_000;
+
+function construire(html: string): T.Document {
+  let n = 0;
+  const compter = () => { if (++n > NOEUDS_MAX) throw new TropComplexe(`plus de ${NOEUDS_MAX} éléments`); };
+  return parse(html, {
+    treeAdapter: {
+      ...defaultTreeAdapter,
+      createElement: (nom, espace, attributs) => { compter(); return defaultTreeAdapter.createElement(nom, espace, attributs); },
+      createCommentNode: (texte) => { compter(); return defaultTreeAdapter.createCommentNode(texte); },
+    },
+  });
+}
+
 export function analyserPage(html: string, adresse: string): PageHtml {
-  const racine = parse(html);
+  const racine = construire(html);
   const page: PageHtml = {
     racine,
     titres: [],
@@ -209,7 +233,7 @@ export function analyserPage(html: string, adresse: string): PageHtml {
         }
         break;
       case "h1":
-        page.h1.push(texteDe(e).replace(/\n/g, " "));
+        if (page.h1.length < 20) page.h1.push(texteDe(e, undefined, 500).replace(/\n/g, " "));
         break;
       case "script":
         if (attribut(e, "type")?.toLowerCase() === "application/ld+json") {
@@ -226,7 +250,7 @@ export function analyserPage(html: string, adresse: string): PageHtml {
         page.liens.push({
           href,
           url: adresseAbsolue(href, base),
-          texte: texteDe(e).replace(/\n/g, " ") || attribut(e, "aria-label") || "",
+          texte: texteDe(e, undefined, 300).replace(/\n/g, " ") || attribut(e, "aria-label") || "",
           rel: (attribut(e, "rel") ?? "").toLowerCase().split(/\s+/).filter(Boolean),
           region: region(e),
         });
@@ -330,4 +354,27 @@ export function blocsDe(racine: Noeud): Bloc[] {
   }
   fermer();
   return sortie;
+}
+
+/** Le formulaire de contact, réduit à ses textes. `fichier` : formats acceptés, ou `null` s'il ne prend aucune pièce. */
+export type Formulaire = { etiquettes: string[]; choix: string[]; texte: string; fichier: string | null };
+export type PageLue = { blocs: Bloc[]; liens: Lien[]; formulaire: Formulaire | null };
+
+/**
+ * Ce qui servira d'une page, une fois son arbre oublié.
+ *
+ * L'arbre d'un catalogue pèse quatre-vingts mégaoctets, et le robot lit douze
+ * pages par site, chez plusieurs sites à la fois : les garder toutes jusqu'à la
+ * fin de la visite remplissait la mémoire d'une petite machine.
+ */
+export function retenir(page: PageHtml, garder: (l: Lien) => boolean = () => true): PageLue {
+  const f = formulaireDeContact(page.racine);
+  const champs = f ? [...parcourir(f)] : [];
+  const textes = (nom: string) => champs.filter((e) => e.tagName === nom).slice(0, 300).map((e) => texteDe(e, undefined, 300));
+  const fichier = champs.find((e) => e.tagName === "input" && attribut(e, "type") === "file");
+  return {
+    blocs: blocsDe(page.racine),
+    liens: page.liens.filter(garder),
+    formulaire: f && { etiquettes: textes("label"), choix: textes("option"), texte: texteDe(f), fichier: fichier ? (attribut(fichier, "accept") ?? "") : null },
+  };
 }

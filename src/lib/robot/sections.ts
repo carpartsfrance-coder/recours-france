@@ -6,7 +6,6 @@
  * extrait garde aussi le repère qui permettra de le retrouver : le titre de la
  * section, ou la page du PDF.
  */
-import { blocsDe } from "./html";
 import type { DocumentLu } from "./visite";
 
 export type Ligne = { texte: string; puce: boolean };
@@ -24,7 +23,7 @@ export function sectionsDe(d: Pick<DocumentLu, "page" | "pages" | "titre">): Sec
     courante = { titre, lignes: [], repere, pied };
   };
   if (d.page) {
-    for (const b of blocsDe(d.page.racine)) {
+    for (const b of d.page.blocs) {
       if (b.pied !== courante.pied) ouvrir(b.titre ? b.texte : b.pied ? "Pied de page" : "", b.pied ? "pied de page" : "suite de la page", b.pied);
       if (b.titre || (!b.puce && estTitre(b.texte))) {
         if (courante.titre === b.texte && !courante.lignes.length) continue;

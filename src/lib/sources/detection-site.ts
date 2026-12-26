@@ -14,8 +14,11 @@
  * rejetée : aucun faux positif n'est possible.
  *
  * L'adresse essayée peut venir d'un internaute : la lecture passe donc par le
- * même réseau protégé et le même respect de robots.txt que le robot.
+ * même réseau protégé et le même respect de robots.txt que le robot. Le calcul,
+ * lui, est chronométré : il se fait dans le serveur du site, et une page écrite
+ * pour l'occuper arrêterait toutes les autres.
  */
+import { borner } from "../robot/borne";
 import { analyserPage, texteDe } from "../robot/html";
 import { recuperer } from "../robot/reseau";
 import { reglesDepuis, type Regles } from "../robot/robots-txt";
@@ -32,6 +35,7 @@ const CHEMINS_REPLI = ["/mentions-legales", "/cgv"];
 /** Un domaine qui ne répond pas en trois secondes n'est pas le bon. */
 const DELAI_SONDAGE = 3_000;
 const DELAI_LECTURE = 6_000;
+const CALCUL_MS = 1_500;
 
 /** Mots qui n'aident pas à deviner un domaine. */
 const MOTS_IGNORES = new Set([
@@ -132,7 +136,8 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
       }
       if (!regles.get(u.origin)!.autorise(u.pathname + u.search)) return null;
       const r = await appeler(url, delaiMs);
-      return r.statut === 200 && r.corps.length > 0 && memeSite(domaine, r.url) ? analyserPage(r.corps.toString("utf8"), r.url) : null;
+      if (r.statut !== 200 || r.corps.length === 0 || !memeSite(domaine, r.url)) return null;
+      return borner(() => { const p = analyserPage(r.corps.toString("utf8"), r.url); return { texte: texteDe(p.racine), liens: p.liens }; }, CALCUL_MS);
     } catch {
       return null;
     }
@@ -143,7 +148,7 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
   // différence entre quelques secondes et plusieurs minutes par entreprise.
   const accueil = await lire(racine, DELAI_SONDAGE);
   if (!accueil) return null;
-  if (motif.test(texteDe(accueil.racine))) return racine;
+  if (motif.test(accueil.texte)) return racine;
 
   // Deviner le chemin des mentions légales est aussi hasardeux que deviner le
   // domaine : /cgv, /cgv.html, /nos-conditions-generales… On suit donc le lien
@@ -153,7 +158,7 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
   const cibles = [...new Set([...legales.slice(0, 2), ...(legales.length ? [] : CHEMINS_REPLI.map((c) => `${racine}${c}`))])];
   for (const url of cibles) {
     const page = await lire(url, DELAI_LECTURE);
-    if (page && motif.test(texteDe(page.racine))) return url;
+    if (page && motif.test(page.texte)) return url;
   }
   return null;
 }

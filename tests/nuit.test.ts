@@ -111,6 +111,20 @@ test("une nuit tuée net ne bloque pas la suivante plus d’un quart d’heure",
   assert.equal(await base.prisma.verrouTache.count(), 0, "une nuit finie le rend aussitôt");
 });
 
+test("une étape qui a tué la nuit précédente passe en dernier, et l’on est prévenu", async () => {
+  await societe(3);
+  const debutLe = new Date(Date.now() - 86_400_000);
+  await base.prisma.executionTache.createMany({ data: [{ nom: "decisions", debutLe, finLe: debutLe, statut: "SUCCES" }, { nom: "collecte", debutLe }] });
+  const o = { maintenant: LE, dossier, choisies: ["temoin"], sources: { temoin: source(async () => []) } };
+  const b = await nuit(base.prisma, o);
+  const tournees = (x: typeof b) => x.etapes.filter((e) => e.etat !== "ETEINTE").map((e) => e.nom);
+  assert.deepEqual(tournees(b), ["decisions", "fiches", "compteurs", "plan", "mesure", "collecte"]);
+  assert.match(b.aSurveiller[0], /Lire les sources publiques : arrêtée net la dernière fois/);
+  const c = await nuit(base.prisma, o);
+  assert.deepEqual(tournees(c), ["collecte", "decisions", "fiches", "compteurs", "plan", "mesure"], "cette fois elle a fini : elle reprend sa place");
+  assert.ok(!c.aSurveiller.some((l) => /arrêtée net/.test(l)));
+});
+
 test("avec un accès à la Search Console, la nuit relève la recherche puis le panel, dans la limite du jour", async () => {
   const { SearchConsole, ErreurGoogle } = await import("../src/lib/mesure/search-console");
   const jour = (n: number) => new Date(LE.getTime() + n * 86_400_000);

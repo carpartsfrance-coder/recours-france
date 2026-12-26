@@ -10,7 +10,8 @@ import { pdf } from "../scripts/essais/pdf";
 import { page, rcs, sirenExemple } from "../scripts/essais/sites-exemples";
 import { sirenPlausible } from "../src/lib/referentiels/siren";
 import { courrielPublic, extraire, versionDe, type Extraction } from "../src/lib/robot/extraire";
-import { analyserPage } from "../src/lib/robot/html";
+import { borner, TropComplexe } from "../src/lib/robot/borne";
+import { analyserPage, NOEUDS_MAX, retenir } from "../src/lib/robot/html";
 import { lirePdf } from "../src/lib/robot/pdf";
 import { rattacher } from "../src/lib/robot/rattachement";
 import { phrases } from "../src/lib/robot/sections";
@@ -19,7 +20,7 @@ import type { DocumentLu, TypeDocument, Visite } from "../src/lib/robot/visite";
 const D = "maison-essai.fr";
 const doc = (type: TypeDocument, html: string, url = `/${type.toLowerCase()}`): DocumentLu => {
   const p = analyserPage(html, `https://${D}${url}`);
-  return { url: `https://${D}${url}`, type, format: "html", titre: p.h1[0] ?? null, page: p, pages: [], empreinte: `${type}${url}`, octets: html.length, etag: null, modifieLe: null, inchange: false, lisible: true, motif: null };
+  return { url: `https://${D}${url}`, type, format: "html", titre: p.h1[0] ?? null, page: retenir(p), pages: [], empreinte: `${type}${url}`, octets: html.length, etag: null, modifieLe: null, inchange: false, lisible: true, motif: null };
 };
 const visite = (...documents: DocumentLu[]): Visite => ({ domaine: D, resultat: "LUE", urlFinale: `https://${D}/`, statutHttp: 200, https: true, robotsEtat: "LU", documents, disparus: [], requetes: 1, octets: 1, dureeMs: 1, motif: null, revenirDansMs: null });
 /** Sans l'espace client, présent dans l'en-tête de toutes les pages d'essai. */
@@ -215,6 +216,44 @@ describe("textes piégés", () => {
     const { user, system } = process.cpuUsage(debut);
     assert.ok(user + system < 4_000_000, `${Math.round((user + system) / 1000)} ms de calcul`);
   });
+});
+
+describe("pages démesurées", () => {
+  const url = `https://${D}/`;
+
+  test("des balises vides à perte de vue sont abandonnées avant de remplir la mémoire", () => {
+    const piege = `<body>${"<b>".repeat(NOEUDS_MAX + 1)}`;
+    assert.throws(() => analyserPage(piege, url), TropComplexe);
+    assert.equal(borner(() => analyserPage(piege, url)), null);
+    assert.equal(borner(() => analyserPage(`<body>${"<!-- -->".repeat(NOEUDS_MAX + 1)}`, url)), null, "les commentaires comptent aussi");
+  });
+
+  test("un calcul sans fin est interrompu, et le suivant se fait normalement", () => {
+    assert.equal(borner(() => { for (;;); }, 50), null);
+    assert.equal(borner(() => 12), 12);
+    assert.throws(() => borner(() => { throw new RangeError("autre chose"); }), RangeError, "une vraie erreur n’est pas cachée");
+  });
+
+  test("un gros catalogue se lit en entier, et il n’en reste que l’utile", () => {
+    const cartes = Array.from({ length: 5_000 }, (_, i) => `<article><a href="/produit/${i}"><h3>Pneu ${i}</h3></a><p><span>49,90 €</span></p></article>`).join("");
+    const p = analyserPage(page("Pneus", cartes, `<a href="/cgv">CGV</a>`), url);
+    assert.ok(p.liens.length > 5_000);
+    const garde = retenir(p, (l) => l.texte === "CGV");
+    assert.deepEqual(garde.liens.map((l) => l.url), [`https://${D}/cgv`]);
+    assert.ok(garde.blocs.length >= 10_000);
+    assert.ok(!("racine" in garde), "l’arbre de la page est oublié");
+  });
+
+  test("un titre ou un lien ne répète pas toute la page", () => {
+    const p = analyserPage(`<body><h1>Accueil ${"mot ".repeat(5_000)}</h1><a href="/a">${"mot ".repeat(5_000)}</a></body>`, url);
+    assert.ok(p.h1[0].length <= 500 && p.liens[0].texte.length <= 300, `${p.h1[0].length} et ${p.liens[0].texte.length}`);
+  });
+});
+
+test("« poursuivre ma commande » n’est pas un suivi de colis", () => {
+  const liens = (texte: string) => lire(doc("CONTACT", page("Contact", `<p>Bonjour</p><a href="/suivi">${texte}</a>`))).canaux.map((c) => c.type);
+  assert.deepEqual(liens("Suivre ma commande"), ["SUIVI"]);
+  assert.deepEqual(liens("Poursuivre ma commande"), []);
 });
 
 test("un PDF garde la page de chaque règle", async () => {

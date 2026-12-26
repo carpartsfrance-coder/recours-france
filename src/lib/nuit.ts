@@ -10,6 +10,9 @@
  * Une étape qui échoue n'arrête pas les suivantes : une source en panne ne doit
  * pas empêcher de retirer une fiche. La commande se termine tout de même en
  * erreur, et la personne qui exploite le site reçoit un seul message.
+ *
+ * Une étape qui tue le programme, elle, emporte la nuit. La fois d'après, elle
+ * passe en dernier : si elle recommence, les fiches auront été publiées avant.
  */
 import { rm } from "node:fs/promises";
 import type { PrismaClient } from "@prisma/client";
@@ -165,6 +168,12 @@ export const ETAPES: Etape[] = [
 
 const VERROU_S = 15 * 60;
 
+/** Commencées la dernière fois, et jamais finies : mémoire pleine, machine coupée, arrêt à la main. */
+async function interrompues(client: PrismaClient): Promise<Set<string>> {
+  const dernieres = await client.$queryRaw<{ nom: string; finie: boolean }[]>`SELECT DISTINCT ON (nom) nom, "finLe" IS NOT NULL AS finie FROM "ExecutionTache" WHERE nom = ANY(${ETAPES.map((e) => e.nom)}) ORDER BY nom, "debutLe" DESC`;
+  return new Set(dernieres.filter((x) => !x.finie).map((x) => x.nom));
+}
+
 export type EtapeFaite = { nom: NomTache; etat: "FAITE" | "ETEINTE" | "ECHEC"; dureeMs: number; motif: string | null };
 export type BilanNuit = { etapes: EtapeFaite[]; aSurveiller: string[]; dureeMs: number; occupee: boolean };
 
@@ -177,8 +186,15 @@ export async function nuit(client: PrismaClient, o: OptionsNuit = {}): Promise<B
   const faites: EtapeFaite[] = [];
   const aSurveiller: string[] = [];
   const derouler = async (prolonger: () => Promise<void>) => {
-    for (const e of ETAPES) {
-      if ((o.seulement && !o.seulement.includes(e.nom)) || o.sans?.includes(e.nom)) continue;
+    const voulues = ETAPES.filter((e) => (!o.seulement || o.seulement.includes(e.nom)) && !o.sans?.includes(e.nom));
+    const arretees = await interrompues(client);
+    const aRisque = voulues.filter((e) => arretees.has(e.nom));
+    for (const e of aRisque) {
+      const dit = `${e.quoi} : arrêtée net la dernière fois (mémoire pleine, machine coupée ou arrêt à la main). Elle passe en dernier cette fois-ci.`;
+      aSurveiller.push(dit);
+      c.dire(`  ! ${dit}`);
+    }
+    for (const e of [...voulues.filter((x) => !arretees.has(x.nom)), ...aRisque]) {
       const motif = e.eteinte?.(c) ?? null;
       if (motif) { faites.push({ nom: e.nom, etat: "ETEINTE", dureeMs: 0, motif }); c.dire(`  – ${e.quoi} : ${motif}`); continue; }
       await prolonger();

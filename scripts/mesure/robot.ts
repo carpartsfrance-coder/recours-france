@@ -1,12 +1,13 @@
 /**
  * Ce que coûte la visite d'un site : temps, trafic, place en base, mémoire.
  *
- *   npm run mesure:robot -- [--sites=400] [--parallele=30] [--attendre] [--sortie=releve.json]
+ *   npm run mesure:robot -- [--sites=400] [--parallele=30] [--poids=22] [--attendre] [--sortie=releve.json]
  *
  * L'unité est le site, pas la fiche : les conditions de vente d'un réseau se
  * lisent une fois, quel que soit le nombre de ses magasins. De faux sites
  * marchands, au poids des vrais (22 Ko par page une fois comprimée, un document
  * PDF pour un site sur cinq), sont servis sur la machine et lus par le vrai robot.
+ * `--poids=200` leur donne le poids de pages très lourdes, en Ko comprimés.
  *
  * L'attente entre deux pages d'un même site est comptée, pas vécue : elle seule
  * prendrait des heures. Avec `--attendre`, elle est vécue.
@@ -31,14 +32,14 @@ import { avecBaseJetable } from "./base-jetable";
 import { ouvrirRelais } from "./relais";
 
 /** Une page d'accueil médiane pèse 22 Ko de HTML comprimé (Web Almanac 2025), six fois plus une fois dépliée. */
-const PAGE_COMPRIMEE = 22_000;
+const PAGE_COMPRIMEE = Math.min(400, Number(process.argv.find((a) => a.startsWith("--poids="))?.slice(8)) || 22) * 1_000;
 const PDF_OCTETS = 300_000;
 
 /** Ce que porte une vraie page en plus de son texte : menus, réglages, scripts en ligne. */
 function habiller(html: string): string {
   const texte = gzipSync(html).length;
   const reglages = randomBytes(Math.max(0, Math.round((PAGE_COMPRIMEE - texte) * 0.87))).toString("hex");
-  const menus = '<li class="menu__entree"><span class="menu__libelle">Rayon</span></li>'.repeat(1_100);
+  const menus = '<li class="menu__entree"><span class="menu__libelle">Rayon</span></li>'.repeat(PAGE_COMPRIMEE / 20);
   return html.replace("</body>", `<ul class="menu">${menus}</ul><script type="application/json">"${reglages}"</script></body>`);
 }
 
@@ -87,7 +88,7 @@ async function jouerLesSites(combien: number) {
 }
 
 async function ouvrirLesSites(combien: number): Promise<{ reseau: Reseau; pid: number; fermer: () => void }> {
-  const enfant = fork(process.argv[1], ["--serveur", `--sites=${combien}`], { stdio: ["ignore", "inherit", "inherit", "ipc"] });
+  const enfant = fork(process.argv[1], ["--serveur", `--sites=${combien}`, `--poids=${PAGE_COMPRIMEE / 1_000}`], { stdio: ["ignore", "inherit", "inherit", "ipc"] });
   const [{ hotes, essai }] = (await Promise.race([once(enfant, "message"), once(enfant, "exit").then(() => { throw new Error("Les faux sites n’ont pas démarré."); })])) as [Annonce];
   const connus = new Set(hotes);
   return { reseau: reseauLocal((h) => connus.has(h), essai), pid: enfant.pid!, fermer: () => enfant.disconnect() };

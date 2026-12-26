@@ -171,6 +171,10 @@ describe("visites", () => {
     "lien-interne.fr": { "/": page("Accueil", texte, `<a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a>`), "/cgv": { statut: 302, entetes: { location: "http://base.internal/" } }, "/mentions-legales": legales },
     "boucle.fr": { "/": { statut: 302, entetes: { location: "/a" } }, "/a": { statut: 302, entetes: { location: "/" } } },
     "geant.fr": { "/": page("Accueil", texte, `<a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a>`), "/cgv": { entetes: { "content-encoding": "gzip" }, corps: gzipSync(Buffer.alloc(60_000_000, 0x20)), type: "text/html" }, "/mentions-legales": legales },
+    "piege.fr": {
+      "/": page("Accueil", texte, `<a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a><a href="/contact">Contact</a><a href="/livraison">Livraison</a>`),
+      "/cgv": `<body>${"<b>".repeat(200_000)}`, "/mentions-legales": legales, "/contact": `<body>${"<i>".repeat(200_000)}`, "/livraison": page("Livraison", texte),
+    },
     "script.fr": { "/": `<html><head><title>Boutique</title></head><body><div id="app"></div><script>rendre()</script></body></html>` },
     "formulaire.fr": { "/": page("Accueil", texte, `<a href="/contact">Contact</a>`), "/contact": page("Contact", `<form method="post"><label>Message <textarea></textarea></label><button>Envoyer</button></form>`) },
     "coupe.fr": { "/": (_q, r) => { r.writeHead(200, { "content-type": "text/html", "content-length": "5000" }); r.write("<html>"); setTimeout(() => r.destroy(), 20); } },
@@ -262,6 +266,13 @@ describe("visites", () => {
     assert.deepEqual(v.documents.map((d) => d.type), ["ACCUEIL", "MENTIONS_LEGALES"]);
     assert.ok(v.octets < 200_000);
     await assert.rejects(recuperer("https://geant.fr/cgv", { reseau: s.reseau, maxOctets: 4_000_000 }), ReponseExcessive);
+  });
+
+  test("une page écrite pour l’étouffer est abandonnée ; à la deuxième, il s’en va", async () => {
+    const v = await lire("piege.fr");
+    assert.equal(v.resultat, "LUE");
+    assert.deepEqual(v.documents.map((d) => [d.type, d.lisible, d.motif]), [["ACCUEIL", true, null], ["CGV", false, "page trop complexe"], ["MENTIONS_LEGALES", true, null], ["CONTACT", false, "page trop complexe"]]);
+    assert.ok(!s.chemins().includes("/livraison"));
   });
 
   test("une page construite par JavaScript est signalée vide, pas devinée", async () => {

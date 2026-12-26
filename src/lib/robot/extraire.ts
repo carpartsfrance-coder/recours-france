@@ -14,9 +14,10 @@ import { ajouterJours, jourValide, lireDateFr, type Jour } from "../dates";
 import { offreDominante } from "../parcours/offres";
 import type { MotifTunnel, ServiceConstate } from "../parcours/parcours";
 import { sirenPlausible } from "../referentiels/siren";
-import { attribut, formulaireDeContact, parcourir, texteDe, type Element } from "./html";
+import { borner } from "./borne";
+import type { Formulaire } from "./html";
 import { phrases, sectionsDe, texteSection, type Section } from "./sections";
-import { memeSite, type DocumentLu, type Visite } from "./visite";
+import { memeSite, TROP_COMPLEXE, type DocumentLu, type Visite } from "./visite";
 
 export const EXTRACTEUR = "regles-1";
 
@@ -271,11 +272,11 @@ function canauxDe(d: DocumentLu, sections: Section[], domaine: string, versionDu
         if (sortie.some((x) => x.type === type)) return;
         ajouter({ service, motifs, destinataires: generale, type, valeur: l.url!, libelle: extrait(l.texte), horaires: null, cout: null, justificatifs: [], piecesJointes: null, etapes: [], delaiAnnonce: null, preuve: { texte: `lien « ${extrait(l.texte)} »`, repere: l.region === "pied" ? "pied de page" : "lien de la page", url: d.url } });
       };
-      if (/(suivre|suivi de) (ma|votre|mon|vos|mes|une) (commandes?|colis|livraison)/.test(t)) lien("SUIVI", ["LIVRAISON"]);
+      if (/\b(suivre|suivi de) (ma|votre|mon|vos|mes|une) (commandes?|colis|livraison)/.test(t)) lien("SUIVI", ["LIVRAISON"]);
       else if (/^(resilier|resiliation)|resilier (mon|votre|un) (contrat|abonnement)/.test(t)) lien("RESILIATION", ["RESILIATION"], "abonnement");
       else if (/^(mon compte|espace client|mon espace( client)?|mes commandes)$/.test(t)) lien("ESPACE_CLIENT", []);
     }
-    const f = formulaireDe(d.page.racine as never as Element, sections);
+    const f = d.page.formulaire && formulaireDe(d.page.formulaire, sections);
     if (f && new URL(d.url).protocol === "https:" && (d.type === "CONTACT" || d.type === "AIDE" || d.type === "RETOURS" || d.type === "GARANTIE" || d.type === "RESILIATION")) {
       const titre = d.titre ?? "";
       ajouter({ ...serviceDe(`${titre} ${f.sujets.join(" ")}`), destinataires: pour(plat(`${titre} ${safePath(d.url).replace(/[-_/]/g, " ")}`)), type: "FORMULAIRE", valeur: d.url, libelle: titre ? extrait(titre).slice(0, 80) : null, horaires: null, cout: null, justificatifs: f.pieces, piecesJointes: f.piecesJointes, etapes: sections.filter((x) => !x.pied).map(etapesDe).find((x) => x.length) ?? [], delaiAnnonce: sections.map((x) => delaiReponse(texteSection(x))).find(Boolean) ?? null, preuve: { texte: extrait(`Formulaire : ${f.champs.join(", ")}`), repere: "formulaire de la page", url: d.url } });
@@ -325,19 +326,14 @@ function adressePostale(s: Section, i: number): Pick<CanalExtrait, "type" | "val
   return VOIE.test(valeur) ? { type: retour ? "ADRESSE_RETOUR" : "ADRESSE_RECLAMATION", valeur } : null;
 }
 
-function formulaireDe(racine: Element, sections: Section[]): { champs: string[]; sujets: string[]; pieces: string[]; piecesJointes: string | null } | null {
-  const f = formulaireDeContact(racine);
-  if (!f) return null;
-  const elements = [...parcourir(f)];
-  const champs = elements.filter((e) => e.tagName === "label").map((e) => extrait(texteDe(e)).replace(/\s*[*:]+\s*$/, "").slice(0, 60)).filter(Boolean).slice(0, 14);
-  const sujets = elements.filter((e) => e.tagName === "option").map((e) => extrait(texteDe(e)).slice(0, 60)).filter((x) => x.length > 2).slice(0, 25);
-  const fichier = elements.find((e) => e.tagName === "input" && attribut(e, "type") === "file");
-  const texte = texteDe(f);
+function formulaireDe({ etiquettes, choix, texte, fichier }: Formulaire, sections: Section[]): { champs: string[]; sujets: string[]; pieces: string[]; piecesJointes: string | null } {
+  const champs = etiquettes.map((e) => extrait(e).replace(/\s*[*:]+\s*$/, "").slice(0, 60)).filter(Boolean).slice(0, 14);
+  const sujets = choix.map((e) => extrait(e).slice(0, 60)).filter((x) => x.length > 2).slice(0, 25);
   const taille = texte.match(/(\d{1,3})\s?(mo|mb)\b/i)?.[1];
-  const formats = [...new Set(`${attribut(fichier ?? f, "accept") ?? ""} ${texte}`.toLowerCase().match(/\b(pdf|jpe?g|png|heic|docx?)\b/g) ?? [])].map((x) => x.replace("jpeg", "jpg").toUpperCase());
+  const formats = [...new Set(`${fichier ?? ""} ${texte}`.toLowerCase().match(/\b(pdf|jpe?g|png|heic|docx?)\b/g) ?? [])].map((x) => x.replace("jpeg", "jpg").toUpperCase());
   return {
     champs, sujets, pieces: piecesDemandees([...champs, texte, ...sections.filter((s) => etapesDe(s).length || /avant|preparer|munissez/.test(plat(s.titre))).map(texteSection)].join("\n")),
-    piecesJointes: fichier ? [[...new Set(formats)].join(", "), taille ? `${taille} Mo au plus` : ""].filter(Boolean).join(", ") || "fichiers acceptés" : null,
+    piecesJointes: fichier !== null ? [[...new Set(formats)].join(", "), taille ? `${taille} Mo au plus` : ""].filter(Boolean).join(", ") || "fichiers acceptés" : null,
   };
 }
 
@@ -449,36 +445,56 @@ function mediateursDe(d: DocumentLu, sections: Section[], domaine: string, desti
 
 // ── L'ensemble ───────────────────────────────────────────────────────────────
 
+type Partie = Omit<Extraction, "domaine" | "offre"> & { corpus: string };
+const PLACE_DE_MARCHE = /place de march[ée]|marketplace|vendeurs? (tiers|partenaires?)/i;
+
+function lireDocument(d: DocumentLu, domaine: string, aujourdhui: Jour): Partie {
+  const x: Partie = { identites: [], canaux: [], conditions: [], mediateurs: [], services: [], placeDeMarche: null, corpus: "" };
+  const sections = sectionsDe(d);
+  const texte = sections.map(texteSection).join("\n");
+  const versionDu = d.type === "ACCUEIL" ? null : versionDe(texte, aujourdhui, d.url);
+  const destinataires = d.type === "ACCUEIL" ? "INCONNU" : audienceDe(d, texte);
+  // D'une page d'accueil, seul le pied engage le site : le reste est une vitrine.
+  const engageantes = d.type === "ACCUEIL" ? sections.filter((s) => s.pied) : sections;
+  if (["ACCUEIL", "LIVRAISON", "CGV"].includes(d.type)) x.corpus = texte;
+  x.identites = identitesDe(d, engageantes);
+  x.canaux = canauxDe(d, engageantes, domaine, versionDu, destinataires);
+  if (["CGV", "MEDIATION", "MENTIONS_LEGALES", "AIDE", "CONTACT"].includes(d.type)) x.mediateurs = mediateursDe(d, sections, domaine, destinataires, versionDu);
+  if (["CGV", "LIVRAISON", "RETOURS", "GARANTIE", "RESILIATION"].includes(d.type)) {
+    const regles = reglesDe(d, sections);
+    if (d.type === "CGV" || Object.keys(regles).length) x.conditions.push({ type: d.type, destinataires, versionDu, url: d.url, empreinte: d.empreinte, regles });
+  }
+  if (["CGV", "AIDE", "LIVRAISON"].includes(d.type) && destinataires !== "PROFESSIONNELS") {
+    x.services = servicesDe(d, sections, versionDu, domaine);
+    const s = sections.find((y) => PLACE_DE_MARCHE.test(texteSection(y)));
+    const p = s && phrases(texteSection(s)).find((y) => PLACE_DE_MARCHE.test(y));
+    if (s && p && !/n['’]est pas une (place de march|marketplace)/i.test(p)) x.placeDeMarche = { texte: extrait(p), repere: s.repere, url: d.url };
+  }
+  return x;
+}
+
 export function extraire(v: Visite, aujourdhui: Jour): Extraction {
   const e: Extraction = { domaine: v.domaine, identites: [], canaux: [], conditions: [], mediateurs: [], services: [], offre: null, placeDeMarche: null };
   let corpus = "";
   for (const d of v.documents) {
     if (d.inchange || !d.lisible) continue;
-    const sections = sectionsDe(d);
-    const texte = sections.map(texteSection).join("\n");
-    const versionDu = d.type === "ACCUEIL" ? null : versionDe(texte, aujourdhui, d.url);
-    const destinataires = d.type === "ACCUEIL" ? "INCONNU" : audienceDe(d, texte);
-    if (["ACCUEIL", "LIVRAISON", "CGV"].includes(d.type)) corpus += `\n${texte}`;
-    if (d.type !== "ACCUEIL" || sections.some((s) => s.pied)) e.identites.push(...identitesDe(d, d.type === "ACCUEIL" ? sections.filter((s) => s.pied) : sections));
-    e.canaux.push(...canauxDe(d, d.type === "ACCUEIL" ? sections.filter((s) => s.pied) : sections, v.domaine, versionDu, destinataires));
-    if (["CGV", "MEDIATION", "MENTIONS_LEGALES", "AIDE", "CONTACT"].includes(d.type)) e.mediateurs.push(...mediateursDe(d, sections, v.domaine, destinataires, versionDu));
-    if (["CGV", "LIVRAISON", "RETOURS", "GARANTIE", "RESILIATION"].includes(d.type)) {
-      const regles = reglesDe(d, sections);
-      if (d.type === "CGV" || Object.keys(regles).length) e.conditions.push({ type: d.type, destinataires, versionDu, url: d.url, empreinte: d.empreinte, regles });
-    }
-    if (["CGV", "AIDE", "LIVRAISON"].includes(d.type) && destinataires !== "PROFESSIONNELS") {
-      for (const s of servicesDe(d, sections, versionDu, v.domaine)) if (!e.services.some((x) => x.service === s.service)) e.services.push(s);
-      if (!e.placeDeMarche) {
-        const s = sections.find((x) => /place de march[ée]|marketplace|vendeurs? (tiers|partenaires?)/i.test(texteSection(x)));
-        const p = s && phrases(texteSection(s)).find((x) => /place de march[ée]|marketplace|vendeurs? (tiers|partenaires?)/i.test(x));
-        if (s && p && !/n['’]est pas une (place de march|marketplace)/i.test(p)) e.placeDeMarche = { texte: extrait(p), repere: s.repere, url: d.url };
-      }
-    }
+    const x = borner(() => lireDocument(d, v.domaine, aujourdhui));
+    // Pas lue jusqu'au bout : elle ne prouve rien, et ne dément rien non plus.
+    if (!x) { d.lisible = false; d.motif = TROP_COMPLEXE; continue; }
+    corpus += `\n${x.corpus}`;
+    e.identites.push(...x.identites);
+    e.canaux.push(...x.canaux);
+    e.mediateurs.push(...x.mediateurs);
+    e.conditions.push(...x.conditions);
+    for (const s of x.services) if (!e.services.some((y) => y.service === s.service)) e.services.push(s);
+    e.placeDeMarche ??= x.placeDeMarche;
   }
   e.offre = offreDominante(corpus);
-  e.identites = dedoublonner(e.identites, (i) => `${i.siren}|${i.role}`);
+  // Trois cents franchisés, cela existe. Au-delà, le site est un annuaire : il ne
+  // dit plus à qui l'on achète, et tout garder prendrait une minute à la base.
+  e.identites = dedoublonner(e.identites, (i) => `${i.siren}|${i.role}`).slice(0, 300);
   e.canaux = fusionnerCanaux(e.canaux);
-  e.mediateurs = dedoublonner(e.mediateurs, (m) => `${plat(m.nom)}|${m.destinataires}`);
+  e.mediateurs = dedoublonner(e.mediateurs, (m) => `${plat(m.nom)}|${m.destinataires}`).slice(0, 20);
   return e;
 }
 

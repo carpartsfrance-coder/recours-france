@@ -11,7 +11,8 @@
  */
 import { createHash } from "node:crypto";
 import { normaliserDomaine } from "../boutiques";
-import { analyserPage, formulaireDeContact, sansSession, texteDe, type Lien, type PageHtml } from "./html";
+import { borner } from "./borne";
+import { analyserPage, retenir, sansSession, texteDe, type Lien, type PageHtml, type PageLue } from "./html";
 import { lirePdf } from "./pdf";
 import { DestinationInterdite, recuperer, ReponseExcessive, RESEAU_PUBLIC, type Reseau, type ReponseHttp } from "./reseau";
 import { AGENT, reglesDepuis, type Regles } from "./robots-txt";
@@ -36,7 +37,8 @@ export type DocumentLu = {
   type: TypeDocument;
   format: "html" | "pdf";
   titre: string | null;
-  page: PageHtml | null;
+  /** Ce qui reste d'une page HTML : son arbre est oublié sitôt lu. */
+  page: PageLue | null;
   /** Pages d'un PDF. */
   pages: string[];
   empreinte: string;
@@ -126,6 +128,15 @@ export function memeSite(domaine: string, url: string): boolean {
   const h = new URL(url).hostname.replace(/^www\./, "");
   return h === domaine || h.endsWith(`.${domaine}`);
 }
+
+export const TROP_COMPLEXE = "page trop complexe";
+
+/**
+ * Les liens dont l'extraction se servira : un courriel, un médiateur, le suivi
+ * d'une commande, une résiliation, l'espace client. Les milliers d'autres ont
+ * fini leur rôle dès que la suite de la visite est choisie.
+ */
+const utile = (l: Lien): boolean => /^mailto:/i.test(l.href) || /mediat|conso|litige/i.test(`${l.url} ${l.texte}`) || / (suiv|resili|mon|mes|espace)/.test(mots(l.texte));
 
 const MAX_PAR_TYPE: Partial<Record<TypeDocument, number>> = { CGV: 3, CONTACT: 3, MENTIONS_LEGALES: 1, RETOURS: 2, AIDE: 2, AUTRE: 1, PAIEMENT: 1 };
 
@@ -243,13 +254,14 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
   const vues = new Set<string>([accueil.url]);
   const empreintes = new Map<string, string>();
   const parType = new Map<TypeDocument, number>();
+  let complexes = 0;
 
   const proposer = (page: PageHtml, profondeur: number) => {
     if (profondeur > p.profondeur) return;
     for (const l of page.liens) {
       if (!l.url || !memeSite(domaine, l.url) || l.rel.includes("nofollow") && l.region === "contenu") continue;
       const c = classer(l);
-      const url = l.url.replace(/^http:/, accueil!.url.startsWith("https:") ? "https:" : "http:");
+      const url = l.url.replace(/^http:/, v.https ? "https:" : "http:");
       if (!c || vues.has(url)) continue;
       vues.add(url);
       // Le pied de page est l'endroit où un site range ses obligations. Ce qui
@@ -276,8 +288,13 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
       v.documents.push({ ...commun, format: "pdf", titre: lu?.pages[0]?.split("\n").map((l) => l.trim()).find((l) => l.length > 8)?.slice(0, 150) ?? null, page: null, pages: lu?.pages ?? [], empreinte, inchange: false, lisible: lu !== null, motif: "motif" in t ? t.motif : null });
       return;
     }
-    const page = analyserPage(decoder(r), r.url);
-    const texte = texteDe(page.racine);
+    const lue = borner(() => { const page = analyserPage(decoder(r), r.url); return { page, texte: texteDe(page.racine), retenu: retenir(page, utile) }; });
+    if (!lue) {
+      complexes++;
+      v.documents.push({ ...commun, format: "html", titre: null, page: null, pages: [], empreinte: createHash("sha256").update(r.corps).digest("hex"), inchange: false, lisible: false, motif: TROP_COMPLEXE });
+      return;
+    }
+    const { page, texte, retenu } = lue;
     // L'empreinte porte sur le texte visible : un jeton ou une date de génération
     // cachés dans le code ne font pas une nouvelle version.
     const empreinte = createHash("sha256").update(texte).digest("hex");
@@ -285,19 +302,23 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
     empreintes.set(empreinte, r.url);
     // Une page courte n'est pas une page vide : un courriel et un téléphone
     // tiennent en deux lignes, un formulaire de contact en trois mots.
-    const vide = texte.length < 200 && !PARLANT.test(texte) && !formulaireDeContact(page.racine);
+    const vide = texte.length < 200 && !PARLANT.test(texte) && !retenu.formulaire;
     v.documents.push({
-      ...commun, format: "html", titre: page.h1[0]?.slice(0, 150) ?? page.titres[0]?.slice(0, 150) ?? null, page, pages: [], empreinte, inchange: connu?.empreinte === empreinte,
+      ...commun, format: "html", titre: page.h1[0]?.slice(0, 150) ?? page.titres[0]?.slice(0, 150) ?? null, page: retenu, pages: [], empreinte, inchange: connu?.empreinte === empreinte,
       lisible: !vide, motif: vide ? "page vide sans JavaScript" : null,
     });
     proposer(page, profondeur + 1);
   };
   await ranger(accueil, accueil.url, "ACCUEIL", 0);
+  // Lu : le reste de la visite n'a pas à garder ses mégaoctets.
+  accueil = null;
   // Accueil inchangé : ses liens ne sont plus sous nos yeux, mais les documents
   // déjà connus valent toujours une vérification.
   for (const [url, c] of connus) if (!vues.has(url) && memeSite(domaine, url) && c.type !== "ACCUEIL") { vues.add(url); file.push({ url, type: c.type, score: 97, profondeur: 1 }); }
 
-  while (v.documents.length < p.maxDocuments && file.length > 0) {
+  // Deux pages démesurées, et l'on s'en va : elles arrêtent tout le robot le
+  // temps de les abandonner.
+  while (complexes < 2 && v.documents.length < p.maxDocuments && file.length > 0) {
     file.sort((a, b) => b.score - a.score || a.url.localeCompare(b.url));
     const s = file.shift()!;
     if ((parType.get(s.type) ?? 0) >= (MAX_PAR_TYPE[s.type] ?? 2)) continue;

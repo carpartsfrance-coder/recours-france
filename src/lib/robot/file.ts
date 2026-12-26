@@ -100,8 +100,10 @@ export async function prendre(client: PrismaClient, n: number): Promise<{ domain
 }
 
 export async function connusDe(client: PrismaClient, domaine: string): Promise<Map<string, Connu>> {
-  const d = await client.documentPublic.findMany({ where: { domaine, remplaceLe: null }, select: { url: true, etag: true, modifieLeHttp: true, empreinte: true, type: true } });
-  return new Map(d.map((x) => [x.url, { etag: x.etag, modifieLe: x.modifieLeHttp, empreinte: x.empreinte, type: x.type }]));
+  const d = await client.documentPublic.findMany({ where: { domaine, remplaceLe: null }, select: { url: true, etag: true, modifieLeHttp: true, empreinte: true, type: true, lisible: true } });
+  // Une page que l'on n'a pas su lire se redemande en entier : la sauter parce
+  // qu'elle n'a pas changé la ferait passer pour lue.
+  return new Map(d.map((x) => [x.url, { etag: x.lisible ? x.etag : null, modifieLe: x.lisible ? x.modifieLeHttp : null, empreinte: x.empreinte, type: x.type }]));
 }
 
 /** Une visite complète : lire, extraire, garder. */
