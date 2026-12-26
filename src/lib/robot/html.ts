@@ -256,6 +256,28 @@ export function estNoindex(page: PageHtml, enteteRobots: string | null): boolean
   return directives.some((d) => /\b(noindex|none)\b/.test(d));
 }
 
+const AUTRE_USAGE = /search|recherche|newsletter|login|connexion|panier|cart/i;
+const SUJET = /livraison|commande|colis|retour|rembours|garantie|factur|paiement|r[ée]clamation|montage|d[ée]faut|panne|sav\b|apr[èe]s[- ]vente|r[ée]sili|contrat|rendez-vous/i;
+
+/**
+ * Le formulaire par lequel on écrit au professionnel.
+ *
+ * Une zone de texte le trahit presque toujours. D'autres sites demandent d'abord
+ * le sujet, et n'ouvrent la zone de texte qu'à l'étape suivante : une liste de
+ * sujets de réclamation suffit alors. La recherche, le panier, la connexion et
+ * la lettre d'information n'en sont pas.
+ */
+export function formulaireDeContact(racine: Noeud): Element | null {
+  for (const f of parcourir(racine)) {
+    if (f.tagName !== "form") continue;
+    if (AUTRE_USAGE.test(`${attribut(f, "id") ?? ""} ${attribut(f, "class") ?? ""} ${attribut(f, "action") ?? ""}`)) continue;
+    const champs = [...parcourir(f)];
+    if (champs.some((e) => e.tagName === "input" && attribut(e, "type") === "password")) continue;
+    if (champs.some((e) => e.tagName === "textarea") || champs.filter((e) => e.tagName === "option" && SUJET.test(texteDe(e))).length >= 2) return f;
+  }
+  return null;
+}
+
 export type Bloc = { texte: string; titre: boolean; puce: boolean; pied: boolean };
 
 const TITRES = new Set(["h1", "h2", "h3", "h4", "h5", "h6"]);

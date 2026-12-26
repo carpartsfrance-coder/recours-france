@@ -14,7 +14,7 @@ import { ajouterJours, jourValide, lireDateFr, type Jour } from "../dates";
 import { offreDominante } from "../parcours/offres";
 import type { MotifTunnel, ServiceConstate } from "../parcours/parcours";
 import { sirenPlausible } from "../referentiels/siren";
-import { attribut, parcourir, texteDe, type Element } from "./html";
+import { attribut, formulaireDeContact, parcourir, texteDe, type Element } from "./html";
 import { phrases, sectionsDe, texteSection, type Section } from "./sections";
 import { memeSite, type DocumentLu, type Visite } from "./visite";
 
@@ -326,24 +326,19 @@ function adressePostale(s: Section, i: number): Pick<CanalExtrait, "type" | "val
 }
 
 function formulaireDe(racine: Element, sections: Section[]): { champs: string[]; sujets: string[]; pieces: string[]; piecesJointes: string | null } | null {
-  for (const f of parcourir(racine)) {
-    if (f.tagName !== "form") continue;
-    const elements = [...parcourir(f)];
-    const nomme = plat(`${attribut(f, "id") ?? ""} ${attribut(f, "class") ?? ""} ${attribut(f, "action") ?? ""}`);
-    if (/search|recherche|newsletter|login|connexion|panier|cart/.test(nomme) || elements.some((e) => e.tagName === "input" && attribut(e, "type") === "password")) continue;
-    if (!elements.some((e) => e.tagName === "textarea")) continue;
-    const champs = elements.filter((e) => e.tagName === "label").map((e) => extrait(texteDe(e)).replace(/\s*[*:]+\s*$/, "").slice(0, 60)).filter(Boolean).slice(0, 14);
-    const sujets = elements.filter((e) => e.tagName === "option").map((e) => extrait(texteDe(e)).slice(0, 60)).filter((x) => x.length > 2).slice(0, 25);
-    const fichier = elements.find((e) => e.tagName === "input" && attribut(e, "type") === "file");
-    const texte = texteDe(f);
-    const taille = texte.match(/(\d{1,3})\s?(mo|mb)\b/i)?.[1];
-    const formats = [...new Set(`${attribut(fichier ?? f, "accept") ?? ""} ${texte}`.toLowerCase().match(/\b(pdf|jpe?g|png|heic|docx?)\b/g) ?? [])].map((x) => x.replace("jpeg", "jpg").toUpperCase());
-    return {
-      champs, sujets, pieces: piecesDemandees([...champs, texte, ...sections.filter((s) => etapesDe(s).length || /avant|preparer|munissez/.test(plat(s.titre))).map(texteSection)].join("\n")),
-      piecesJointes: fichier ? [[...new Set(formats)].join(", "), taille ? `${taille} Mo au plus` : ""].filter(Boolean).join(", ") || "fichiers acceptés" : null,
-    };
-  }
-  return null;
+  const f = formulaireDeContact(racine);
+  if (!f) return null;
+  const elements = [...parcourir(f)];
+  const champs = elements.filter((e) => e.tagName === "label").map((e) => extrait(texteDe(e)).replace(/\s*[*:]+\s*$/, "").slice(0, 60)).filter(Boolean).slice(0, 14);
+  const sujets = elements.filter((e) => e.tagName === "option").map((e) => extrait(texteDe(e)).slice(0, 60)).filter((x) => x.length > 2).slice(0, 25);
+  const fichier = elements.find((e) => e.tagName === "input" && attribut(e, "type") === "file");
+  const texte = texteDe(f);
+  const taille = texte.match(/(\d{1,3})\s?(mo|mb)\b/i)?.[1];
+  const formats = [...new Set(`${attribut(fichier ?? f, "accept") ?? ""} ${texte}`.toLowerCase().match(/\b(pdf|jpe?g|png|heic|docx?)\b/g) ?? [])].map((x) => x.replace("jpeg", "jpg").toUpperCase());
+  return {
+    champs, sujets, pieces: piecesDemandees([...champs, texte, ...sections.filter((s) => etapesDe(s).length || /avant|preparer|munissez/.test(plat(s.titre))).map(texteSection)].join("\n")),
+    piecesJointes: fichier ? [[...new Set(formats)].join(", "), taille ? `${taille} Mo au plus` : ""].filter(Boolean).join(", ") || "fichiers acceptés" : null,
+  };
 }
 
 // ── Les règles annoncées ─────────────────────────────────────────────────────

@@ -123,8 +123,14 @@ describe("à qui écrire", () => {
   });
 
   test("un formulaire de recherche ou de connexion n’est pas un contact", () => {
-    const e = lire(doc("CONTACT", page("Contact", `<form class="search"><textarea></textarea></form><form><textarea></textarea><input type="password"></form>`)));
+    const e = lire(doc("CONTACT", page("Contact", `<form class="search"><textarea></textarea></form><form><textarea></textarea><input type="password"></form><form><select><option>205</option><option>225</option></select></form>`)));
     assert.deepEqual(e.canaux.filter((c) => c.type === "FORMULAIRE"), []);
+  });
+
+  test("un formulaire qui demande d’abord le sujet est un contact", () => {
+    const e = lire(doc("CONTACT", page("Contact", `<form action="/etape-2"><label>Votre demande <select><option>Ma livraison</option><option>Un retour ou un remboursement</option></select></label><label>Numéro de commande <input></label></form>`)));
+    const [f] = e.canaux.filter((c) => c.type === "FORMULAIRE");
+    assert.deepEqual(f.justificatifs, ["le numéro de commande"]);
   });
 });
 

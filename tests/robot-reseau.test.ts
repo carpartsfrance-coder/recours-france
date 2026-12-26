@@ -172,6 +172,7 @@ describe("visites", () => {
     "boucle.fr": { "/": { statut: 302, entetes: { location: "/a" } }, "/a": { statut: 302, entetes: { location: "/" } } },
     "geant.fr": { "/": page("Accueil", texte, `<a href="/cgv">CGV</a><a href="/mentions-legales">Mentions légales</a>`), "/cgv": { entetes: { "content-encoding": "gzip" }, corps: gzipSync(Buffer.alloc(60_000_000, 0x20)), type: "text/html" }, "/mentions-legales": legales },
     "script.fr": { "/": `<html><head><title>Boutique</title></head><body><div id="app"></div><script>rendre()</script></body></html>` },
+    "formulaire.fr": { "/": page("Accueil", texte, `<a href="/contact">Contact</a>`), "/contact": page("Contact", `<form method="post"><label>Message <textarea></textarea></label><button>Envoyer</button></form>`) },
     "coupe.fr": { "/": (_q, r) => { r.writeHead(200, { "content-type": "text/html", "content-length": "5000" }); r.write("<html>"); setTimeout(() => r.destroy(), 20); } },
     "lourd.fr": {
       "/": page("Accueil", texte, Array.from({ length: 30 }, (_, i) => `<a href="/aide/livraison-${i}">Livraison ${i}</a><a href="/retours-${i}">Retours ${i}</a><a href="/garantie-${i}">Garantie ${i}</a><a href="/mediation-${i}">Médiation ${i}</a><a href="/resilier-${i}">Résilier ${i}</a><a href="/contact-${i}">Contact ${i}</a><a href="/cgv-${i}">CGV ${i}</a>`).join("")),
@@ -266,6 +267,11 @@ describe("visites", () => {
   test("une page construite par JavaScript est signalée vide, pas devinée", async () => {
     const v = await lire("script.fr");
     assert.deepEqual([v.documents[0].lisible, v.documents[0].motif], [false, "page vide sans JavaScript"]);
+  });
+
+  test("une page réduite à un formulaire de contact n’est pas une page vide", async () => {
+    const v = await lire("formulaire.fr");
+    assert.deepEqual(v.documents.map((d) => [d.type, d.lisible]), [["ACCUEIL", true], ["CONTACT", true]]);
   });
 
   test("connexion coupée, nom inexistant : injoignable", async () => {

@@ -236,16 +236,18 @@ const SIGNIFICATIVES = /dénomination|siège|dissolution|fusion|liquidation amia
 function composerChronologie(d: DonneesEntreprise, annonces: DonneesEntreprise["annonces"], anciens: DonneesEntreprise["anciensEvenements"], e: DonneesEntreprise["e"], successions: ContenuEntreprise["successions"], actes: ActeRne[]): Etape[] {
   const etapes: Etape[] = [];
   for (const a of annonces) {
-    // Les dépôts de comptes se lisent avec les comptes, année par année.
-    if (a.famille === "dpc" || (a.famille === "collective" && !(a.contenu as ContenuAnnonce).jugement)) continue;
     const c = a.contenu as ContenuAnnonce;
+    // Les dépôts de comptes se lisent avec les comptes, année par année. Celui
+    // dont l'annonce tait l'exercice n'y a pas sa place : il se lit ici.
+    if ((a.famille === "dpc" && c.depot) || (a.famille === "collective" && !c.jugement)) continue;
     const publieeLe = versJour(a.datePublication)!;
     const vente = successions.find((s) => s.preuve.texte === preuveBodacc(a.id, null, null).texte);
     const texte = vente
       ? `${vente.sens === "cede" ? "Vendu à" : "Racheté à"} ${nommer(vente.societe, "une autre société")}${vente.objet ? ` : ${vente.objet}` : ""}`
       : a.famille === "modification" ? (c.texte ? maj(c.texte) : null)
       : a.famille === "vente" ? [c.vente?.enseigne, c.vente?.commune ? communeEnTitre(c.vente.commune) : null].filter(Boolean).join(", ") || null
-      : a.famille === "collective" ? a.tribunal : null;
+      : a.famille === "collective" ? a.tribunal
+      : a.famille === "dpc" ? "Exercice non précisé par l’annonce" : null;
     etapes.push({
       le: versJour(a.dateEffet) ?? c.jugement?.date ?? publieeLe, famille: a.famille, titre: a.famille === "collective" ? maj(c.jugement!.nature) : (LIBELLES_FAMILLE_BODACC[a.famille] ?? c.titre), texte,
       preuve: preuveBodacc(a.id, a.url, publieeLe), significative: JURIDIQUE.has(a.famille) || (a.famille === "modification" && SIGNIFICATIVES.test(c.texte ?? "")),

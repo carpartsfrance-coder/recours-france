@@ -347,7 +347,14 @@ test("une fiche se relit au premier jour où elle change toute seule", () => {
 });
 
 test("annonces : un dépôt se lit avec les comptes, un détail nominatif n’est jamais recopié", () => {
-  const c = E(fiche({ annonces: [annonce("C-20260121-801", "dpc", "2026-06-28"), annonce("B-20250101-5", "modification", "2025-01-02", { texte: "changement de dénomination" }), annonce("A-20240101-7", "creation", "2024-01-02")] }));
+  const depot = annonce("C-20260121-801", "dpc", "2026-06-28", { depot: { cloture: "2025-12-31", confidentialite: "INCONNUE", mention: null, perimetres: ["SOCIAL"] } });
+  const c = E(fiche({ annonces: [depot, annonce("B-20250101-5", "modification", "2025-01-02", { texte: "changement de dénomination" }), annonce("A-20240101-7", "creation", "2024-01-02")] }));
   assert.deepEqual(c.chronologie.map((x) => x.famille), ["modification", "creation", "sirene"]);
   assert.equal(c.chronologie[0].texte, "Changement de dénomination");
+});
+
+test("annonces : un dépôt dont l’exercice n’est pas dit se montre quand même, sans rien deviner", () => {
+  const c = E(fiche({ annonces: [annonce("C-20260121-801", "dpc", "2026-06-28")] }));
+  assert.deepEqual(c.chronologie.slice(0, 1).map((x) => [x.le, x.titre, x.texte, x.preuve?.le]), [["2026-06-28", "Dépôt des comptes annuels", "Exercice non précisé par l’annonce", "2026-06-28"]]);
+  assert.equal(c.finances, null);
 });

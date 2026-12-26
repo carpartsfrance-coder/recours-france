@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { normaliserDomaine } from "../boutiques";
-import { analyserPage, sansSession, texteDe, type Lien, type PageHtml } from "./html";
+import { analyserPage, formulaireDeContact, sansSession, texteDe, type Lien, type PageHtml } from "./html";
 import { lirePdf } from "./pdf";
 import { DestinationInterdite, recuperer, ReponseExcessive, RESEAU_PUBLIC, type Reseau, type ReponseHttp } from "./reseau";
 import { AGENT, reglesDepuis, type Regles } from "./robots-txt";
@@ -284,8 +284,8 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
     if (type !== "ACCUEIL" && empreintes.has(empreinte)) return;
     empreintes.set(empreinte, r.url);
     // Une page courte n'est pas une page vide : un courriel et un téléphone
-    // tiennent en deux lignes.
-    const vide = texte.length < 200 && !PARLANT.test(texte);
+    // tiennent en deux lignes, un formulaire de contact en trois mots.
+    const vide = texte.length < 200 && !PARLANT.test(texte) && !formulaireDeContact(page.racine);
     v.documents.push({
       ...commun, format: "html", titre: page.h1[0]?.slice(0, 150) ?? page.titres[0]?.slice(0, 150) ?? null, page, pages: [], empreinte, inchange: connu?.empreinte === empreinte,
       lisible: !vide, motif: vide ? "page vide sans JavaScript" : null,
