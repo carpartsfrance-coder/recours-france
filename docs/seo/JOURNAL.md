@@ -83,6 +83,11 @@ référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Les fiches retirées s'effacent du cache avant toutes les autres | elles pouvaient attendre derrière un million de pages |
 | 26 déc. | Une publication annulée ne se refait pas toute seule la nuit suivante | l'annulation n'aurait tenu qu'un jour |
 | 26 déc. | Les essais ignorent les réglages du fichier `.env` | un réglage de l'ordinateur faisait échouer la démonstration |
+| 26 déc. | Une visite de site attend son tour en base, elle n'est jamais jetée ; un seul PDF ouvert à la fois | à trente sites à la fois, une visite sur douze était perdue |
+| 26 déc. | Un contact à moins de quarante jours de sa péremption passe devant les sites jamais lus | il disparaissait de la fiche avant d'avoir été relu |
+| 26 déc. | Le robot oublie chaque page sitôt lue, et abandonne celles de plus de 150 000 éléments ou de huit secondes de calcul | une page piégée l'occupait cent secondes, ou prenait toute la mémoire |
+| 26 déc. | Une étape qui a tué la nuit passe en dernier la fois suivante | sans cela, plus aucune fiche n'aurait été publiée |
+| 26 déc. | La nuit, le robot, les imports et le site se mesurent dans une vraie machine de 512 Mo et un demi-processeur | c'est celle de l'hébergeur ; les chiffres d'un ordinateur de bureau ne prouvent rien |
 
 ## Ce qui a été vérifié
 

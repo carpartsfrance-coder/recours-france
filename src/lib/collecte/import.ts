@@ -88,13 +88,15 @@ export type Controles = {
  * Repère les clés déjà vues.
  *
  * Un numéro à neuf chiffres tient sur un bit : treize millions de SIREN n'en
- * demandent guère plus de cent mégaoctets. Les autres clés sont gardées telles
- * quelles ; dans un fichier trié, deux doublons se suivent et l'on n'a rien à
- * garder.
+ * demandent guère plus de cent mégaoctets. Les autres clés sont réduites à une
+ * empreinte de huit octets, sans quoi une année d'annonces légales prendrait à
+ * elle seule toute la mémoire d'une petite machine. Dans un fichier trié, deux
+ * doublons se suivent et l'on n'a rien à garder.
  */
-class DejaVu {
+export class DejaVu {
   private pages = new Map<number, Uint8Array>();
-  private autres = new Set<string>();
+  private autres = new Float64Array(1 << 12);
+  private gardees = 0;
   private toutNote = true;
   private precedente = "";
   private croissant = true;
@@ -108,14 +110,35 @@ class DejaVu {
     if (!suite) this.croissant = false;
     if (/^\d{9}$/.test(cle)) return this.bit(Number(cle));
     if (suite) {
-      if (this.toutNote && this.autres.size < 200_000) this.autres.add(cle);
-      else { this.toutNote = false; this.autres.clear(); }
+      if (this.toutNote && this.gardees < 200_000) this.noter(cle);
+      else if (this.toutNote) { this.toutNote = false; this.autres = new Float64Array(1); }
       return false;
     }
-    if (!this.toutNote || this.autres.size >= 4_000_000) { this.mesurable = false; return false; }
-    if (this.autres.has(cle)) return true;
-    this.autres.add(cle);
+    if (!this.toutNote || this.gardees >= 12_000_000) { this.mesurable = false; return false; }
+    return this.noter(cle);
+  }
+
+  /** Vrai si l'empreinte était déjà là. Parmi quatre millions de clés, une chance sur mille d'en confondre deux. */
+  private noter(cle: string): boolean {
+    if (this.gardees * 10 > this.autres.length * 7) {
+      const avant = this.autres;
+      this.autres = new Float64Array(avant.length * 2);
+      for (const e of avant) if (e) this.autres[this.place(e)] = e;
+    }
+    const e = empreinte53(cle);
+    const i = this.place(e);
+    if (this.autres[i]) return true;
+    this.autres[i] = e;
+    this.gardees++;
     return false;
+  }
+
+  /** La case de cette empreinte, ou la première libre après la sienne. */
+  private place(e: number): number {
+    const n = this.autres.length;
+    let i = e % n;
+    while (this.autres[i] && this.autres[i] !== e) i = (i + 1) % n;
+    return i;
   }
 
   private bit(n: number): boolean {
@@ -126,6 +149,15 @@ class DejaVu {
     bits[octet] |= masque;
     return deja;
   }
+}
+
+/** Cinquante-trois bits, jamais nuls : ce qu'un nombre JavaScript garde exactement. */
+function empreinte53(s: string): number {
+  let a = 0xdeadbeef, b = 0x41c6ce57;
+  for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x9e3779b1); b = Math.imul(b ^ c, 0x5f356495); }
+  a = Math.imul(a ^ (a >>> 16), 0x85ebca6b) ^ Math.imul(b ^ (b >>> 13), 0xc2b2ae35);
+  b = Math.imul(b ^ (b >>> 16), 0x85ebca6b) ^ Math.imul(a ^ (a >>> 13), 0xc2b2ae35);
+  return 4_294_967_296 * (b & 0x1fffff) + (a >>> 0) || 1;
 }
 
 async function controler<L>(c: Connecteur<L>, chemin: string, surProgression?: OptionsImport["surProgression"]): Promise<Controles> {

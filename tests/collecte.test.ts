@@ -13,7 +13,7 @@ import { gzipSync } from "node:zlib";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 import { avecVerrou, VerrouPerdu, VerrouPris } from "../src/lib/collecte/verrou";
-import { ImportRefuse, importer, rejouerErreurs, type Connecteur, type Controles } from "../src/lib/collecte/import";
+import { DejaVu, ImportRefuse, importer, rejouerErreurs, type Connecteur, type Controles } from "../src/lib/collecte/import";
 import { delaiDemande, telecharger, TelechargementRefuse } from "../src/lib/collecte/telecharger";
 import { etablissements, etablissementsJour, successions, uniteLegales, uniteLegalesJour, departementDe } from "../src/lib/connecteurs/sirene";
 import { aplatir, nouveautesSirene } from "../src/lib/connecteurs/sirene-api";
@@ -87,6 +87,18 @@ describe("import", () => {
     writeFileSync(fichier(), "");
     await assert.rejects(importer(base.prisma, uniteLegales, path.join(d, `f${compteur}.csv`)), ImportRefuse);
     assert.equal(await base.prisma.entreprise.count(), avant, "le catalogue est resté intact");
+  });
+
+  test("les doublons se comptent juste, même dans un gros fichier en désordre", () => {
+    const vus = (cles: string[]) => { const d = new DejaVu(); return [cles.filter((c) => d.vu(c)).length, d.mesurable]; };
+    const melanger = (n: number, cle: (i: number) => string) => Array.from({ length: n }, (_, i) => cle((i * 7919) % n));
+    const annonces = melanger(300_000, (i) => `A2026${String(i).padStart(6, "0")}`);
+    assert.deepEqual(vus(annonces), [0, true]);
+    assert.deepEqual(vus([...annonces, annonces[12], "A2026", annonces[299_999]]), [2, true]);
+    const sirens = melanger(50_000, (i) => String(100_000_000 + i * 8_999));
+    assert.deepEqual(vus([...sirens, sirens[40_000]]), [1, true]);
+    // Trié puis soudain en désordre, au-delà de ce qui est gardé : on le dit, plutôt que d'annoncer zéro.
+    assert.deepEqual(vus([...[...annonces].sort(), "A2026000001"]), [0, false]);
   });
 
   test("un SIREN amputé de ses zéros est rejeté, jamais complété", async () => {
