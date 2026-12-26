@@ -12,6 +12,7 @@ import type { OrigineRetrait, PorteeRetrait, Prisma, PrismaClient, TypeSujet } f
 import { adressePostale } from "../format";
 import { citantes } from "../publication/anneau";
 import { noterPurge } from "../publication/versions";
+import { fichesNommant } from "./nommantes";
 
 export type Client = PrismaClient | Prisma.TransactionClient;
 
@@ -117,19 +118,21 @@ export const masqueDuContact = (type: string): string => (type === "EMAIL" ? "em
 
 /**
  * Les fiches qui nomment une société : ses boutiques, celles qui lui ont vendu
- * ou acheté une activité, ses homonymes, son second numéro. Elles passent en
- * tête de file ; rend leurs adresses.
+ * ou acheté une activité ou un site, ses homonymes, son second numéro. Elles
+ * passent en tête de file ; rend leurs adresses.
  */
 async function toucherCitantes(client: Client, siren: string, raison: string): Promise<string[]> {
-  const [boutiques, relations, homonymes, doubles] = await Promise.all([
-    client.boutique.findMany({ where: { entreprise: { siren } }, select: { domaine: true } }),
+  const [nommantes, relations, homonymes, doubles] = await Promise.all([
+    fichesNommant(client, [siren]),
+    // Sans regarder le rôle ni l'état : pour un retrait, mieux vaut une page refaite de trop.
     client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: siren }, { deType: "ENTREPRISE", deCle: siren }] }, select: { deType: true, deCle: true, versCle: true } }),
     client.$queryRawUnsafe<{ siren: string }[]>(
       `SELECT h.siren FROM "Entreprise" e JOIN "Entreprise" h ON h.denomination = e.denomination AND h.siren <> e.siren LEFT JOIN "FichePublique" f ON f.type = 'ENTREPRISE' AND f.cle = h.siren WHERE e.siren = $1 ORDER BY f.cle IS NULL, h.siren LIMIT 200`, siren),
     client.fait.findMany({ where: { champ: "numero_double", sourceRef: siren, remplaceLe: null }, select: { sujetCle: true } }),
   ]);
-  const domaines = new Set([...boutiques.map((b) => b.domaine), ...relations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
-  const sirens = new Set([...relations.flatMap((r) => (r.deType === "ENTREPRISE" ? [r.deCle, r.versCle] : [])), ...homonymes.map((h) => h.siren), ...doubles.map((x) => x.sujetCle)]);
+  const cles = (type: string) => nommantes.filter((n) => n.type === type).map((n) => n.cle);
+  const domaines = new Set([...cles("BOUTIQUE"), ...relations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
+  const sirens = new Set([...cles("ENTREPRISE"), ...relations.flatMap((r) => (r.deType === "ENTREPRISE" ? [r.deCle, r.versCle] : [])), ...homonymes.map((h) => h.siren), ...doubles.map((x) => x.sujetCle)]);
   sirens.delete(siren);
   const [liees, societes] = await Promise.all([
     client.boutique.findMany({ where: { domaine: { in: [...domaines] } }, select: { domaine: true, slug: true } }),

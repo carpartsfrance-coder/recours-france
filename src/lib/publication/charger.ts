@@ -77,9 +77,10 @@ export type DonneesBoutique = {
   designations: Designation[];
   conditions: VersionCgv[];
   faits: Fait[];
-  corrections: Fait[];
   enControle: EnControle[];
   rappels: RappelProduit[];
+  /** Ventes d'activité publiées entre deux sociétés passées par ce site. */
+  cessions: { de: string; a: string; le: Date | null; annonce: string; url: string | null; publieeLe: Date | null }[];
   procedures: ProcedureCollective[];
   dossiers: DossierBrut[];
   societes: Map<string, SocieteCitee>;
@@ -111,11 +112,15 @@ export async function sourcesLe(client: Client): Promise<SourcesLe> {
 async function societesCitees(client: Client, sirens: Iterable<string>): Promise<Map<string, SocieteCitee>> {
   const liste = [...new Set(sirens)].filter((s) => /^\d{9}$/.test(s));
   if (liste.length === 0) return new Map();
-  const [lignes, retraits] = await Promise.all([
+  const [lignes, retraits, corrections] = await Promise.all([
     client.entreprise.findMany({ where: { siren: { in: liste } }, select: { siren: true, denomination: true, enseigne: true, slug: true, commune: true, etatAdministratif: true, dateCessation: true, categorieJuridique: true, sireneTraiteLe: true, syncSirene: true } }),
     restrictions(client, "ENTREPRISE", liste),
+    // Une erreur corrigée sur la fiche d'une société l'est aussi partout où on la cite.
+    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: liste }, champ: { in: ["denomination", "enseigne", "etatAdministratif", "dateCessation"] }, source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE", etat: { not: "RETIRE" }, remplaceLe: null } }),
   ]);
-  const connues = new Map<string, SocieteCitee>(lignes.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: retraits.get(l.siren)?.champs.has("enseigne") ? null : l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", cesseeLe: l.dateCessation, categorieJuridique: l.categorieJuridique, vueLe: l.sireneTraiteLe ?? l.syncSirene, retiree: retraits.get(l.siren)?.fiche ?? false }]));
+  const correctionsPar = regrouper(corrections, (c) => c.sujetCle);
+  const corrigees = lignes.map((l) => ({ ...l, ...Object.fromEntries((correctionsPar.get(l.siren) ?? []).map((c) => [c.champ, c.champ === "dateCessation" ? new Date(String(c.valeur)) : c.valeur])) }));
+  const connues = new Map<string, SocieteCitee>(corrigees.map((l) => [l.siren, { siren: l.siren, denomination: l.denomination, enseigne: retraits.get(l.siren)?.champs.has("enseigne") ? null : l.enseigne, slug: l.slug, commune: l.commune, active: l.etatAdministratif === "ACTIVE", cesseeLe: l.dateCessation, categorieJuridique: l.categorieJuridique, vueLe: l.sireneTraiteLe ?? l.syncSirene, retiree: retraits.get(l.siren)?.fiche ?? false }]));
   // Une opposition efface aussi la ligne : sans cette entrée, la société
   // passerait pour inconnue et son numéro resterait affiché chez les autres.
   for (const [siren, r] of retraits) if (r.fiche && !connues.has(siren)) connues.set(siren, { siren, denomination: "", enseigne: null, slug: "", commune: null, active: false, cesseeLe: null, categorieJuridique: null, vueLe: null, retiree: true });
@@ -296,6 +301,14 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   }));
 }
 
+/** La vente publiée au BODACC qui explique qu'un site ait changé de mains. */
+async function cessionsEntre(client: Client, sirens: string[]): Promise<DonneesBoutique["cessions"]> {
+  const ventes = await client.relationActeur.findMany({ where: { deType: "ENTREPRISE", deCle: { in: sirens }, role: "SUCCESSEUR", versType: "ENTREPRISE", versCle: { in: sirens }, etat: "CONFIRMEE", source: "BODACC" } });
+  if (ventes.length === 0) return [];
+  const annonces = new Map((await client.annonceLegale.findMany({ where: { id: { in: ventes.map((v) => v.sourceRef) } }, select: { id: true, datePublication: true } })).map((a) => [a.id, a.datePublication]));
+  return ventes.map((v) => ({ de: v.versCle, a: v.deCle, le: v.du, annonce: v.sourceRef, url: v.urlSource, publieeLe: annonces.get(v.sourceRef) ?? null }));
+}
+
 export async function chargerBoutiques(client: Client, domaines: string[]): Promise<Map<string, DonneesBoutique>> {
   const lignes = await client.boutique.findMany({ where: { domaine: { in: [...new Set(domaines)] } }, include: { entreprise: { include: { mediateur: true } } } });
   if (lignes.length === 0) return new Map();
@@ -312,9 +325,10 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),
   ]);
   const sirens = [...new Set([...relations.map((r) => r.versCle), ...lignes.flatMap((l) => (l.entreprise ? [l.entreprise.siren] : []))])];
-  const [societes, limitesDesSocietes, procedures, rappels, dates] = await Promise.all([
+  const [societes, limitesDesSocietes, cessions, procedures, rappels, dates] = await Promise.all([
     societesCitees(client, sirens),
     restrictions(client, "ENTREPRISE", sirens),
+    relations.some((r) => r.au) ? cessionsEntre(client, sirens) : [],
     sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
     rappelsDe(client, "DOMAINE", cles),
     sourcesLe(client),
@@ -326,7 +340,6 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
   const faitsPar = regrouper(faits, (f) => f.sujetCle);
   const dossiersPar = regrouper(dossiers, (d) => d.boutiqueId ?? "");
   const compte = new Map(comptes.map((c) => [c.boutiqueId, c._count._all]));
-  const estCorrection = (f: Fait) => f.source === "RECOURS_FRANCE" && f.sourceRef === "correction" && f.controle === "VALIDE";
 
   return new Map(lignes.map((b) => {
     const siens = new Set([...(relationsPar.get(b.domaine) ?? []).map((r) => r.versCle), ...(b.entreprise ? [b.entreprise.siren] : [])]);
@@ -342,8 +355,8 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
       designations: designationsPar.get(b.domaine) ?? [],
       conditions: conditionsPar.get(b.domaine) ?? [],
       faits: sesFaits.filter((f) => f.sujetType === "DOMAINE" && f.source === "SITE"),
-      corrections: sesFaits.filter(estCorrection),
       enControle: enControle.filter((v) => v.sujetCle === b.domaine),
+      cessions: cessions.filter((c) => siens.has(c.de) && siens.has(c.a)),
       procedures: procedures.filter((p) => siens.has(p.siren)),
       rappels: rappels.get(b.domaine) ?? [],
       dossiers: (dossiersPar.get(b.id) ?? []).filter((d) => !estEssai(d.email)),

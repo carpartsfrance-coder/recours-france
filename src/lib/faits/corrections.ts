@@ -11,6 +11,7 @@ import type { Prisma } from "@prisma/client";
 import { normaliserDomaine } from "../boutiques";
 import { ajouterJours, jourLong, jourValide, lireDateFr, versDate, versJour, type Jour } from "../dates";
 import type { CleFiche } from "../publication/reconstruire";
+import { fichesNommant, toucherNommantes } from "./nommantes";
 import type { Client } from "./retraits";
 import { toucher } from "./retraits";
 import { HUMAIN, ouvrirVerification } from "./verifications";
@@ -62,8 +63,7 @@ export async function poserCorrection(client: Client, o: SaisieCorrectionHumaine
     verifieLe: maintenant, prochaineVerificationLe: versDate(o.revoirLe ?? ajouterJours(versJour(maintenant)!, REEXAMEN_JOURS)), remplaceLe: null,
   };
   await client.fait.upsert({ where: { sujetType_sujetCle_champ_perimetre_source_sourceRef: cle }, create: { ...cle, ...donnees, collecteLe: maintenant }, update: donnees });
-  await toucher(client, "ENTREPRISE", o.siren, "correction humaine", 5);
-  return { fiches: [{ type: "ENTREPRISE", cle: o.siren }], valeur, avant };
+  return { fiches: await refaireAutour(client, o.siren, c.champ, "correction humaine"), valeur, avant };
 }
 
 /** La correction s'efface : la source reprend la main. La ligne reste, avec sa raison. */
@@ -71,8 +71,21 @@ export async function leverCorrection(client: Client, id: string, motif: string,
   const f = await client.fait.findFirst({ where: { id, ...CORRECTION, remplaceLe: null } });
   if (!f) return [];
   await client.fait.update({ where: { id }, data: { remplaceLe: maintenant, controle: "EXPIRE", controleLe: maintenant, controlePar: auteur, motif: motif.slice(0, 500) } });
-  await toucher(client, "ENTREPRISE", f.sujetCle, "correction retirée", 5);
-  return [{ type: "ENTREPRISE", cle: f.sujetCle }];
+  return refaireAutour(client, f.sujetCle, f.champ, "correction retirée");
+}
+
+/** Ce que les autres pages disent d'une société : son nom, et si elle est ouverte. */
+const CITES_AILLEURS = new Set(["denomination", "enseigne", "etatAdministratif", "dateCessation"]);
+/** Une correction se voit aussitôt. Au-delà, les pages d'un grand réseau attendent la nuit. */
+const TOUT_DE_SUITE = 30;
+
+/** Inscrit la fiche et celles qui la nomment ; rend celles à refaire sans attendre. */
+async function refaireAutour(client: Client, siren: string, champ: string, raison: string): Promise<CleFiche[]> {
+  await toucher(client, "ENTREPRISE", siren, raison, 5);
+  const siennes: CleFiche[] = [{ type: "ENTREPRISE", cle: siren }];
+  if (!CITES_AILLEURS.has(champ)) return siennes;
+  await toucherNommantes(client, [siren], raison, { priorite: 5 });
+  return [...siennes, ...(await fichesNommant(client, [siren])).slice(0, TOUT_DE_SUITE)];
 }
 
 export const correctionsDe = (client: Client, siren: string) => client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: siren, ...CORRECTION, remplaceLe: null, controle: "VALIDE" }, orderBy: { champ: "asc" } });

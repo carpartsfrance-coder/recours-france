@@ -11,6 +11,7 @@
  * commerçant individuel ne laisse que son rôle.
  */
 import { createHash } from "node:crypto";
+import { toucherNommantes } from "../faits/nommantes";
 import type { Client } from "../faits/retraits";
 import { ajouterJours, jourValide, lireDateFr, versDate, versJour, type Jour } from "../dates";
 import type { Brut } from "../collecte/fichiers";
@@ -271,6 +272,8 @@ export async function enregistrer(tx: Tx, lignes: Annonce[], lotId: string | nul
   const urgentes = new Set(["collective", "vente", "radiation", "conciliation", "retablissement_professionnel"]);
   const prioritaires = changees.filter((l) => urgentes.has(l.famille) || l.typeAvis === "ANNULATION").flatMap((l) => l.parties.map((p) => p.siren));
   await toucherPlusieurs(tx, "ENTREPRISE", prioritaires, "BODACC : événement", lotId, 10);
+  // La boutique d'une société en liquidation doit le dire le même jour qu'elle.
+  await toucherNommantes(tx, prioritaires, "BODACC : événement chez une société citée", { priorite: 10, lotId });
   await toucherPlusieurs(tx, "ENTREPRISE", sirens, "BODACC : annonce", lotId, 40);
   return { crees, modifies };
 }

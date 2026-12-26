@@ -14,10 +14,10 @@ import { masqueDuContact } from "../faits/retraits";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
-import { canauxMontrables, corriger, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
+import { canauxMontrables, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
-import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, procedurePublique, relaisDe } from "./evenements";
+import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, preuveBodacc, procedurePublique, relaisDe } from "./evenements";
 import { FORME, type ContenuBoutique, type EvenementImportant, type ExploitantBoutique, type FaitCourt, type FicheComposee, type Question, type SourceCitee } from "./types";
 
 const ORDRE = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
@@ -30,7 +30,7 @@ const sansAjouts = (c: ContenuBoutique): ContenuBoutique => ({ ...c, contacts: [
 /** `enrichie` à faux donne la fiche du groupe témoin d'un essai (`essai.ts`). */
 export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie = true): FicheComposee {
   const aujourdhui = versJour(maintenant)!;
-  const b = corriger(d.b, d.corrections, ["nom"]);
+  const { b } = d;
   const domaine = b.domaine;
   const nom = nomAffiche(domaine);
   const masque = (champ: string) => champMasque(d.restrictions, champ);
@@ -64,7 +64,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie 
   const complet: ContenuBoutique = {
     forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: (vendeur?.prouve ? exploitant?.secteur : null) ?? "vente-distance",
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, rappelsAutres, derniereActivite: versJour(b.derniereActivite),
-    evenement: evenement(nom, vendeur, precedents, procedures, versJour(d.societes.get(vendeur?.siren ?? "")?.cesseeLe), aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
+    evenement: evenement(nom, vendeur, precedents, procedures, d.cessions, versJour(d.societes.get(vendeur?.siren ?? "")?.cesseeLe), aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
     cites: [...new Set([vendeur?.siren, ...choix.map((x) => x.siren), ...precedents.map((x) => x.siren)])].filter((x): x is string => Boolean(x)),
     // Quand la page propose déjà plusieurs vendeurs, « une autre société est déclarée » ne dit rien de plus.
     enControle: messagesEnControle(d.enControle.filter((q) => q.champ !== "exploitant" || choix.length === 0)), masques: masquesDe(d.restrictions),
@@ -115,7 +115,7 @@ function depuisRattachement(d: DonneesBoutique, r: { siren: string; source: stri
 }
 const communeDe = (d: DonneesBoutique, siren: string): string | null => { const s = d.societes.get(siren); return s && !s.retiree && s.commune ? communeEnTitre(s.commune) : null; };
 
-function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: ExploitantBoutique[], procedures: ReturnType<typeof procedurePublique>[], cesseeLe: Jour | null, aujourdhui: Jour): EvenementImportant | null {
+function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: ExploitantBoutique[], procedures: ReturnType<typeof procedurePublique>[], cessions: DonneesBoutique["cessions"], cesseeLe: Jour | null, aujourdhui: Jour): EvenementImportant | null {
   if (vendeur?.siren) {
     const grave = evenementImportant({ aujourdhui, nom: nommer(vendeur, "la société"), procedures, active: vendeur.active !== false, cesseeLe, cessions: [], sites: [], rappels: [] });
     if (grave) return { ...grave, texte: `${nommer(vendeur, "La société")} exploite ${nom}. ${grave.texte}` };
@@ -124,9 +124,14 @@ function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: 
   if (vendeur && ancien && ajouterJours(ancien.au!, 3 * 365) >= aujourdhui) {
     const avant = nommer(ancien, "une autre société");
     const apres = nommer(vendeur, "une nouvelle société");
+    // Une vente publiée donne la date exacte. Sans elle, on sait seulement jusqu'à quand le site citait l'ancienne.
+    const vente = cessions.find((v) => v.de === ancien.siren && v.a === vendeur.siren && versJour(v.le) === vendeur.du);
+    const date = vendeur.du && vendeur.du === ancien.au;
     return {
-      cle: "exploitant", titre: "La boutique a changé de vendeur", texte: `${apres} vend sur ${nom}${vendeur.du ? ` depuis le ${jourLong(vendeur.du)}` : ""}. Avant, c’était ${avant}, encore présente le ${jourLong(ancien.au)}.`,
-      consequence: "Votre interlocuteur dépend de la date de votre achat. Le SIREN écrit sur votre facture désigne le bon.", le: vendeur.du ?? ancien.au!, preuve: vendeur.preuve ?? ancien.preuve!,
+      cle: "exploitant", titre: "La boutique a changé de vendeur",
+      texte: `${apres} vend sur ${nom}${vendeur.du ? ` depuis le ${jourLong(vendeur.du)}` : ""}. ${date ? `Avant cette date, c’était ${avant}.` : `Avant, c’était ${avant}, que le site citait encore le ${jourLong(ancien.au)}.`}`,
+      consequence: "Votre interlocuteur dépend de la date de votre achat. Le SIREN écrit sur votre facture désigne le bon.", le: vendeur.du ?? ancien.au!,
+      preuve: vente ? preuveBodacc(vente.annonce, vente.url, versJour(vente.publieeLe)) : vendeur.preuve ?? ancien.preuve!,
       lien: ancien.chemin ? { libelle: `Voir la fiche de ${avant}`, url: ancien.chemin } : null,
     };
   }

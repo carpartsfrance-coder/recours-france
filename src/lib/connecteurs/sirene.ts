@@ -15,6 +15,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { jourValide } from "../dates";
+import { toucherNommantes } from "../faits/nommantes";
 import { lever, retirer } from "../faits/retraits";
 import { slugEntreprise, villeEtrangere } from "../format";
 import type { Brut } from "../collecte/fichiers";
@@ -25,6 +26,8 @@ import { BASCULE_NAF, libelleNaf, rangerActivite, secteurDepuisNaf, type Activit
 import { libelleJuridique } from "../referentiels/natures-juridiques";
 
 const MASQUE = "[ND]";
+/** Pourquoi une boutique, ou le vendeur d'un fonds, passe à la suite d'une autre société. */
+const CITEE = "Sirene : une société citée a changé";
 const vide = (s: string): string | null => (s === "" || s === MASQUE ? null : s);
 const SIREN = /^\d{9}$/;
 
@@ -130,6 +133,7 @@ export const uniteLegales: Connecteur<UniteLegale> = {
     );
     const modifies = [...new Set([...fusionnees, ...changees])];
     await toucherPlusieurs(tx, "ENTREPRISE", [...crees, ...modifies], "Sirene : identité", ctx.lotId, 50, A_DES_FAITS);
+    await toucherNommantes(tx, [...crees, ...modifies], CITEE, { lotId: ctx.lotId });
     return { crees: crees.length, modifies: modifies.length, inchanges: lignes.length - crees.length - modifies.length };
   },
   async finir(client) {
@@ -373,6 +377,7 @@ export const etablissements: Connecteur<EtablissementSirene> = {
     );
     const changees = await ecrireSieges(tx, [...parSociete.values()], ctx);
     await toucherPlusieurs(tx, "ENTREPRISE", [...[...crees, ...modifies].map((s) => s.slice(0, 9)), ...changees], "Sirene : établissements", ctx.lotId, 50, A_DES_FAITS);
+    await toucherNommantes(tx, changees, CITEE, { lotId: ctx.lotId });
     return { crees: crees.length, modifies: modifies.length, inchanges: lignes.length - crees.length - modifies.length, rapproches: connues.length };
   },
 };

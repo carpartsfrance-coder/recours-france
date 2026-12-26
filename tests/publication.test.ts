@@ -199,16 +199,21 @@ test("un rapprochement automatique n’est pas une preuve de vendeur", () => {
 
 test("changement d’exploitant : deux périodes, l’interlocuteur dépend de la date d’achat", () => {
   const nouveau = "001000017";
-  const b = magasin({
-    relations: [relation(DOMAINE, SIREN, { au: j("2026-08-31") }), relation(DOMAINE, nouveau, { du: j("2026-09-01"), collecteLe: j("2026-09-02") })],
-    societes: new Map([[SIREN, societe(SIREN, { denomination: "ATELIER DU PORT" })], [nouveau, societe(nouveau, { denomination: "NOUVEL EXPLOITANT" })]]),
-  });
+  const societes = new Map([[SIREN, societe(SIREN, { denomination: "ATELIER DU PORT" })], [nouveau, societe(nouveau, { denomination: "NOUVEL EXPLOITANT" })]]);
+  const b = magasin({ relations: [relation(DOMAINE, SIREN, { au: j("2026-08-31") }), relation(DOMAINE, nouveau, { du: j("2026-09-01"), collecteLe: j("2026-09-02") })], societes });
   const c = B(b);
   assert.equal(c.vendeur?.nom, "NOUVEL EXPLOITANT");
   assert.deepEqual(c.precedents.map((p) => [p.nom, p.au]), [["ATELIER DU PORT", "2026-08-31"]]);
   assert.equal(c.evenement?.cle, "exploitant");
   assert.match(c.evenement!.consequence, /date de votre achat/);
+  assert.match(c.evenement!.texte, /que le site citait encore le 31 août 2026/, "sans acte publié, on sait seulement jusqu’à quand le site la nommait");
   assert.deepEqual(deciderPublication(b, SERVICES).services, ["vendeur_distingue", "identite_historique"]);
+
+  // La vente du fonds est publiée : la date est celle de l'acte, et la preuve son annonce.
+  const publiee = B(magasin({ societes, relations: [relation(DOMAINE, SIREN, { au: j("2026-09-01") }), relation(DOMAINE, nouveau, { du: j("2026-09-01"), collecteLe: j("2026-09-20") })],
+    cessions: [{ de: SIREN, a: nouveau, le: j("2026-09-01"), annonce: "A-20260915-77", url: "https://www.bodacc.fr/77", publieeLe: j("2026-09-15") }] }));
+  assert.match(publiee.evenement!.texte, /NOUVEL EXPLOITANT vend sur .* depuis le 1er septembre 2026\. Avant cette date, c’était ATELIER DU PORT\./);
+  assert.deepEqual([publiee.evenement!.le, publiee.evenement!.preuve.source, publiee.evenement!.preuve.url], ["2026-09-01", "BODACC", "https://www.bodacc.fr/77"]);
 });
 
 test("plusieurs vendeurs confirmés : un choix guidé, aucun gagnant désigné", () => {
