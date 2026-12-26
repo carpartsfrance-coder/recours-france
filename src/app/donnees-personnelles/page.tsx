@@ -15,7 +15,7 @@ export default function DonneesPersonnelles() {
     <PageEditoriale
       titre="Données personnelles"
       fil="Données personnelles"
-      maj="17 août 2026"
+      maj="26 décembre 2026"
       chapo={
         <>
           Recours France traite le minimum de données nécessaires au signalement d’un litige. Vos pièces
@@ -39,7 +39,7 @@ export default function DonneesPersonnelles() {
           titre: "Données collectées et finalités",
           contenu: (
             <>
-              <p>Trois catégories de données sont collectées, chacune pour une finalité précise :</p>
+              <p>Quatre catégories de données sont collectées, chacune pour une finalité précise :</p>
               <ListePuces
                 items={[
                   <>
@@ -56,6 +56,11 @@ export default function DonneesPersonnelles() {
                   <>
                     <strong>Justificatifs</strong> (facture, commande, échanges) : contrôle de la réalité du
                     signalement. Base légale : exécution du service demandé.
+                  </>,
+                  <>
+                    <strong>Suivi d’une entreprise</strong> (email, entreprises suivies, annonces déjà envoyées) :
+                    vous écrire quand une annonce légale paraît, si vous l’avez demandé sur la page « Suivre » de
+                    cette entreprise. Base légale : exécution du service demandé.
                   </>,
                 ]}
               />
@@ -94,6 +99,7 @@ export default function DonneesPersonnelles() {
                 "Signalement et données structurées : 5 ans à compter du dépôt, durée alignée sur la prescription de l’action en matière de consommation.",
                 "Justificatifs : 24 mois après le dépôt, puis suppression automatique du fichier. Ils ne sont conservés que le temps utile à une éventuelle contestation.",
                 "Lien de suivi : 90 jours, prolongé à chaque consultation.",
+                "Suivi d’une entreprise : jusqu’à ce que vous l’arrêtiez, par le lien présent dans chaque email ou en nous écrivant. Votre adresse est alors effacée de ce suivi.",
                 "Journal de modération : 5 ans, pour permettre la traçabilité des décisions.",
                 "Empreinte technique de connexion : 12 mois, puis effacement automatique. Le signalement, lui, est conservé sans elle.",
               ]}
@@ -138,13 +144,7 @@ export default function DonneesPersonnelles() {
               <p>
                 Vos données ne sont ni vendues, ni cédées, ni transmises à des fins commerciales. Elles ne sont
                 jamais transmises à l’entreprise concernée par votre signalement : la plateforme ne transmet pas
-                les réclamations aux professionnels.
-              </p>
-              <p className="rf-mt-12">
-                Lorsqu’une adresse professionnelle vérifiée est disponible, l’entreprise peut être informée
-                qu’un litige la concernant a été publié. Ce message ne contient que le lien de la page publique,
-                déjà accessible à tous : ni votre identité, ni votre adresse électronique, ni votre récit
-                détaillé, ni vos justificatifs n’y figurent.
+                les réclamations aux professionnels et ne les prévient pas de leur publication.
               </p>
               <p className="rf-mt-12">
                 Seuls interviennent l’hébergeur de la plateforme et le prestataire d’envoi d’emails, tous deux

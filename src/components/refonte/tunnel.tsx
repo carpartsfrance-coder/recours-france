@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Avion, Bouclier, Cadenas, Calendrier, Camion, CercleCoche, Chaine, Chevron,
-  Cle, Cloche, Coche, Document, Dossier, Enveloppe, Etiquette, Euro, Fleche,
+  Cle, Coche, Document, Dossier, Enveloppe, Etiquette, Euro, Fleche,
   FlecheGauche, Horloge, Info, Oeil, Points, Rafraichir,
 } from "./icones";
 import {
@@ -535,21 +535,21 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               </div>
             </div>
 
-            {/* ── L'entreprise pourra être informée ────────────────────── */}
+            {/* ── Nous n'écrivons pas à l'entreprise ───────────────────── */}
             <div className="rfp-encart" style={{ marginTop: 20, alignItems: "flex-start" }}>
               <span className="rfp-medaillon rfp-medaillon--plein" style={{ width: 44, height: 44 }}>
-                <Cloche taille={21} />
+                <Enveloppe taille={21} />
               </span>
               <div>
                 <div className="rfp-encart__titre" style={{ color: "var(--p-bleu)" }}>
-                  {typo("L’entreprise pourra être informée")}
+                  {typo("C’est vous qui écrivez à l’entreprise")}
                 </div>
                 <p style={{ marginTop: 6 }}>
                   {typo(
-                    "Après publication, Recours France transmettra le lien du litige si une adresse professionnelle vérifiée est disponible.",
+                    "Recours France publie votre litige, mais ne prévient pas l’entreprise. Juste après la publication, vous pourrez préparer votre courrier.",
                   )}
                 </p>
-                <p style={{ marginTop: 4 }}>{typo("Vos coordonnées personnelles ne seront pas communiquées.")}</p>
+                <p style={{ marginTop: 4 }}>{typo("Vos coordonnées personnelles ne lui seront pas communiquées.")}</p>
                 <p style={{ marginTop: 4 }}>{typo("Une réponse ou une résolution ne peut pas être garantie.")}</p>
               </div>
             </div>
@@ -610,7 +610,6 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               <ul style={{ marginTop: 14, display: "grid", gap: 10 }}>
                 {[
                   "Votre litige devient visible immédiatement",
-                  "L’entreprise peut être alertée par Recours France",
                   "Vous pouvez préparer votre courrier et poursuivre vos démarches",
                 ].map((t) => (
                   <li key={t} style={{ display: "flex", gap: 10, alignItems: "center", fontSize: 15.5, color: "var(--p-texte)" }}>
@@ -698,7 +697,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               <li className="rfp-suivi__trait rfp-suivi__trait--fait" aria-hidden="true" />
               <li className="rfp-suivi__etape rfp-suivi__etape--actif" aria-current="step">
                 <span className="rfp-suivi__rond">2</span>
-                <span className="rfp-suivi__nom">{typo("Alerte entreprise")}</span>
+                <span className="rfp-suivi__nom">{typo("Courrier")}</span>
               </li>
               <li className="rfp-suivi__trait" aria-hidden="true" />
               <li className="rfp-suivi__etape">
@@ -708,26 +707,6 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
             </ol>
 
             <div className="rfp-colonnes" style={{ marginTop: 26 }}>
-              <div className="rfp-carte" style={{ padding: 22 }}>
-                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
-                  <span className="rfp-medaillon" style={{ width: 34, height: 34 }}>
-                    <Cloche taille={17} />
-                  </span>
-                  <div className="rfp-h3">{typo("Alerte de l’entreprise")}</div>
-                  <span className="rfp-chip-cours">En cours</span>
-                </div>
-                <p className="rfp-second" style={{ marginTop: 12 }}>
-                  {typo(
-                    "Nous recherchons une adresse professionnelle vérifiée pour transmettre le lien de votre litige.",
-                  )}
-                </p>
-                <hr style={{ border: 0, borderTop: "1px solid var(--p-filet)", margin: "14px 0" }} />
-                <p className="rfp-aide" style={{ display: "flex", gap: 9, alignItems: "center" }}>
-                  <Cadenas taille={16} style={{ flex: "none", color: "var(--p-bleu)" }} />
-                  {typo("Vos coordonnées personnelles ne seront pas communiquées.")}
-                </p>
-              </div>
-
               <div className="rfp-carte" style={{ padding: 22 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <span className="rfp-medaillon" style={{ width: 34, height: 34 }}>

@@ -5077,17 +5077,6 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rfp-suivi__trait { flex: 1; height: 3px; background: var(--p-connecteur); margin-top: 18px; min-width: 20px; border-radius: 2px; }
 .rfp-suivi__trait--fait { background: var(--p-vert); }
 
-.rfp-chip-cours {
-  background: var(--p-pale);
-  color: var(--p-bleu);
-  border-radius: 6px;
-  padding: 4px 9px;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: .07em;
-  text-transform: uppercase;
-}
-
 .rfp-action {
   display: flex;
   align-items: center;

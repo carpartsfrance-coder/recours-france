@@ -219,8 +219,7 @@ export const Balance = (p: Props) => (
 /* ── Ajouts du parcours de dépôt ─────────────────────────────────────────────
    Le handoff nomme une icône par emplacement, et l'écart entre deux d'entre
    elles porte du sens : le camion dit « livraison » là où le colis disait
-   « produit », la cloche dit « on vous alerte » là où l'enveloppe dit « on
-   vous écrit ». Les confondre reviendrait à changer la phrase. */
+   « produit ». Les confondre reviendrait à changer la phrase. */
 
 export const Camion = (p: Props) => (
   <Trait {...p}>
@@ -250,13 +249,6 @@ export const Etiquette = (p: Props) => (
   <Trait {...p}>
     <path d="M3.8 11.2V4.6a.8.8 0 0 1 .8-.8h6.6l9 9-7.4 7.4-9-9z" />
     <circle cx="7.9" cy="7.9" r="1.3" />
-  </Trait>
-);
-
-export const Cloche = (p: Props) => (
-  <Trait {...p}>
-    <path d="M6 9.6a6 6 0 0 1 12 0c0 4 1.4 5.6 1.4 5.6H4.6S6 13.6 6 9.6z" />
-    <path d="M10.2 18.6a2 2 0 0 0 3.6 0" />
   </Trait>
 );
 
