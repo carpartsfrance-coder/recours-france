@@ -1,13 +1,14 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import type { ReactNode } from "react";
+import { useFormulaire } from "@/components/saisie-gardee";
 
 export type EtatAction = { message?: string; erreur?: string; succes?: boolean };
 
 /**
  * Enveloppe de formulaire branchée sur une action serveur : affiche l'état
  * (erreur, succès), désactive le bouton pendant l'envoi et masque le
- * formulaire une fois la demande acceptée.
+ * formulaire une fois la demande acceptée. Une erreur laisse la saisie en place.
  */
 export function FormulaireAction({
   action,
@@ -22,7 +23,7 @@ export function FormulaireAction({
   masquerApresSucces?: boolean;
   note?: ReactNode;
 }) {
-  const [etat, formAction, enCours] = useActionState<EtatAction, FormData>(action, {});
+  const { etat, enCours, formulaire } = useFormulaire<EtatAction>(action, {});
 
   if (etat.succes && masquerApresSucces) {
     return (
@@ -33,7 +34,7 @@ export function FormulaireAction({
   }
 
   return (
-    <form action={formAction}>
+    <form {...formulaire}>
       {etat.erreur ? (
         <div className="rf-encart rf-encart--erreur" role="alert" style={{ marginBottom: 18 }}>
           {etat.erreur}
