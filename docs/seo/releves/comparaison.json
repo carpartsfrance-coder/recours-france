@@ -1,0 +1,100 @@
+{
+ "faitLe": "2026-12-26T03:43:20.010Z",
+ "inventaire": {
+  "societes": 7054,
+  "boutiques": 393
+ },
+ "societes": {
+  "avant": {
+   "statuts": {
+    "200": 7054
+   },
+   "proposees": 283,
+   "titresEnDouble": 10,
+   "octetsMedians": 108762,
+   "phrasesInexactes": {
+    "dit qu’aucun compte n’est déposé, sans avoir cherché": 6861,
+    "date une « vérification » du jour de la dernière visite": 7054,
+    "annonce des avis, sans en avoir un seul": 7054,
+    "affirme une analyse manuelle qui n’a pas eu lieu": 0
+   },
+   "motsPropresMedians": 97,
+   "sansTextePropre": 0,
+   "ressemblantes": 21,
+   "ressemblantesSansChiffres": 280
+  },
+  "apres": {
+   "statuts": {
+    "200": 7054
+   },
+   "proposees": 283,
+   "titresEnDouble": 0,
+   "octetsMedians": 74645,
+   "phrasesInexactes": {
+    "dit qu’aucun compte n’est déposé, sans avoir cherché": 0,
+    "date une « vérification » du jour de la dernière visite": 0,
+    "annonce des avis, sans en avoir un seul": 0,
+    "affirme une analyse manuelle qui n’a pas eu lieu": 0
+   },
+   "motsPropresMedians": 158,
+   "sansTextePropre": 0,
+   "ressemblantes": 0,
+   "ressemblantesSansChiffres": 256
+  }
+ },
+ "boutiques": {
+  "avant": {
+   "statuts": {
+    "200": 393
+   },
+   "proposees": 194,
+   "titresEnDouble": 0,
+   "octetsMedians": 111567,
+   "phrasesInexactes": {
+    "dit qu’aucun compte n’est déposé, sans avoir cherché": 0,
+    "date une « vérification » du jour de la dernière visite": 393,
+    "annonce des avis, sans en avoir un seul": 393,
+    "affirme une analyse manuelle qui n’a pas eu lieu": 393
+   },
+   "motsPropresMedians": 50,
+   "sansTextePropre": 0,
+   "ressemblantes": 0,
+   "ressemblantesSansChiffres": 192
+  },
+  "apres": {
+   "statuts": {
+    "200": 393
+   },
+   "proposees": 146,
+   "titresEnDouble": 0,
+   "octetsMedians": 57903,
+   "phrasesInexactes": {
+    "dit qu’aucun compte n’est déposé, sans avoir cherché": 0,
+    "date une « vérification » du jour de la dernière visite": 0,
+    "annonce des avis, sans en avoir un seul": 0,
+    "affirme une analyse manuelle qui n’a pas eu lieu": 0
+   },
+   "motsPropresMedians": 24,
+   "sansTextePropre": 0,
+   "ressemblantes": 12,
+   "ressemblantesSansChiffres": 146
+  }
+ },
+ "changements": {
+  "entrees": {
+   "nombre": 0,
+   "exemples": []
+  },
+  "sorties": {
+   "service public (mairie, école, administration)": 44,
+   "société civile, sans clientèle": 4
+  },
+  "gardees": 429,
+  "gardeesPourLeMoment": 410,
+  "canoniquesChangees": {
+   "nombre": 0,
+   "exemples": []
+  },
+  "reponsesChangees": {}
+ }
+}
