@@ -15,7 +15,7 @@ before(async () => {
   [q, r] = await Promise.all([import("../src/lib/recherche"), import("../src/lib/faits/retraits")]);
 });
 after(async () => { await (await import("../src/lib/db")).prisma.$disconnect(); await base.fermer(); });
-beforeEach(async () => { for (const t of ["RetraitDiffusion", "Boutique", "Entreprise"]) await base.prisma.$executeRawUnsafe(`TRUNCATE "${t}" CASCADE`); });
+beforeEach(async () => { for (const t of ["RetraitDiffusion", "Signalement", "Boutique", "Entreprise"]) await base.prisma.$executeRawUnsafe(`TRUNCATE "${t}" CASCADE`); });
 
 type Ligne = { nom: string; enseigne?: string; cessee?: boolean; departement?: string };
 const creer = (premier: number, lignes: Ligne[]) => base.prisma.entreprise.createMany({
@@ -56,6 +56,20 @@ test("l’adresse d’un site mène à sa fiche ; son vendeur n’est cité que 
   assert.deepEqual([prouve.resultats.map((e) => e.siren), prouve.sites.map((s) => [s.slug, s.vendeur])], [[a.siren], [["pneus-prouves-fr", "PNEUS DU SUD"]]]);
   const suppose = await q.rechercher("pneus-supposes.fr");
   assert.deepEqual([suppose.resultats, suppose.sites.map((s) => [s.slug, s.vendeur])], [[], [["pneus-supposes-fr", null]]]);
+});
+
+test("l’administration retrouve aussi une société retirée ; sans saisie, celles des derniers dossiers", async () => {
+  await creer(1, [{ nom: "ZIGZAG UN" }, { nom: "ZIGZAG" }, { nom: "JAMAIS VISEE" }]);
+  await r.retirer(base.prisma, { type: "ENTREPRISE", cle: siren(1), origine: "MODERATION", motif: "Essai" });
+  const admin = async (saisie: string) => (await q.societesPourAdministration(saisie)).map((e) => e.siren);
+  assert.deepEqual(await admin("zigzag"), [siren(2), siren(1)], "le nom exact d’abord, la retirée comprise");
+  assert.deepEqual(await admin(siren(1)), [siren(1)]);
+  assert.deepEqual([await admin("zz"), await admin("introuvable"), await admin(siren(9))], [[], [], []]);
+  assert.deepEqual(await admin(" "), [], "aucun dossier : rien à montrer");
+  const [a, b] = await base.prisma.entreprise.findMany({ orderBy: { siren: "asc" } });
+  const dossier = (reference: string, entrepriseId: string, creeLe: string) => ({ reference, entrepriseId, creeLe: new Date(creeLe), categorie: "REMBOURSEMENT" as const, dateFaits: new Date(creeLe), email: "essai@example.com" });
+  await base.prisma.signalement.createMany({ data: [dossier("E-1", b.id, "2026-10-01"), dossier("E-2", a.id, "2026-10-02"), dossier("E-3", b.id, "2026-10-03")] });
+  assert.deepEqual(await admin(""), [siren(2), siren(1)], "une ligne par société, la dernière visée en tête");
 });
 
 test("une société retirée ne se trouve plus et ne se compte plus ; une requête trop longue se reconnaît", async () => {

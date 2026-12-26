@@ -2,13 +2,13 @@
  * Recherche dans le catalogue. Une seule écriture pour la page de recherche,
  * l'entrée du parcours et l'API.
  */
-import { Prisma } from "@prisma/client";
+import { Prisma, type Entreprise } from "@prisma/client";
 import { prisma } from "./db";
 import { RATTACHEMENTS_PROUVES, normaliserDomaine } from "./boutiques";
 import { versJour } from "./dates";
 import { masquer, restrictions } from "./faits/retraits";
 import { estTropLong } from "./indisponibilite";
-import { cleNom } from "./publication/commun";
+import { cleNom, ecritures } from "./publication/commun";
 import { estCommerce, familleActeur } from "./referentiels/familles";
 
 /** Un index trigramme ne sait rien faire d'un motif de moins de trois caractères. */
@@ -87,10 +87,8 @@ export const PLAFOND_COMPTE = 1000;
 type Candidate = { siren: string; denomination: string; enseigne: string | null; active: boolean };
 function plat(s: string): string { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
 
-/** Le répertoire écrit les noms en capitales et sans accents. Une égalité se lit dans l'index, quelle que soit la taille de la base. */
 async function parNomExact(nom: string, filtre: Filtre, limite: number): Promise<Candidate[]> {
-  const ecritures = [...new Set([nom, nom.toUpperCase(), plat(nom).toUpperCase()])];
-  const l = await prisma.entreprise.findMany({ where: { denomination: { in: ecritures }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true }, take: limite });
+  const l = await prisma.entreprise.findMany({ where: { denomination: { in: ecritures(nom) }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true }, take: limite });
   return l.map(({ etatAdministratif, ...e }) => ({ ...e, active: etatAdministratif === "ACTIVE" }));
 }
 
@@ -155,6 +153,33 @@ export async function aSonTour<T>(travail: () => Promise<T>, patienceMs = PATIEN
   try { return await travail(); } finally { const suivant = guichet.file.shift(); if (suivant) suivant(); else guichet.occupees--; }
 }
 
+/** Les numéros qui répondent à un nom, le plus probable d'abord. Les retraits ne sont pas encore appliqués. */
+async function classer(s: Extract<Saisie, { nom: string }>, filtre: Filtre, limite: number): Promise<{ sirens: string[]; anciens: Map<string, AncienNom>; total: number | null }> {
+  const anciens = await anciensTitulaires(s.nom);
+  const [exactes, larges, duSite, dAvant] = await Promise.all([
+    parNomExact(s.nom, filtre, limite),
+    aSonTour(() => parMorceau(s.nom, filtre)),
+    s.domaine ? parSite(s.domaine, filtre) : [],
+    anciens.size ? prisma.entreprise.findMany({ where: { siren: { in: [...anciens.keys()] }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true } }) : [],
+  ]);
+  const vues = new Map<string, Candidate>();
+  for (const c of [...exactes, ...duSite, ...dAvant.map(({ etatAdministratif, ...e }) => ({ ...e, active: etatAdministratif === "ACTIVE" })), ...(larges ?? [])]) vues.set(c.siren, c);
+
+  const cherche = plat(s.nom);
+  const site = new Set(duSite.map((c) => c.siren));
+  const rang = (c: Candidate): number => {
+    const noms = [plat(c.denomination), plat(c.enseigne ?? "")];
+    if (noms.includes(cherche) || site.has(c.siren)) return 0;
+    if (anciens.has(c.siren)) return 1;
+    if (noms.some((n) => n.startsWith(cherche))) return 2;
+    return noms.some((n) => n.includes(` ${cherche}`)) ? 3 : 4;
+  };
+  const sirens = [...vues.values()].map((c) => ({ c, r: rang(c) }))
+    .sort((a, b) => a.r - b.r || Number(b.c.active) - Number(a.c.active) || a.c.denomination.localeCompare(b.c.denomination, "fr") || a.c.siren.localeCompare(b.c.siren))
+    .slice(0, limite).map(({ c }) => c.siren);
+  return { sirens, anciens, total: larges ? vues.size : null };
+}
+
 export type Recherche = {
   resultats: ResultatRecherche[];
   /** Plafonné à mille un. `null` : trop large pour être faite à temps, seuls les noms exacts sont là. */
@@ -172,35 +197,35 @@ export async function rechercher(saisie: string, { limite = 25, ...filtre }: { l
     const resultats = await sansRetraits(l.map((e) => ({ ...e, ancienNom: null })), "");
     return { resultats, total: resultats.length, sites: [] };
   }
-  const anciens = await anciensTitulaires(s.nom);
-  const [exactes, larges, duSite, dAvant, sites] = await Promise.all([
-    parNomExact(s.nom, filtre, limite),
-    aSonTour(() => parMorceau(s.nom, filtre)),
-    s.domaine ? parSite(s.domaine, filtre) : [],
-    anciens.size ? prisma.entreprise.findMany({ where: { siren: { in: [...anciens.keys()] }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true } }) : [],
+  const [{ sirens, anciens, total }, sites] = await Promise.all([
+    // Quelques-unes de plus : une société retirée ne laisse pas de trou.
+    classer(s, filtre, limite + 5),
     s.domaine ? chercherBoutiques(s.domaine, 3) : [],
   ]);
-  const vues = new Map<string, Candidate>();
-  for (const c of [...exactes, ...duSite, ...dAvant.map(({ etatAdministratif, ...e }) => ({ ...e, active: etatAdministratif === "ACTIVE" })), ...(larges ?? [])]) vues.set(c.siren, c);
-
-  const cherche = plat(s.nom);
-  const site = new Set(duSite.map((c) => c.siren));
-  const rang = (c: Candidate): number => {
-    const noms = [plat(c.denomination), plat(c.enseigne ?? "")];
-    if (noms.includes(cherche) || site.has(c.siren)) return 0;
-    if (anciens.has(c.siren)) return 1;
-    if (noms.some((n) => n.startsWith(cherche))) return 2;
-    return noms.some((n) => n.includes(` ${cherche}`)) ? 3 : 4;
-  };
-  const choisies = [...vues.values()].map((c) => ({ c, r: rang(c) }))
-    .sort((a, b) => a.r - b.r || Number(b.c.active) - Number(a.c.active) || a.c.denomination.localeCompare(b.c.denomination, "fr") || a.c.siren.localeCompare(b.c.siren))
-    // Quelques-unes de plus : une société retirée ne laisse pas de trou.
-    .slice(0, limite + 5).map(({ c }) => c.siren);
-  const place = new Map(choisies.map((siren, i) => [siren, i]));
-  const lignes = (await prisma.entreprise.findMany({ where: { siren: { in: choisies } }, select: CHAMPS_RESULTAT }))
+  const place = new Map(sirens.map((siren, i) => [siren, i]));
+  const lignes = (await prisma.entreprise.findMany({ where: { siren: { in: sirens } }, select: CHAMPS_RESULTAT }))
     .map((l) => ({ ...l, ancienNom: anciens.get(l.siren) ?? null })).sort((a, b) => place.get(a.siren)! - place.get(b.siren)!);
-  const visibles = await sansRetraits(lignes, cherche);
-  return { resultats: visibles.slice(0, limite), total: larges ? vues.size - (lignes.length - visibles.length) : null, sites };
+  const visibles = await sansRetraits(lignes, plat(s.nom));
+  return { resultats: visibles.slice(0, limite), total: total === null ? null : total - (lignes.length - visibles.length), sites };
+}
+
+/**
+ * Les sociétés de la page d'administration, retirées comprises : sans quoi on ne
+ * pourrait plus les remettre.
+ *
+ * Sans saisie, celles des derniers dossiers reçus. Trier les treize millions de
+ * fiches par date les lit toutes, et la page tombait au bout de dix secondes.
+ */
+export async function societesPourAdministration(saisie: string, limite = 50): Promise<Entreprise[]> {
+  if (!saisie.trim()) {
+    const l = await prisma.signalement.groupBy({ by: ["entrepriseId"], where: { entrepriseId: { not: null } }, _max: { creeLe: true }, orderBy: { _max: { creeLe: "desc" } }, take: limite });
+    const place = new Map(l.map((x, i) => [x.entrepriseId!, i]));
+    return (await prisma.entreprise.findMany({ where: { id: { in: [...place.keys()] } } })).sort((a, b) => place.get(a.id)! - place.get(b.id)!);
+  }
+  const s = lireSaisie(saisie);
+  if (!s) return [];
+  const sirens = "siren" in s ? [s.siren] : (await classer(s, {}, limite)).sirens;
+  return (await prisma.entreprise.findMany({ where: { siren: { in: sirens } } })).sort((a, b) => sirens.indexOf(a.siren) - sirens.indexOf(b.siren));
 }
 
 export const chercherEntreprises = async (saisie: string, o: Parameters<typeof rechercher>[1] = {}): Promise<ResultatRecherche[]> => (await rechercher(saisie, o)).resultats;

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
 import { FormulaireAdmin } from "@/components/admin/formulaire-admin";
 import { definirSiteOfficiel, resynchroniserFiche } from "../../actions";
+import { societesPourAdministration } from "@/lib/recherche";
 import { compteursAnnuaire } from "@/lib/stats";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
 
@@ -15,18 +15,7 @@ export default async function Entreprises({
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
 
-  const entreprises = await prisma.entreprise.findMany({
-    where: q
-      ? {
-          OR: [
-            { denomination: { contains: q, mode: "insensitive" } },
-            { siren: { contains: q.replace(/\D/g, "") || "@@" } },
-          ],
-        }
-      : {},
-    orderBy: { majLe: "desc" },
-    take: 50,
-  });
+  const entreprises = await societesPourAdministration(q);
   const compteurs = await compteursAnnuaire(entreprises.map((e) => e.id));
 
   return (
@@ -44,7 +33,7 @@ export default async function Entreprises({
               name="q"
               defaultValue={q}
               className="rf-input"
-              placeholder="Dénomination ou SIREN"
+              placeholder="Nom, site ou SIREN entier"
               style={{ maxWidth: 320, fontSize: 13.5, minHeight: 38, padding: "8px 12px" }}
             />
             <button type="submit" className="rf-btn rf-btn--xs rf-btn--primaire">
@@ -70,6 +59,7 @@ export default async function Entreprises({
         </div>
       </div>
 
+      {!q && entreprises.length > 0 ? <p className="rf-legende rf-mt-20">Les sociétés des derniers dossiers reçus. Pour une autre, utilisez la recherche.</p> : null}
       <div className="rf-pile rf-mt-20" style={{ gap: 12 }}>
         {entreprises.map((e) => {
           const c = compteurs.get(e.id) ?? { total: 0, verifies: 0, tauxReponse: null };
@@ -142,10 +132,10 @@ export default async function Entreprises({
 
         {entreprises.length === 0 ? (
           <div className="rf-carte" style={{ padding: "32px 24px", textAlign: "center" }}>
-            <p style={{ fontSize: 15, fontWeight: 600 }}>Aucune fiche constituée pour cette recherche.</p>
+            <p style={{ fontSize: 15, fontWeight: 600 }}>{q ? "Aucune fiche pour cette recherche." : "Aucun dossier ne vise encore une société."}</p>
             <p className="rf-texte rf-mt-6">
-              Importez une entreprise depuis son SIREN, ou laissez une fiche se créer à la première consultation
-              depuis l’annuaire public.
+              Cherchez au moins trois lettres du nom, ou les neuf chiffres du SIREN. Si la fiche n’existe pas, importez
+              l’entreprise depuis son SIREN.
             </p>
           </div>
         ) : null}

@@ -50,9 +50,17 @@ export const anneauDe = (cle: string): number => hachage(cle).readUInt32BE(4) >>
 
 // ── Noms ─────────────────────────────────────────────────────────────────────
 
+const sansAccent = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+/**
+ * Les écritures d'un même nom : la nôtre, et celle du répertoire, en capitales et
+ * sans accent. Une égalité se lit dans l'index quelle que soit la taille de la
+ * base ; « sans tenir compte des majuscules » peut la faire lire en entier.
+ */
+export const ecritures = (nom: string): string[] => [...new Set([nom, nom.toUpperCase(), sansAccent(nom).toUpperCase()])];
+
 const FORMES = /\b(sarl|sas|sasu|sa|eurl|scop|snc|sci|selarl|societe|ste|ets|etablissements?|groupe|france|holding|and|et|co|cie)\b/g;
 /** Deux noms sont-ils le même, à la forme juridique et à l'accent près ? */
-export const cleNom = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(FORMES, " ").replace(/\s+/g, "");
+export const cleNom = (s: string): string => sansAccent(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").replace(FORMES, " ").replace(/\s+/g, "");
 export const memeNom = (a: string, b: string): boolean => { const x = cleNom(a), y = cleNom(b); return x.length > 0 && x === y; };
 
 /** Une société qui s'est retirée n'est plus nommée nulle part ; un particulier non plus. */

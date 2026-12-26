@@ -89,12 +89,12 @@ describe("DGCCRF : rien ne paraît sans une lecture humaine", () => {
   const confirmer = (id: string, s: string) => p().decisionAdministrative.update({ where: { id: `dgccrf:${id}` }, data: { siren: s, rapprochement: "CONFIRMEE", controle: "VALIDE" } });
 
   test("une décision attend, avec les sociétés possibles sous les yeux", async () => {
-    await passer([decision("a"), decision("b", { siren: "", entite: "GRANDE VITRINE" }), decision("c", { siren: siren(2), entite: "Autre nom" }), decision("d", { siren: siren(3), entite: "Dupont Camille" })], "2026-10-02");
+    await passer([decision("a"), decision("b", { siren: "", entite: "Grandé Vitrine" }), decision("c", { siren: siren(2), entite: "Autre nom" }), decision("d", { siren: siren(3), entite: "Dupont Camille" })], "2026-10-02");
     assert.deepEqual([await montrees(1), await montrees(2)], [[], []]);
     const q = await p().verification.findMany({ orderBy: { sujetCle: "asc" } });
     type Proposee = { candidates: { siren: string; motif: string }[] };
     assert.deepEqual(q.map((x) => (x.valeurProposee as Proposee).candidates.map((c) => `${c.siren.slice(-1)} ${c.motif}`)),
-      [["1 numéro publié et même nom"], ["1 même nom, sans numéro publié", "2 même nom, sans numéro publié"], ["2 numéro publié, mais nom différent"], []], "une personne physique n’est jamais proposée");
+      [["1 numéro publié et même nom"], ["1 même nom, sans numéro publié", "2 même nom, sans numéro publié"], ["2 numéro publié, mais nom différent"], []], "une personne physique n’est jamais proposée ; un nom accentué se reconnaît");
   });
 
   test("confirmée, elle paraît ; modifiée, terminée ou retirée, elle disparaît", async () => {

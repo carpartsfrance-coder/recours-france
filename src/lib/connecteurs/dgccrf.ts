@@ -18,7 +18,7 @@ import type { Connecteur, ContexteLot } from "../collecte/import";
 import { toucherPlusieurs, type Tx } from "../collecte/fusion";
 import { jourValide, lireDateFr, versDate, type Jour } from "../dates";
 import { ouvrirVerification } from "../faits/verifications";
-import { cleNom } from "../publication/commun";
+import { cleNom, ecritures } from "../publication/commun";
 
 export type DecisionDgccrf = {
   id: string; type: string; entite: string; siren: string | null; objet: string; portee: string | null;
@@ -86,7 +86,7 @@ async function societesPossibles(tx: Tx, l: DecisionDgccrf): Promise<Candidate[]
   const champs = { siren: true, denomination: true, commune: true, categorieJuridique: true } as const;
   const lignes = l.siren
     ? await tx.entreprise.findMany({ where: { siren: l.siren }, select: champs })
-    : await tx.entreprise.findMany({ where: { denomination: { equals: l.entite, mode: "insensitive" } }, select: champs, take: 6 });
+    : await tx.entreprise.findMany({ where: { denomination: { in: ecritures(l.entite) } }, select: champs, take: 6 });
   // Une personne physique n'a pas de fiche de sanction chez nous, même publiée ailleurs.
   return lignes.filter((e) => !e.categorieJuridique?.startsWith("1")).map((e) => ({
     siren: e.siren, nom: e.denomination, commune: e.commune,
