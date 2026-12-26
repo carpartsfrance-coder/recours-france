@@ -18,6 +18,7 @@ export type Famille = {
   libelle: string;
   desc: string;
   categories: string[];
+  /** Montré dans le champ vide, jamais enregistré. */
   exemple: string;
 };
 
@@ -34,7 +35,7 @@ export const FAMILLES: Famille[] = [
       "Facture contestée",
     ],
     exemple:
-      "Après la réparation, le problème initial persiste et une nouvelle anomalie est apparue. J’ai demandé à l’entreprise de reprendre l’intervention.",
+      "Par exemple : après la réparation, le problème initial persiste et une nouvelle anomalie est apparue. J’ai demandé à l’entreprise de reprendre l’intervention.",
   },
   {
     cle: "achat",
@@ -48,7 +49,7 @@ export const FAMILLES: Famille[] = [
       "Produit différent",
     ],
     exemple:
-      "J’ai commandé un article qui n’est jamais arrivé. Mes relances au service client sont restées sans réponse.",
+      "Par exemple : j’ai commandé un article qui n’est jamais arrivé. Mes relances au service client sont restées sans réponse.",
   },
   {
     cle: "contrat",
@@ -62,7 +63,7 @@ export const FAMILLES: Famille[] = [
       "Renouvellement non souhaité",
     ],
     exemple:
-      "J’ai demandé la résiliation de mon contrat. Les prélèvements se sont poursuivis les mois suivants.",
+      "Par exemple : j’ai demandé la résiliation de mon contrat. Les prélèvements se sont poursuivis les mois suivants.",
   },
   {
     cle: "autre",

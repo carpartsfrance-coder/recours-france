@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Avion, Bouclier, Cadenas, Calendrier, Camion, CercleCoche, Chaine, Chevron,
@@ -15,6 +15,7 @@ import {
   resumePublic,
 } from "@/lib/tunnel-refonte";
 import { typo } from "@/lib/typographie";
+import { de } from "@/lib/accords";
 import { EnteteSite } from "@/components/entete-site";
 import { publierSignalement } from "@/app/signaler/actions-tunnel";
 
@@ -74,7 +75,11 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
   const [categorie, setCategorie] = useState(preselection?.categorie ?? defaut.categories[0]);
   const [chipDate, setChipDate] = useState<string | null>("ce-mois");
   const [dateExacte, setDateExacte] = useState("");
-  const [recit, setRecit] = useState(defaut.exemple);
+  // L'exemple se lit dans le champ vide. Écrit d'avance, il finissait dans le
+  // dossier et dans le récapitulatif de qui ne l'avait pas remplacé.
+  const [recit, setRecit] = useState("");
+  const [recitManque, setRecitManque] = useState(false);
+  const champRecit = useRef<HTMLTextAreaElement>(null);
   const [solution, setSolution] = useState<string>(SOLUTIONS[0]);
   const [email, setEmail] = useState("");
   const [accord, setAccord] = useState(false);
@@ -87,6 +92,17 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, demarrer] = useTransition();
 
+  // Chaque étape s'ouvre sur son titre. Sans cela on restait au bas de la page, là
+  // où l'on venait de cliquer, sans voir ce qui allait être publié.
+  const titre = useRef<HTMLHeadingElement>(null);
+  const affiche = useRef(ecran);
+  useEffect(() => {
+    if (affiche.current === ecran) return;
+    affiche.current = ecran;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    titre.current?.focus({ preventScroll: true });
+  }, [ecran]);
+
   const familleRetenue = familles.find((f) => f.cle === famille) ?? premiere;
   const emailOk = RGX_EMAIL.test(email);
   const pret = emailOk && accord;
@@ -98,11 +114,16 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
     ? new Date(dateExacte).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
     : (DATES_APPROX.find((d) => d.cle === chipDate)?.libelle ?? "Ce mois-ci");
 
-  /** Changer de famille reprend sa première catégorie et son exemple de récit. */
+  /** Changer de famille reprend sa première catégorie. Ce qui est déjà écrit reste. */
   function choisirFamille(f: Famille) {
     setFamille(f.cle);
     setCategorie(f.categories[0]);
-    setRecit(f.exemple);
+  }
+
+  function previsualiser() {
+    if (recit.trim()) return setEcran(3);
+    setRecitManque(true);
+    champRecit.current?.focus();
   }
 
   function publier() {
@@ -195,7 +216,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               {typo("Vous verrez exactement ce qui sera public avant de valider.")}
             </p>
 
-            <h1 className="rfp-h1 rfp-h1--question" style={{ marginTop: 24 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--question" style={{ marginTop: 24 }}>
               {typo(`Quel problème avez-vous rencontré avec ${nom} ?`)}
             </h1>
             <p className="rfp-second" style={{ marginTop: 8 }}>
@@ -332,12 +353,25 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                 {typo("Décrivez les faits librement. Votre récit complet ne sera pas publié.")}
               </p>
               <textarea
+                ref={champRecit}
                 rows={5}
                 className="rfp-zone"
                 aria-label="Description des faits"
+                aria-invalid={recitManque || undefined}
+                aria-describedby={recitManque ? "rfp-recit-manque" : undefined}
+                placeholder={typo(familleRetenue.exemple)}
                 value={recit}
-                onChange={(e) => setRecit(e.target.value)}
+                onChange={(e) => {
+                  setRecit(e.target.value);
+                  setRecitManque(false);
+                }}
               />
+              {recitManque ? (
+                <div className="rfp-blocage" id="rfp-recit-manque" role="alert">
+                  <Info taille={17} />
+                  {typo("Décrivez les faits en une phrase ou deux pour continuer.")}
+                </div>
+              ) : null}
               <div className="rfp-encart" style={{ marginTop: 14 }}>
                 <Info taille={22} style={{ flex: "none", color: "var(--p-bleu)" }} />
                 <div>
@@ -380,7 +414,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
             </section>
 
             <div style={{ marginTop: 28 }}>
-              <button type="button" className="rfp-btn" onClick={() => setEcran(3)}>
+              <button type="button" className="rfp-btn" onClick={previsualiser}>
                 {typo("Prévisualiser mon litige")}
                 <Fleche taille={19} />
               </button>
@@ -408,11 +442,11 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               </span>
             </div>
 
-            <h1 className="rfp-h1 rfp-h1--verif" style={{ marginTop: 26 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--verif" style={{ marginTop: 26 }}>
               {typo("Vérifiez ce qui sera publié")}
             </h1>
             <p className="rfp-sous" style={{ marginTop: 10 }}>
-              {typo(`Après votre validation, le litige sera immédiatement visible sur la fiche de ${nom}.`)}
+              {typo(`Après votre validation, le litige sera immédiatement visible sur la fiche ${de(nom)}.`)}
             </p>
 
             {/* ── Aperçu du litige public ──────────────────────────────── */}
@@ -627,11 +661,11 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
             <div className="rfp-succes__rond">
               <Coche taille={32} />
             </div>
-            <h1 className="rfp-h1 rfp-h1--fin" style={{ marginTop: 20 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--fin" style={{ marginTop: 20 }}>
               {typo("Votre litige est en ligne")}
             </h1>
             <p className="rfp-sous" style={{ marginTop: 10 }}>
-              {typo(`Il est maintenant visible sur la fiche de ${nom}.`)}
+              {typo(`Il est maintenant visible sur la fiche ${de(nom)}.`)}
             </p>
 
             <div

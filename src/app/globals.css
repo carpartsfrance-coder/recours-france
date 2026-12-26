@@ -4558,6 +4558,8 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
   color: var(--p-navy);
   text-align: center;
 }
+/* Le titre reçoit le focus au changement d'étape, pour les lecteurs d'écran : ce n'est pas un bouton. */
+.rfp-h1:focus { outline: none; }
 .rfp-h1--verif { font-size: clamp(24px, 1.9cqw + 10px, 31px); line-height: 1.22; letter-spacing: normal; }
 .rfp-h1--fin { font-size: clamp(27px, 2.2cqw + 10px, 36px); line-height: 1.18; letter-spacing: -0.022em; }
 .rfp-h1--question {
@@ -5060,7 +5062,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 }
 .rfp-suivi__etape--fait .rfp-suivi__rond { border-color: var(--p-vert); color: var(--p-vert); }
 .rfp-suivi__etape--actif .rfp-suivi__rond { background: var(--p-bleu); border-color: var(--p-bleu); color: #fff; }
-.rfp-suivi__nom { font-size: 13.5px; font-weight: 600; color: var(--p-desactive); }
+.rfp-suivi__nom { font-size: 13.5px; font-weight: 600; text-align: center; color: var(--p-desactive); }
 .rfp-suivi__etape--fait .rfp-suivi__nom { color: var(--p-vert); }
 .rfp-suivi__etape--actif .rfp-suivi__nom { color: var(--p-bleu); }
 .rfp-suivi__trait { flex: 1; height: 3px; background: var(--p-connecteur); margin-top: 18px; min-width: 20px; border-radius: 2px; }
@@ -6013,8 +6015,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-tete__action { grid-area: action; min-width: 0; }
 .rff-etats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
 .rff-ligne { margin-top: 10px; font-size: 15px; line-height: 1.55; color: var(--f-texte); }
-.rff-ligne > span:not(:last-child)::after { content: "·"; margin: 0 8px; color: var(--f-mention); }
-.rff-bloc, .rff-ligne > span:first-child { white-space: nowrap; }
+.rff-bloc { white-space: nowrap; }
 .rff-ligne strong { font-weight: 650; color: var(--f-encre); font-variant-numeric: tabular-nums; }
 .rff-ligne .rfe-copier { vertical-align: -3px; }
 .rff-officiel { margin-top: 6px; font-size: 15px; color: var(--f-second); }
@@ -6108,7 +6109,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-lignes > li > div:first-child { flex: 1 1 320px; min-width: 0; }
 .rff-lignes > li > div:first-child p { font-size: 15px; line-height: 1.55; }
 .rff-lignes > li > div:not(:first-child) { text-align: right; }
-.rff-lignes .rff-fort .rff-petit { display: inline; margin-left: 10px; }
+.rff-lignes .rff-fort .rff-petit { display: inline; margin-left: 6px; }
 .rff-etat { flex: none; display: inline-block; font-size: 13.5px; font-weight: 600; color: var(--f-second); }
 .rff-etat--sur { color: #12693C; }
 
