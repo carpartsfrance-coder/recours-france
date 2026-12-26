@@ -35,12 +35,13 @@ export const S = {
 } as const;
 const VOISINES = Array.from({ length: 44 }, (_, i) => sirenExemple(300 + i));
 
-type Lieu = { cp: string; ville: string; insee: string; voie?: string };
+export type Lieu = { cp: string; ville: string; insee: string; voie?: string };
 const AIX: Lieu = { cp: "13100", ville: "AIX-EN-PROVENCE", insee: "13001" }, LILLE: Lieu = { cp: "59000", ville: "LILLE", insee: "59350" }, LYON: Lieu = { cp: "69003", ville: "LYON", insee: "69383" }, GUINES: Lieu = { cp: "62340", ville: "GUINES", insee: "62397" };
-const MARSEILLE: Lieu = { cp: "13008", ville: "MARSEILLE", insee: "13208" }, NANTES: Lieu = { cp: "44000", ville: "NANTES", insee: "44109" }, PARIS: Lieu = { cp: "75011", ville: "PARIS", insee: "75111" };
-type Fiche = { siren: string; nom: string; naf: string; lieu: Lieu; cat?: string; cree?: string; effectif?: string; enseigne?: string; unite?: Record<string, unknown>; autres?: { nic: string; lieu: Lieu; cree: string; enseigne?: string; ferme?: string; voie?: string }[] };
+export const NANTES: Lieu = { cp: "44000", ville: "NANTES", insee: "44109" };
+const MARSEILLE: Lieu = { cp: "13008", ville: "MARSEILLE", insee: "13208" }, PARIS: Lieu = { cp: "75011", ville: "PARIS", insee: "75111" };
+export type FicheSirene = { siren: string; nom: string; naf: string; lieu: Lieu; cat?: string; cree?: string; effectif?: string; enseigne?: string; unite?: Record<string, unknown>; autres?: { nic: string; lieu: Lieu; cree: string; enseigne?: string; ferme?: string; voie?: string }[] };
 
-const SOCIETES: Fiche[] = [
+const SOCIETES: FicheSirene[] = [
   { siren: S.pneus, nom: "PNEUS EXEMPLE", naf: "45.32Z", lieu: AIX, cree: "1999-09-06", effectif: "22", autres: [{ nic: "00024", lieu: MARSEILLE, cree: "1999-09-06", ferme: "2011-03-31", voie: "DU PORT" }, { nic: "00040", lieu: LYON, cree: "2018-02-01", enseigne: "PNEUS EXEMPLE ENTREPOT" }] },
   { siren: S.pneusLille, nom: "PNEUS EXEMPLE", naf: "45.20A", lieu: LILLE, cree: "2019-05-02" },
   { siren: S.lilas, nom: "MAISON DES LILAS EXEMPLE", naf: "47.91A", lieu: NANTES, cree: "2016-03-14", effectif: "11", enseigne: "LILAS" },
@@ -70,12 +71,14 @@ const SOCIETES: Fiche[] = [
   { siren: S.librairie, nom: "LIBRAIRIE EXEMPLE", naf: "47.61Z", lieu: NANTES, cree: "2005-10-03" },
   { siren: S.velosAvant, nom: "VELOS EXEMPLE", naf: "47.64Z", lieu: LILLE, cree: "2010-03-15" },
   { siren: S.velosApres, nom: "CYCLES EXEMPLE", naf: "47.64Z", lieu: LILLE, cree: "2025-11-03" },
-  ...VOISINES.map((siren, i): Fiche => ({ siren, nom: `PNEUS VOISINS ${String(i + 1).padStart(2, "0")}`, naf: "45.32Z", lieu: [AIX, LILLE, LYON, MARSEILLE, NANTES, PARIS][i % 6], cree: `${2000 + (i % 15)}-0${1 + (i % 9)}-15` })),
+  ...VOISINES.map((siren, i): FicheSirene => ({ siren, nom: `PNEUS VOISINS ${String(i + 1).padStart(2, "0")}`, naf: "45.32Z", lieu: [AIX, LILLE, LYON, MARSEILLE, NANTES, PARIS][i % 6], cree: `${2000 + (i % 15)}-0${1 + (i % 9)}-15` })),
 ];
 
+/** Une société de la vitrine, telle que Sirene la décrit. */
+export const ficheSirene = (siren: string): FicheSirene => SOCIETES.find((f) => f.siren === siren)!;
 const adresse = (l: Lieu, voie = "DES ESSAIS") => ({ libelleVoieEtablissement: l.voie ?? voie, codePostalEtablissement: l.cp, libelleCommuneEtablissement: l.ville, codeCommuneEtablissement: l.insee });
-const uniteDe = (f: Fiche) => unite(0, { siren: f.siren, denominationUniteLegale: f.nom, categorieJuridiqueUniteLegale: f.cat ?? "5710", activitePrincipaleUniteLegale: f.naf, activitePrincipaleNAF25UniteLegale: "", dateCreationUniteLegale: f.cree ?? "2015-03-02", trancheEffectifsUniteLegale: f.effectif ?? "NN", ...f.unite });
-function etablissementsDe(f: Fiche): Record<string, unknown>[] {
+export const uniteDe = (f: FicheSirene) => unite(0, { siren: f.siren, denominationUniteLegale: f.nom, categorieJuridiqueUniteLegale: f.cat ?? "5710", activitePrincipaleUniteLegale: f.naf, activitePrincipaleNAF25UniteLegale: "", dateCreationUniteLegale: f.cree ?? "2015-03-02", trancheEffectifsUniteLegale: f.effectif ?? "NN", ...f.unite });
+export function etablissementsDe(f: FicheSirene): Record<string, unknown>[] {
   const commun = { siren: f.siren, activitePrincipaleEtablissement: f.naf, activitePrincipaleNAF25Etablissement: "" };
   return [
     etablissement(0, "00016", { ...commun, siret: `${f.siren}00016`, ...adresse(f.lieu), dateCreationEtablissement: f.cree ?? "2015-03-02", enseigne1Etablissement: f.enseigne ?? "" }),
@@ -83,7 +86,7 @@ function etablissementsDe(f: Fiche): Record<string, unknown>[] {
   ];
 }
 
-const depot = (de: string, nom: string, numero: number, paru: string, cloture: string, plus = {}) => annonce(numero, "dpc", { de, denomination: nom, publicationavis: "C", dateparution: paru, depot: JSON.stringify({ dateCloture: cloture, typeDepot: "Comptes annuels et rapports", ...plus }) });
+export const depot = (de: string, nom: string, numero: number, paru: string, cloture: string, plus = {}) => annonce(numero, "dpc", { de, denomination: nom, publicationavis: "C", dateparution: paru, depot: JSON.stringify({ dateCloture: cloture, typeDepot: "Comptes annuels et rapports", ...plus }) });
 const jugement = (de: string, nom: string, numero: number, paru: string, nature: string, date: string, complementJugement = "") => annonce(numero, "collective", { de, denomination: nom, dateparution: paru, tribunal: "Tribunal de Commerce de Lille Métropole", jugement: JSON.stringify({ famille: "Jugement", nature, date, complementJugement }) });
 
 /** Ce que le BODACC publie sur ces sociétés. La vente du site d'électroménager arrive à part, plus tard. */
@@ -144,9 +147,9 @@ export async function importerVitrine(prisma: PrismaClient): Promise<void> {
 }
 
 const BOUTIQUES: [string, string][] = [["pneus-exemple.fr", S.pneus], ["lilas-exemple.fr", S.lilas], ["meubles-exemple.fr", S.meubles], ["marche-exemple.fr", S.marche], ["electro-exemple.fr", S.electroAvant], ["telecom-exemple.fr", S.telecom], ["droguerie-exemple.fr", S.droguerie], ["librairie-exemple.fr", S.librairie], ["velos-exemple.fr", S.velosAvant], ["ville-exemple.fr", S.commune]];
-const VENTE_SIMPLE = (retour: string) => `<h2>Droit de rétractation</h2><p>Vous disposez d’un délai de ${retour} à compter de la réception pour vous rétracter. Les frais de retour sont à la charge du client.</p><h2>Livraison</h2><p>Livraison sous 3 à 5 jours ouvrés.</p>
+export const VENTE_SIMPLE = (retour: string) => `<h2>Droit de rétractation</h2><p>Vous disposez d’un délai de ${retour} à compter de la réception pour vous rétracter. Les frais de retour sont à la charge du client.</p><h2>Livraison</h2><p>Livraison sous 3 à 5 jours ouvrés.</p>
   <h2>Réclamations</h2><p>Écrivez au service client : Service clients, 8 rue des Essais, 44000 Nantes.</p>`;
-const contact = (domaine: string, plus = "") => page("Contact", `<h2>Service client</h2><p>Courriel : service.client@${domaine}</p><p>Téléphone : 02 40 00 00 04 (appel non surtaxé), du lundi au vendredi de 9h à 17h.</p>${plus}`);
+export const contact = (domaine: string, plus = "") => page("Contact", `<h2>Service client</h2><p>Courriel : service.client@${domaine}</p><p>Téléphone : 02 40 00 00 04 (appel non surtaxé), du lundi au vendredi de 9h à 17h.</p>${plus}`);
 
 const velos = (nom: string, siren: string): FauxSites => siteSimple("velos-exemple.fr", `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs(nom, siren)}.</p>`, VENTE_SIMPLE("14 jours"), { "/contact": contact("velos-exemple.fr") });
 const mediation = (...noms: string[]) => `<h2>Médiation</h2>${noms.map((n) => `<p>En cas de litige, le client peut saisir le médiateur de la consommation suivant : ${n}.</p>`).join("")}`;

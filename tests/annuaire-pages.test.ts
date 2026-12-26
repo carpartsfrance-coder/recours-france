@@ -5,20 +5,12 @@
  * référence par page, et de vrais liens qui mènent à chaque fiche sans script.
  */
 import assert from "node:assert/strict";
-import { Writable } from "node:stream";
 import { after, before, beforeEach, test } from "node:test";
-import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { liensDuHtml, ouvrir as aller, type ModulePage } from "../scripts/essais/pages";
 import { baseNeuve, type BaseEssai } from "./aide/base";
 import { siren } from "./aide/fichiers";
 
-type Args = { params: Promise<Record<string, string>>; searchParams: Promise<Record<string, string>> };
-type Module = { default: (a: Args) => Promise<ReactNode>; generateMetadata?: (a: Args) => Promise<Metadata>; metadata?: Metadata };
-type Reponse = { status: number; vers: string | null; html: string; meta: Metadata | null };
-
 let base: BaseEssai;
-let pages: Record<"secteur" | "boutiques" | "departement" | "commune", Module>;
-let rendre: (n: ReactNode) => Promise<string>;
 const LE = new Date("2026-12-20T03:00:00Z");
 
 before(async () => {
@@ -26,19 +18,6 @@ before(async () => {
   process.env.DATABASE_URL = base.url;
   process.env.APP_URL = "https://recours-france.fr";
   process.env.REGLE_INDEXATION = "services";
-  const { renderToPipeableStream } = await import("react-dom/server");
-  rendre = (n) => new Promise((ok, non) => {
-    let html = "";
-    const sortie = new Writable({ write(m: Buffer, _e, fin) { html += m.toString(); fin(); }, final(fin) { ok(html); fin(); } });
-    const flux = renderToPipeableStream(n, { onAllReady: () => flux.pipe(sortie), onError: non });
-  });
-  // Chaque page attend ses propres segments ; `aller` les lui donne tous.
-  pages = {
-    secteur: await import("../src/app/annuaire/[secteur]/page"),
-    boutiques: await import("../src/app/annuaire/[secteur]/boutiques-en-ligne/page"),
-    departement: await import("../src/app/annuaire/[secteur]/[departement]/page"),
-    commune: await import("../src/app/annuaire/[secteur]/[departement]/[commune]/page"),
-  } as unknown as typeof pages;
 });
 after(async () => {
   const { prisma } = await import("../src/lib/db");
@@ -47,26 +26,7 @@ after(async () => {
 });
 beforeEach(() => base.prisma.$executeRawUnsafe(`TRUNCATE "FichePublique", "SelectionFiches", "RetraitDiffusion", "CompteurAnnuaire", "Entreprise", "Boutique" CASCADE`));
 
-/** Aller à une adresse. L'adresse choisit la page, comme le ferait le serveur. */
-async function aller(adresse: string): Promise<Reponse> {
-  const u = new URL(adresse, "http://essai.local");
-  const [, , secteur, deuxieme, commune] = u.pathname.split("/");
-  const [m, params] = !deuxieme ? [pages.secteur, { secteur }] : deuxieme === "boutiques-en-ligne" ? [pages.boutiques, { secteur }] : commune ? [pages.commune, { secteur, departement: deuxieme, commune }] : [pages.departement, { secteur, departement: deuxieme }];
-  const args = (): Args => ({ params: Promise.resolve(params as Record<string, string>), searchParams: Promise.resolve(Object.fromEntries(u.searchParams)) });
-  try {
-    const html = await rendre(await m.default(args()));
-    return { status: 200, vers: null, html, meta: await m.generateMetadata!(args()) };
-  } catch (e) {
-    const digest = String((e as { digest?: string }).digest ?? "");
-    if (digest.startsWith("NEXT_HTTP_ERROR_FALLBACK;")) return { status: Number(digest.split(";")[1]), vers: null, html: "", meta: null };
-    if (digest.startsWith("NEXT_REDIRECT;")) return { status: Number(digest.split(";")[3]), vers: digest.split(";")[2], html: "", meta: null };
-    throw e;
-  }
-}
-
-type Lien = { href: string; rel: string };
-const liens = (html: string): Lien[] => [...html.matchAll(/<a\b([^>]*)>/g)].map((m) => ({ href: (m[1].match(/href="([^"]*)"/)?.[1] ?? "").replace(/&amp;/g, "&"), rel: m[1].match(/rel="([^"]*)"/)?.[1] ?? "" }));
-const suivis = (html: string) => liens(html).filter((l) => !l.rel.includes("nofollow")).map((l) => l.href);
+const suivis = (html: string) => liensDuHtml(html).filter((l) => !l.rel.includes("nofollow")).map((l) => l.href);
 const fiches = (html: string) => suivis(html).filter((h) => /^\/(entreprises|boutiques)\/./.test(h));
 
 async function documenter(n: number, lieu: (i: number) => { departement: string; communeSlug: string; commune: string | null }, type: "ENTREPRISE" | "BOUTIQUE" = "ENTREPRISE", depart = 1) {
@@ -101,7 +61,8 @@ test("les seize secteurs répondent, même avant le premier calcul de nuit", asy
 test("un numéro de page : le premier renvoie à l’adresse nue, un mauvais n’existe pas", async () => {
   await documenter(230, () => MARSEILLE);
   await calculer();
-  assert.deepEqual(await aller(`${DEPT}?page=1`), { status: 308, vers: DEPT, html: "", meta: null });
+  const premiere = await aller(`${DEPT}?page=1`);
+  assert.deepEqual([premiere.status, premiere.vers, premiere.html], [308, DEPT, ""]);
   for (const p of ["0", "-1", "01", "2.0", "abc", "", "1e1", "+2", "4", "9999", "99999999999999999999"]) assert.equal((await aller(`${DEPT}?page=${encodeURIComponent(p)}`)).status, 404, `« ${p} »`);
   for (const p of [2, 3]) assert.equal((await aller(`${DEPT}?page=${p}`)).status, 200);
 });
@@ -181,7 +142,7 @@ test("une commune sans fiche documentée répond, hors de l’index, sans pousse
   const guines = await aller("/annuaire/automobile/62-pas-de-calais/guines");
   assert.deepEqual([guines.status, guines.meta!.robots], [200, { index: false, follow: true }]);
   assert.equal(fiches(guines.html).length, 0);
-  assert.equal(liens(guines.html).filter((l) => l.href.startsWith("/entreprises/x-") && l.rel.includes("nofollow")).length, 40);
+  assert.equal(liensDuHtml(guines.html).filter((l) => l.href.startsWith("/entreprises/x-") && l.rel.includes("nofollow")).length, 40);
   const dept = await aller("/annuaire/automobile/62-pas-de-calais");
   assert.equal(dept.status, 200);
   assert.ok(!suivis(dept.html).some((h) => h.endsWith("/guines")), "le département ne renvoie pas vers une liste vide");
@@ -204,7 +165,7 @@ test("une fiche retirée quitte la liste à l’instant, et la liste ne se déca
 test("chaque page fixe du plan de site se désigne elle-même comme référence", async () => {
   const { PAGES_FIXES } = await import("../src/lib/publication/plan");
   for (const chemin of PAGES_FIXES) {
-    const m = (await import(`../src/app${chemin === "/" ? "" : chemin}/page`)) as Module;
+    const m = (await import(`../src/app${chemin === "/" ? "" : chemin}/page`)) as ModulePage;
     const meta = m.metadata ?? (await m.generateMetadata!({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
     assert.equal(new URL(String(meta.alternates?.canonical ?? "/absente"), "https://recours-france.fr").pathname, chemin);
     assert.ok(!meta.robots || (meta.robots as { index?: boolean }).index !== false, `${chemin} est dans le plan : elle ne peut pas être écartée de l’index`);
