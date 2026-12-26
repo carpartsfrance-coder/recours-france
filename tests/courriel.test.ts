@@ -131,6 +131,21 @@ test("les réglages du propriétaire gardent leurs libertés : guillemets, nom, 
   ]);
 });
 
+test("le formulaire de contact ne dit « envoyé » que si le message est parti", async () => {
+  const { envoyerContact } = await import("../src/app/contact/actions");
+  const saisie = () => { const f = new FormData(); for (const [k, v] of Object.entries({ sujet: "Autre demande", email: "camille@exemple.invalid", message: "Un message assez long pour être accepté.", reference: "" })) f.set(k, v); return f; };
+  assert.ok((await enConfiance(() => envoyerContact({}, saisie()))).succes);
+  assert.deepEqual(smtp.recus.map((r) => r.destinataires[0]), ["reponses@exemple.invalid", "camille@exemple.invalid"]);
+  // En production, une messagerie sans réglage ou un serveur qui refuse : la personne l'apprend.
+  const avant = process.env.NODE_ENV, muets = [mock.method(console, "info", () => undefined), mock.method(console, "error", () => undefined)];
+  Object.assign(process.env, { NODE_ENV: "production" });
+  try {
+    assert.match((await envoyerContact({}, saisie())).erreur ?? "", /n’est pas parti/, "certificat refusé");
+    process.env.MAIL_ENABLED = "false";
+    assert.match((await envoyerContact({}, saisie())).erreur ?? "", /n’est pas parti/, "envoi éteint");
+  } finally { Object.assign(process.env, { NODE_ENV: avant }); if (avant === undefined) delete (process.env as Record<string, string | undefined>).NODE_ENV; muets.forEach((m) => m.mock.restore()); }
+});
+
 test("sans MAIL_ENABLED=true, rien ne sort de la machine", async () => {
   for (const v of ["", "false", "oui"]) {
     process.env.MAIL_ENABLED = v;

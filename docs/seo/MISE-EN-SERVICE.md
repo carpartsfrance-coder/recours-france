@@ -56,13 +56,28 @@ La page publique d'un dossier affichait le lien privé de son auteur. Avec ce li
 pièces et on peut supprimer le dossier. Le correctif tient dans un fichier, `a9d08a3`. **Il est sur `main` depuis le
 26 décembre 2026**, et Render met en ligne dès que `main` change.
 
-Contrôlez-le dans Render : l'onglet « Events » du site doit montrer un déploiement réussi de `a9d08a3`. Sinon, lancez-le avec
-« Manual Deploy ». Vérifiez ensuite que les courriels partent, car le lien privé n'arrive plus que par là. Dans l'onglet
-« Shell » du site (mettez votre adresse) :
+**D'abord, rallumer les courriels : ils ne partent pas.** Vérifié le 26 décembre avec deux messages d'essai par le formulaire de
+contact. Aucun n'est arrivé, et le site répond aussi vite que s'il n'envoyait rien : il n'essaie même pas. Il manque donc un
+réglage au service `recours-france`, dans Render. Chez MailerSend, le domaine est validé depuis le 22 août et rien n'est signalé.
+
+En attendant, une personne qui dépose un dossier ne peut pas y revenir, et les messages du formulaire de contact se perdent alors
+que le site répond « envoyé ». Il faut, dans « Environment » :
+
+| Variable | Valeur |
+|---|---|
+| `MAIL_ENABLED` | `true` |
+| `SMTP_HOST`, `SMTP_PORT` | `smtp.mailersend.net`, `587` |
+| `SMTP_USER`, `SMTP_PASSWORD` | à créer dans MailerSend : Domaines, `recours-france.fr`, « SMTP ». Le mot de passe ne s'affiche qu'une fois |
+| `MAIL_REPLY_TO`, `ALERTE_EMAIL` | une boîte que vous lisez vraiment |
+
+Mettez les mêmes sur `recours-relances` et `recours-contestations`. Ensuite, dans l'onglet « Shell » du site :
 
 ```bash
 npm run essai:courriel -- vous@exemple.fr
 ```
+
+**N'allez pas plus loin tant que cet essai n'est pas arrivé.** Fermer les liens avant couperait des personnes de leur dossier : le
+nouveau lien leur parvient par courriel.
 
 Enfin, depuis votre ordinateur et la branche `claude/amazing-bohr-voiras`, comptez les liens restés ouverts, et fermez-les.
 Personne ne perd son dossier : la page d'un lien fermé propose d'en recevoir un nouveau par courriel.

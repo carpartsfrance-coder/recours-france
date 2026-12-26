@@ -38,21 +38,25 @@ export async function envoyerContact(_precedent: EtatAction, donnees: FormData):
 
   const html = gabarit("Votre message a bien été reçu", corps);
 
+  // Le message lui-même, vers la boîte du service. S'il ne part pas, la personne
+  // doit le savoir : le site a longtemps répondu « envoyé » sans rien envoyer.
+  const parti = await envoyer({
+    destinataire: process.env.MAIL_REPLY_TO || "contact@recours-france.fr",
+    sujet: `[Contact] ${d.sujet} — ${d.email}`,
+    html,
+    texte: versTexte(html),
+    repondreA: d.email,
+  }).then((r) => r.envoye, (e) => { console.error("[mail] contact, copie du service", e); return false; });
+  if (!parti && process.env.NODE_ENV === "production") {
+    return { erreur: "Votre message n’est pas parti : notre messagerie ne répond pas. Gardez votre texte et réessayez plus tard." };
+  }
+
   await envoyer({
     destinataire: d.email,
     sujet: `Votre message — ${d.sujet}`,
     html,
     texte: versTexte(html),
   }).catch((e) => console.error("[mail] contact", e));
-
-  // Copie interne, adressée à la boîte de réception du service.
-  await envoyer({
-    destinataire: process.env.MAIL_REPLY_TO || "contact@recours-france.fr",
-    sujet: `[Contact] ${d.sujet} — ${d.email}`,
-    html,
-    texte: versTexte(html),
-    repondreA: d.email,
-  }).catch(() => undefined);
 
   return {
     succes: true,

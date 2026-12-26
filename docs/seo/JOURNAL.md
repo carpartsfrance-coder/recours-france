@@ -124,7 +124,7 @@ avant tout autre envoi vers `main`.
 | Base muette, sonde de l'hébergeur, foule à l'entrée, extinction, redirection | 14 | idem |
 | Robot : réseau, lecture, enregistrement | 81 | idem |
 | Contacts et médiateur affichés | 3 | idem |
-| Courriels envoyés pour de bon à un faux serveur local : chiffrement, mot de passe, adresses piégées, réglages | 9 | idem |
+| Courriels envoyés pour de bon à un faux serveur local : chiffrement, mot de passe, adresses piégées, réglages, formulaire de contact | 10 | idem |
 | Composition, décision, versions, simulation, conditions de vente, plan de site | 65 | idem |
 | Une fiche ouverte seule dit la même chose que recomposée la nuit (retirer une des 26 tables lues fait échouer l'essai) | 2 | idem |
 | Une fiche ne change que le jour annoncé (toute la vitrine, sur quatre ans) | 2 | idem |
@@ -156,7 +156,7 @@ avant tout autre envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 54 fichiers d'essai, 513 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 54 fichiers d'essai, 514 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -196,6 +196,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 
 ## Reste à signaler au propriétaire
 
+- **Les courriels du site en ligne ne partent pas** (deux essais le 26 décembre par le formulaire de contact, 143 ms avec envoi, 140 ms
+  sans) : réglage absent dans Render. À régler avant de fermer les liens privés et avant de rallumer les rappels.
 - `npm audit --omit=dev` garde quatre alertes, toutes dans l'outil en ligne de commande de Prisma, corrigées seulement par sa
   version majeure 8 : à traiter à part.
 - Avant le 5 janvier 2027 : archiver le dernier stock Sirene à double codification NAF.
