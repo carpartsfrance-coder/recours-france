@@ -20,6 +20,9 @@ const COLONNES = [
 
 const NON_RETIREE = `NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = v.type::text::"TypeSujet" AND r."sujetCle" = v.cle AND r.portee = 'FICHE' AND r."leveLe" IS NULL)`;
 
+/** Une version d'avant un retrait peut nommer, dans son résumé, celui qui s'est retiré depuis. La page se recompose ; la ligne des listes le tait. */
+const SANS_RETIRE = `CASE WHEN EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" IN ('ENTREPRISE', 'BOUTIQUE') AND r."sujetCle" IN (SELECT jsonb_array_elements_text(v.contenu->'cites')) AND r.portee = 'FICHE' AND r."leveLe" IS NULL) THEN '{"resume": null}'::jsonb ELSE '{}'::jsonb END`;
+
 const PLUS_RECENTE = `(deja.numero IS NULL OR deja.numero <= v.numero)`;
 
 type Ecrite = { type: string; cle: string; chemin: string };
@@ -33,7 +36,7 @@ export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknow
     `INSERT INTO "FichePublique" (type, cle, "premiereEligibiliteLe", ${COLONNES.map((c) => `"${c}"`).join(", ")})
      SELECT l.type, l.cle, CASE WHEN l.indexable THEN now() END, ${COLONNES.map((c) => `l."${c}"`).join(", ")}
      FROM "VersionFiche" v LEFT JOIN "FichePublique" deja ON deja.type = v.type AND deja.cle = v.cle
-     CROSS JOIN LATERAL jsonb_populate_record(NULL::"FichePublique", '{"liee": true}'::jsonb || (v.decision->'ligne') || jsonb_build_object('versionId', v.id, 'decideeLe', now())) AS l
+     CROSS JOIN LATERAL jsonb_populate_record(NULL::"FichePublique", '{"liee": true}'::jsonb || (v.decision->'ligne') || jsonb_build_object('versionId', v.id, 'decideeLe', now()) || ${SANS_RETIRE}) AS l
      WHERE ${ou} AND ${NON_RETIREE}
      ON CONFLICT (type, cle) DO UPDATE SET "premiereEligibiliteLe" = coalesce("FichePublique"."premiereEligibiliteLe", EXCLUDED."premiereEligibiliteLe"), ${COLONNES.map((c) => `"${c}" = EXCLUDED."${c}"`).join(", ")}
      RETURNING type::text AS type, cle, chemin`,

@@ -165,7 +165,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const societes = lignes.filter((l) => l.categorieJuridique !== "1000");
 
   const [
-    limites, etablissements, exercices, anciensComptes, annonces, anciensEvenements, procedures, relations, corrections, qualifications, rappels, decisions, sanctions, dossiers, homonymes, dates, comptesOrigine,
+    limites, etablissements, exercices, anciensComptes, annonces, anciensEvenements, procedures, toutesRelations, corrections, qualifications, rappels, decisions, sanctions, dossiers, homonymes, dates, comptesOrigine,
   ] = await Promise.all([
     restrictions(client, "ENTREPRISE", cles),
     client.$queryRawUnsafe<EtablissementBrut[]>(
@@ -206,6 +206,11 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   ]);
 
   // ── Les sites de ces sociétés ──────────────────────────────────────────────
+  // Un site retiré n'est plus cité nulle part, pas même par la société qui le tient.
+  const limitesDesSites = await restrictions(client, "BOUTIQUE", [...lignes.flatMap((l) => l.boutiques.map((b) => b.domaine)), ...toutesRelations.flatMap((r) => (r.deType === "DOMAINE" ? [r.deCle] : []))]);
+  const montrable = (domaine: string) => !limitesDesSites.get(domaine)?.fiche;
+  const relations = toutesRelations.filter((r) => r.deType !== "DOMAINE" || montrable(r.deCle));
+  for (const l of lignes) l.boutiques = l.boutiques.filter((b) => montrable(b.domaine));
   const domainesDe = new Map<string, Set<string>>();
   // Un site quitté reste dans l'histoire de la société, plus dans ses contacts.
   const domainesTenus = new Map<string, Set<string>>();
@@ -222,7 +227,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];
   if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
   const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren), ...corrections.flatMap((x) => (x.champ === "numero_double" ? [String(x.valeur)] : []))];
-  const [canaux, designations, faitsDesSites, boutiques, citees, groupes, sirets, enControle, limitesDesSites] = await Promise.all([
+  const [canaux, toutesDesignations, faitsDesSites, boutiques, citees, groupes, sirets, enControle] = await Promise.all([
     client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
     designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
     domaines.length ? client.fait.findMany({ where: { sujetType: "DOMAINE", sujetCle: { in: domaines }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }) : [],
@@ -231,10 +236,10 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     groupesDe(client, lignes.map((l) => ({ naf: l.naf, exercices: exercices.filter((x) => x.siren === l.siren) }))),
     restrictions(client, "ETABLISSEMENT", etablissements.map((x) => x.siret)),
     questionsOuvertes(client, [{ sujetType: "ENTREPRISE", sujetCle: { in: cles } }, ...(domaines.length ? [{ sujetType: "DOMAINE" as const, sujetCle: { in: domaines } }] : [])]),
-    restrictions(client, "BOUTIQUE", domaines),
   ]);
   // Un contact masqué sur la page du site l'est aussi sur celle de la société.
-  const contacts = canaux.filter((c) => !limitesDesSites.get(c.domaine)?.fiche && !limitesDesSites.get(c.domaine)?.champs.has(masqueDuContact(c.type)));
+  const contacts = canaux.filter((c) => montrable(c.domaine) && !limitesDesSites.get(c.domaine)?.champs.has(masqueDuContact(c.type)));
+  const designations = toutesDesignations.filter((d) => montrable(d.domaine));
 
   const parEntreprise = <T extends { entrepriseId: string | null }>(l: T[]) => regrouper(l, (x) => x.entrepriseId ?? "");
   const parSiren = <T extends { siren: string | null }>(l: T[]) => regrouper(l, (x) => x.siren ?? "");

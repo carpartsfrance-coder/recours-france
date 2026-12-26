@@ -153,7 +153,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date, enric
     homonymes: d.homonymes.filter((h) => h.siren !== autreNumero?.siren && !d.societes.get(h.siren)?.retiree).map((h) => ({ siren: h.siren, nom: h.commune ? `${h.denomination} ${aCommune(communeEnTitre(h.commune))}` : h.denomination, chemin: `/entreprises/${h.slug}`, active: h.active })),
     contacts, services, offre, mediateur, mediateurContradictoire: contradiction, sites, contactsPortesParBoutique, dossiers, finances, procedures, chronologie, successions, etablissements, qualifications, qualificationsAutres: toutesQualifications.length - qualifications.length, rappels, rappelsAutres, decisions, sanctions,
     evenement, relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
-    cites: [...new Set([autreNumero?.siren ?? "", ...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
+    cites: [...new Set([autreNumero?.siren ?? "", ...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.flatMap((s) => [s.domaine, s.au ? (suivantDu(d, s)?.siren ?? "") : ""])])].filter(Boolean),
     enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
   };
   // Titre, phrases et sources ne parlent que de ce que la page montre.

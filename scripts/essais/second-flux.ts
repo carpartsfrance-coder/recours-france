@@ -32,27 +32,36 @@ const N_VENTE = 9_101, N_DEPOT = 9_102;
 const jourDe = (maintenant: Date, avant: number): Jour => ajouterJours(versJour(maintenant)!, -avant);
 const FERMEES_PAR_ERREUR = [S.toiture, S.droguerie];
 
-async function nouveautesSirene(prisma: PrismaClient, jour: Jour, fiches: { f: FicheSirene; unite?: Record<string, unknown> }[], avecLieux: boolean, forcer: boolean) {
+/** Un essai peut remplacer l'import par le même, accidenté : coupé, puis repris. */
+export type Importer = typeof importer;
+type OptionsFlux = { /** Rejoue les mêmes fichiers tels quels. */ forcer?: boolean; importerLot?: Importer };
+
+async function nouveautesSirene(prisma: PrismaClient, jour: Jour, fiches: { f: FicheSirene; unite?: Record<string, unknown> }[], avecLieux: boolean, { forcer = false, importerLot = importer }: OptionsFlux) {
   const d = dossier();
   const traite = `${jour}T10:00:00`;
-  const lots = [(await importer(prisma, uniteLegalesJour, csv(path.join(d, "unites-jour.csv"), COLONNES_UNITES, fiches.map(({ f, unite }) => ({ ...uniteDe(f), dateDernierTraitementUniteLegale: traite, ...unite }))), { millesime: jour, forcer })).lot];
-  if (avecLieux) lots.push((await importer(prisma, etablissementsJour, csv(path.join(d, "etablissements-jour.csv"), COLONNES_ETABLISSEMENTS, fiches.flatMap(({ f }) => etablissementsDe(f).map((e) => ({ ...e, dateDernierTraitementEtablissement: traite })))), { millesime: jour, forcer })).lot);
+  const lots = [(await importerLot(prisma, uniteLegalesJour, csv(path.join(d, "unites-jour.csv"), COLONNES_UNITES, fiches.map(({ f, unite }) => ({ ...uniteDe(f), dateDernierTraitementUniteLegale: traite, ...unite }))), { millesime: jour, forcer })).lot];
+  if (avecLieux) lots.push((await importerLot(prisma, etablissementsJour, csv(path.join(d, "etablissements-jour.csv"), COLONNES_ETABLISSEMENTS, fiches.flatMap(({ f }) => etablissementsDe(f).map((e) => ({ ...e, dateDernierTraitementEtablissement: traite })))), { millesime: jour, forcer })).lot);
   return lots;
 }
 
 /** Quelques jours plus tôt : Sirene déclare fermées deux sociétés qui ne le sont pas. */
 export const fermerParErreur = (prisma: PrismaClient, maintenant: Date) =>
-  nouveautesSirene(prisma, jourDe(maintenant, 5), FERMEES_PAR_ERREUR.map((s) => ({ f: ficheSirene(s), unite: { etatAdministratifUniteLegale: "C", dateDebut: jourDe(maintenant, 6) } })), false, false);
+  nouveautesSirene(prisma, jourDe(maintenant, 5), FERMEES_PAR_ERREUR.map((s) => ({ f: ficheSirene(s), unite: { etatAdministratifUniteLegale: "C", dateDebut: jourDe(maintenant, 6) } })), false, {});
+
+/** Une société fait valoir son opposition auprès de l'Insee : le fichier du jour la masque. */
+export const opposerDansSirene = (prisma: PrismaClient, maintenant: Date, siren: string) =>
+  nouveautesSirene(prisma, jourDe(maintenant, 0), [{ f: ficheSirene(siren), unite: { statutDiffusionUniteLegale: "P", denominationUniteLegale: "[ND]" } }], false, {});
 
 export type Arrivages = { lots: { source: string; lues: number; creees: number; modifiees: number }[]; visite: BilanVisite };
 
-/** La journée de nouveautés. `forcer` la rejoue telle quelle. */
-export async function appliquerSecondFlux(prisma: PrismaClient, maintenant: Date, { forcer = false } = {}): Promise<Arrivages> {
+/** La journée de nouveautés. */
+export async function appliquerSecondFlux(prisma: PrismaClient, maintenant: Date, o: OptionsFlux = {}): Promise<Arrivages> {
+  const { forcer = false, importerLot = importer } = o;
   const [hier, venteLe] = [jourDe(maintenant, 1), jourDe(maintenant, 30)];
   const lots = await nouveautesSirene(prisma, hier, [
     ...FERMEES_PAR_ERREUR.map((s) => ({ f: ficheSirene(s), unite: { etatAdministratifUniteLegale: "A", dateDebut: ficheSirene(s).cree } })),
     { f: { siren: REPRISE, nom: "LILAS REPRISE EXEMPLE", naf: "47.91A", lieu: NANTES, cree: jourDe(maintenant, 60) } },
-  ], true, forcer);
+  ], true, o);
 
   const annonces = [
     annonce(N_VENTE, "vente", {
@@ -63,7 +72,7 @@ export async function appliquerSecondFlux(prisma: PrismaClient, maintenant: Date
     // Des comptes clos il y a deux ans, publiés cette semaine.
     depot(S.duo2, "DUO SUD EXEMPLE", N_DEPOT, jourDe(maintenant, 3), `${maintenant.getUTCFullYear() - 2}-12-31`),
   ];
-  lots.push((await importer(prisma, bodacc, jsonl(path.join(dossier(), "bodacc-jour.jsonl"), annonces), { millesime: hier, forcer })).lot);
+  lots.push((await importerLot(prisma, bodacc, jsonl(path.join(dossier(), "bodacc-jour.jsonl"), annonces), { millesime: hier, forcer })).lot);
 
   const sites = siteSimple(SITE_VENDU, `<h2>Éditeur du site</h2><p>Le site est édité par ${rcs("LILAS REPRISE EXEMPLE", REPRISE, "Nantes")}.</p>`, `<p>Version en vigueur au 3 mars 2026.</p>${VENTE_SIMPLE("14 jours")}<h2>Médiation</h2><p>Médiateur de la consommation : Centre de médiation Exemple, www.mediation-exemple.fr</p>`, { "/contact": contact(SITE_VENDU) });
   const s = await servirFauxSites(sites);

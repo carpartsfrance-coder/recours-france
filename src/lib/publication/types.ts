@@ -152,7 +152,7 @@ type Commun = {
   questions: Question[];
   titre: string;
   description: string;
-  /** SIREN cités : si l'un d'eux se retire, son nom disparaît d'ici aussi. */
+  /** Sociétés (SIREN) et sites (domaine) cités : si l'un d'eux se retire, son nom disparaît d'ici aussi. */
   cites: string[];
   /** Un fait contredit et mis en attente : la fiche le dit sans choisir. */
   enControle: string[];

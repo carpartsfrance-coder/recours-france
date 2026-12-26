@@ -75,6 +75,7 @@ async function appliquerRetrait(client: Client, d: DemandeRetrait): Promise<stri
     if (d.origine === "SIRENE" || d.origine === "OPPOSITION") await client.entreprise.deleteMany({ where: { siren: d.cle } });
   } else if (d.type === "BOUTIQUE") {
     await effacerPublication(client, "BOUTIQUE", d.cle);
+    chemins.push(...(await toucherTenants(client, d.cle, "retrait d’un site cité")));
   } else {
     await toucher(client, "ENTREPRISE", d.cle.slice(0, 9), "retrait d’un établissement", 0);
   }
@@ -113,6 +114,23 @@ export async function fichesLiees(client: Client, type: "ENTREPRISE" | "BOUTIQUE
   return [{ type, cle }, ...[...new Set(autres)].map((c) => ({ type: autre, cle: c }))];
 }
 
+/** Les sociétés dont la fiche nomme un site : celle qui le tient, celles qui l'ont tenu. Rend leurs adresses. */
+async function toucherTenants(client: Client, domaine: string, raison: string): Promise<string[]> {
+  const relations = await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: domaine, versType: "ENTREPRISE" }, select: { versCle: true } });
+  const societes = await client.entreprise.findMany({ where: { OR: [{ boutiques: { some: { domaine } } }, { siren: { in: relations.map((r) => r.versCle) } }] }, select: { siren: true, slug: true } });
+  await refaireAussitot(client, societes.map((s) => ({ type: "ENTREPRISE" as const, cle: s.siren })), raison);
+  return societes.map((s) => `/entreprises/${s.slug}`);
+}
+
+/**
+ * En tête de file, et sans leur résumé d'ici là : dans les listes, il peut dire
+ * « Vendeur : … » ou « Vend sur … ». La page, elle, est déjà recomposée à la lecture.
+ */
+async function refaireAussitot(client: Client, fiches: { type: "ENTREPRISE" | "BOUTIQUE"; cle: string }[], raison: string): Promise<void> {
+  for (const f of fiches) await toucher(client, f.type, f.cle, raison, 0);
+  for (const type of ["ENTREPRISE", "BOUTIQUE"] as const) await client.fichePublique.updateMany({ where: { type, cle: { in: fiches.filter((f) => f.type === type).map((f) => f.cle) } }, data: { resume: null } });
+}
+
 /** Le masque qui cache un contact de ce type. */
 export const masqueDuContact = (type: string): string => (type === "EMAIL" ? "email" : type === "TELEPHONE" ? "telephone" : "contact");
 
@@ -138,8 +156,7 @@ async function toucherCitantes(client: Client, siren: string, raison: string): P
     client.boutique.findMany({ where: { domaine: { in: [...domaines] } }, select: { domaine: true, slug: true } }),
     client.entreprise.findMany({ where: { siren: { in: [...sirens] } }, select: { siren: true, slug: true } }),
   ]);
-  for (const b of liees) await toucher(client, "BOUTIQUE", b.domaine, raison, 0);
-  for (const s of societes) await toucher(client, "ENTREPRISE", s.siren, raison, 0);
+  await refaireAussitot(client, [...liees.map((b) => ({ type: "BOUTIQUE" as const, cle: b.domaine })), ...societes.map((s) => ({ type: "ENTREPRISE" as const, cle: s.siren }))], raison);
   return [...liees.map((b) => `/boutiques/${b.slug}`), ...societes.map((s) => `/entreprises/${s.slug}`)];
 }
 
@@ -154,6 +171,7 @@ export async function lever(client: Client, d: Pick<DemandeRetrait, "type" | "cl
   if (d.type !== "ETABLISSEMENT") for (const f of await fichesLiees(client, d.type, d.cle)) await toucher(client, f.type, f.cle, "retrait levé", 10);
   // Les pages qui avaient cessé de la nommer peuvent la nommer de nouveau, et la sienne répondait « introuvable ».
   if (d.type === "ENTREPRISE" && (d.portee ?? "FICHE") === "FICHE") chemins.push(...(await toucherCitantes(client, d.cle, "retrait levé")));
+  if (d.type === "BOUTIQUE" && (d.portee ?? "FICHE") === "FICHE") chemins.push(...(await toucherTenants(client, d.cle, "retrait levé")));
   await noterPurge(client, chemins);
   return true;
 }

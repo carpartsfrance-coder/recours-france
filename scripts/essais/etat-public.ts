@@ -63,6 +63,26 @@ export async function photographierPublic(prisma: PrismaClient, enPlus: string[]
   return { pages, plan, xml };
 }
 
+/** Ce qui entoure une fiche : ses formulaires, ses dossiers, son PDF, le point d'accès public, le service de réclamation. */
+const AUTOUR = { ENTREPRISE: ["/dossiers", "/contester", "/revendiquer", "/signaler-une-erreur", "/suivre", "/tous-les-avis", "/fiche.pdf"], BOUTIQUE: ["/signaler-une-erreur"] };
+
+/**
+ * Toutes les adresses où le nom d'une société peut paraître : l'état public, ce
+ * qui entoure chaque fiche, et la recherche. Sert à prouver qu'un retrait est
+ * complet. Le texte des PDF est écrit en clair : il se lit comme celui des pages.
+ */
+export async function toutesLesSurfaces(prisma: PrismaClient, recherches: string[], enPlus: string[] = []): Promise<Map<string, string>> {
+  const { pages, xml } = await photographierPublic(prisma, enPlus);
+  const [societes, boutiques] = [await prisma.entreprise.findMany({ select: { siren: true, slug: true } }), await prisma.boutique.findMany({ select: { slug: true } })];
+  const adresses = [
+    ...societes.flatMap((e) => [`/entreprises/${e.slug}`, ...AUTOUR.ENTREPRISE.map((x) => `/entreprises/${e.slug}${x}`), `/api/entreprises/${e.siren}`, `/signaler/${e.slug}`]),
+    ...boutiques.flatMap((b) => [`/boutiques/${b.slug}`, ...AUTOUR.BOUTIQUE.map((x) => `/boutiques/${b.slug}${x}`), `/signaler/${b.slug}?via=${b.slug}`]),
+    ...recherches.flatMap((q) => [`/api/recherche?q=${encodeURIComponent(q)}`, `/signaler?q=${encodeURIComponent(q)}`, `/entreprises?q=${encodeURIComponent(q)}`, `/boutiques?q=${encodeURIComponent(q)}`]),
+  ];
+  await parLots(adresses.filter((a) => !pages.has(a)), 6, async (a) => { pages.set(a, await ouvrir(a)); });
+  return new Map([...[...pages].map(([a, p]): [string, string] => [a, p.octets?.subarray(0, 5).toString() === "%PDF-" ? p.octets.toString("latin1") : p.document]), ...xml]);
+}
+
 /** Ce que la page dit d'elle-même. Les liens vers les voisines suivent la vie des autres fiches : ils se comparent à part. */
 export const propre = (p: PageOuverte | undefined): string => (p ? `${p.status} ${p.vers ?? ""}\n${sansVoisines(p.document)}` : "");
 export const liensVoisins = (p: PageOuverte | undefined): string[] => { const m = p?.html.match(/<nav class="rff-voisins"[\s\S]*?<\/nav>/); return m ? liensDuHtml(m[0]).map((l) => l.href) : []; };

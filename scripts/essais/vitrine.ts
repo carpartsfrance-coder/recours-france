@@ -125,7 +125,11 @@ export const COMPTES: Record<string, unknown>[] = [
   compte(S.garage, "2017-12-31", 410_000, 12_000, { type_bilan: "S" }),
 ];
 
+/** Les fichiers déjà importés, avec leur connecteur : un essai peut les reprendre pour les abîmer. */
+export const FICHIERS: { connecteur: Connecteur<never>; fichier: string }[] = [];
+
 export async function importerLignes<L>(prisma: PrismaClient, connecteur: Connecteur<L>, fichier: string, millesime: string) {
+  FICHIERS.push({ connecteur: connecteur as unknown as Connecteur<never>, fichier });
   const { lot } = await importer(prisma, connecteur, fichier, { millesime, forcer: true });
   return lot;
 }
