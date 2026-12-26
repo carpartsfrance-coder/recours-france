@@ -56,12 +56,15 @@ La page publique d'un dossier affichait le lien privé de son auteur. Avec ce li
 pièces et on peut supprimer le dossier. Le correctif tient dans un fichier, `a9d08a3`. **Il est sur `main` depuis le
 26 décembre 2026**, et Render met en ligne dès que `main` change.
 
-**D'abord, rallumer les courriels : ils ne partent pas.** Vérifié le 26 décembre avec deux messages d'essai par le formulaire de
-contact. Aucun n'est arrivé, et le site répond aussi vite que s'il n'envoyait rien : il n'essaie même pas. Il manque donc un
-réglage au service `recours-france`, dans Render. Chez MailerSend, le domaine est validé depuis le 22 août et rien n'est signalé.
+**D'abord, rallumer les courriels : ils ne partent pas.** Vérifié le 26 décembre avec deux messages d'essai, puis dans le journal du
+site sur Render, qui répond à chaque fois « envoi désactivé ». Les variables ci-dessous existent toutes sur le service
+`recours-france`, mais l'une au moins de `MAIL_ENABLED`, `SMTP_HOST` ou `SMTP_USER` est vide ou éteinte (Render n'en montre que les
+noms). Chez MailerSend, le domaine est validé depuis le 22 août et rien n'est signalé.
 
-En attendant, une personne qui dépose un dossier ne peut pas y revenir, et les messages du formulaire de contact se perdent alors
-que le site répond « envoyé ». Il faut, dans « Environment » :
+En attendant, une personne qui a perdu son lien privé ne peut pas en recevoir un autre, et les messages du formulaire de contact
+se perdent alors que le site répond « envoyé » : trois en trente jours, le 17 et le 23 décembre. Leur texte était sur le disque du
+serveur, effacé à chaque mise en ligne. L'adresse des trois personnes se lit encore dans le journal de Render (cherchez
+`mail-outbox`), pendant trente jours. Il faut, dans « Environment » :
 
 | Variable | Valeur |
 |---|---|
@@ -70,7 +73,7 @@ que le site répond « envoyé ». Il faut, dans « Environment » :
 | `SMTP_USER`, `SMTP_PASSWORD` | à créer dans MailerSend : Domaines, `recours-france.fr`, « SMTP ». Le mot de passe ne s'affiche qu'une fois |
 | `MAIL_REPLY_TO`, `ALERTE_EMAIL` | une boîte que vous lisez vraiment |
 
-Mettez les mêmes sur `recours-relances` et `recours-contestations`. Ensuite, dans l'onglet « Shell » du site :
+Ensuite, dans l'onglet « Shell » du site :
 
 ```bash
 npm run essai:courriel -- vous@exemple.fr
@@ -106,20 +109,14 @@ fiches en moins d'une seconde, l'annuaire en 2 à 3,5 secondes à la première v
 La compter prend plus de trois secondes, et la page s'en passe plutôt que d'échouer. Les sociétés, elles, sont bien là. La nouvelle
 version prépare ces listes la nuit : elle n'a pas ce défaut.
 
-### Les rappels et les contestations ne tournent pas
+### Les tâches automatiques n'existent pas
 
-Telles que `render.yaml` les décrit, les tâches `recours-relances` et `recours-contestations` n'ont pas la variable
-`APP_URL`. Elles s'arrêtent alors avant d'avoir rien fait : aucun rappel n'est envoyé, et surtout **aucune contestation
-d'entreprise n'est traitée**. À moins que vous ne l'ayez ajoutée à la main, corrigez-le dans Render, sans attendre le reste :
-sur chacune des deux tâches, ajoutez `APP_URL` = `https://recours-france.fr`.
+`render.yaml` décrit trois tâches, mais Render ne suit pas ce fichier pour ce site : relevé le 26 décembre, **aucune n'a été créée**.
+Aucun rappel ne part, et une contestation d'entreprise ne serait jamais traitée. Rien n'est perdu à ce jour : la base ne compte aucune
+contestation, et 22 dossiers en tout.
 
-**Une précaution pour les rappels.** Le site actuel accepte une adresse où « ; » ou « , » remplace un point :
-« jean;dupont@… ». Son rappel, lien privé compris, partirait chez « dupont@… ». La commande `npm run liens-prives`, plus haut,
-compte ces dossiers. Si elle en trouve, n'ajoutez `APP_URL` qu'à `recours-contestations`, et rallumez les rappels avec la nouvelle
-version du site, qui refuse ces adresses.
-
-Avant leur premier vrai passage, regardez ce qu'elles feraient, dans l'onglet « Shell » du site sur Render. Sans
-`--appliquer`, ces deux commandes n'envoient et n'écrivent rien :
+Créez-les avec la nouvelle version, à l'étape 6, une fois les courriels rétablis. Avant leur premier vrai passage, regardez ce
+qu'elles feraient, dans l'onglet « Shell » du site. Sans `--appliquer`, ces deux commandes n'envoient et n'écrivent rien :
 
 ```bash
 npm run contestations
@@ -199,9 +196,10 @@ Pour savoir ce qui fait vraiment la différence, préparez l'essai **avant** de 
 ## 6. Remplacer l'ancien site
 
 Le site et la tâche de nuit doivent lire les mêmes réglages. `render.yaml` décrit pour cela un groupe commun,
-`recours-reglages`, relié à toutes les tâches. Si Render suit ce fichier (Blueprint), il le crée seul à la mise en ligne.
-Sinon, créez-le à la main (Environment Groups) et reliez-le au site et aux trois tâches. Les secrets se saisissent dans
-Render, jamais dans le dépôt.
+`recours-reglages`, relié à toutes les tâches. **Render ne suit pas ce fichier pour ce site** (relevé le 26 décembre) : créez ce groupe
+à la main (Environment Groups), puis les trois tâches telles que `render.yaml` les décrit (New, Cron Job), et reliez-le au site et
+aux tâches. Les secrets se saisissent dans Render, jamais dans le dépôt. Sur le site, posez aussi « Health Check Path » =
+`/api/vivant` : la case est vide, et Render ne vérifie donc pas qu'une nouvelle version répond avant de lui donner les visiteurs.
 
 | Variable | Valeur au départ | À quoi elle sert |
 |---|---|---|
@@ -245,9 +243,8 @@ Les pages ont toutes changé ce jour-là : elles le disent une fois, et une seul
 bash scripts/sur-production.sh npm run publication -- mettre-en-service
 ```
 
-La tâche `recours-compteurs` de Render devient la tâche de nuit : la commande `npm run nuit` remplace
-`npm run compteurs`, avec `COLLECTE_ECRITURE=oui`. Elle fait aussi les décomptes. `render.yaml` est déjà écrit ainsi dans
-la branche ; les variables secrètes sont à saisir dans Render.
+La tâche `recours-compteurs`, créée à l'étape 6, est la tâche de nuit : commande `npm run nuit`, avec `COLLECTE_ECRITURE=oui`. Elle
+fait aussi les décomptes. Vérifiez le lendemain dans Render qu'elle a tourné.
 
 ## 8. Ouvrir les sources, une par une
 

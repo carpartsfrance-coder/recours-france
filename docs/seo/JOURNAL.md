@@ -196,8 +196,13 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 
 ## Reste à signaler au propriétaire
 
-- **Les courriels du site en ligne ne partent pas** (deux essais le 26 décembre par le formulaire de contact, 143 ms avec envoi, 140 ms
-  sans) : réglage absent dans Render. À régler avant de fermer les liens privés et avant de rallumer les rappels.
+- **Les courriels du site en ligne ne partent pas.** Confirmé le 26 décembre par le journal de Render : « envoi désactivé ». Les
+  variables sont là, l'une au moins de `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_USER` est vide ou éteinte. Trois messages de contact perdus en
+  trente jours. À régler avant de fermer les liens privés.
+- **Render ne suit pas `render.yaml`** pour ce site : aucune des trois tâches n'existe, « Health Check Path » est vide. Les documents
+  disaient les tâches arrêtées faute d'`APP_URL` : c'était déduit du fichier, et faux.
+- Relevé en lecture seule, en nombres : 22 dossiers de 20 personnes, 9 liens de suivi ouverts, aucune contestation, aucune adresse mal
+  écrite. La base accepte les connexions de toute adresse internet, protégée par son seul mot de passe : à restreindre.
 - `npm audit --omit=dev` garde quatre alertes, toutes dans l'outil en ligne de commande de Prisma, corrigées seulement par sa
   version majeure 8 : à traiter à part.
 - Avant le 5 janvier 2027 : archiver le dernier stock Sirene à double codification NAF.

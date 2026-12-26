@@ -99,11 +99,11 @@ aucune source lue, robot à l'arrêt. Ceux à poser au départ sont dans [MISE-E
 
 ## Les tâches planifiées
 
-Décrites dans `render.yaml`.
+Décrites dans `render.yaml`. Aucune n'existe encore dans Render (relevé le 26 décembre) : à créer à l'étape 6 du guide.
 
 | Tâche | Heure (UTC) | Ce qui change |
 |---|---|---|
-| `recours-compteurs` | 3 h 15 | Devient la tâche de nuit : sources, robot, fiches, cache, annuaire, plan de site, mesure |
+| `recours-compteurs` | 3 h 15 | La tâche de nuit : sources, robot, fiches, cache, annuaire, plan de site, mesure |
 | `recours-relances` | 7 h 30 | Reçoit `APP_URL` : sans elle, elle s'arrêtait au démarrage |
 | `recours-contestations` | 7 h 45 | Idem, avec les réglages d'envoi des courriels |
 | `recours-purge` | — | Toujours en commentaire : elle supprime des données, à vous de l'activer |
