@@ -4,7 +4,8 @@
  * Ce que le site montre dépend de travaux qui se suivent : lire les sources,
  * visiter des sites, recomposer les fiches touchées, effacer du cache celles
  * qui ont changé, refaire les listes, puis le plan de site. Dans un autre ordre,
- * le plan annoncerait un changement que la page ne montre pas encore.
+ * le plan annoncerait un changement que la page ne montre pas encore. La mesure
+ * vient en dernier : elle photographie ce que Google va trouver.
  *
  * Une étape qui échoue n'arrête pas les suivantes : une source en panne ne doit
  * pas empêcher de retirer une fiche. La commande se termine tout de même en
@@ -17,6 +18,10 @@ import { avecVerrou, VerrouPris } from "./collecte/verrou";
 import { DOSSIER_COLLECTE, SOURCES, type Source } from "./connecteurs";
 import { versJour, type Jour } from "./dates";
 import { relireDecisions } from "./faits/corrections";
+import { photographier } from "./mesure/conduire";
+import { budgetInspections, inspecterPages, releverPerformances } from "./mesure/relever-google";
+import { panelARelever } from "./mesure/releves";
+import { SearchConsole } from "./mesure/search-console";
 import { robotActif, sourcesChoisies } from "./options";
 import { recalculerAnnuaire } from "./publication/annuaire";
 import { preparerPlan } from "./publication/plan";
@@ -36,8 +41,9 @@ export type OptionsNuit = {
   sources?: Record<string, Source>;
   choisies?: string[];
   dossier?: string;
+  searchConsole?: () => SearchConsole | null;
 };
-type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire: (texte: string) => void; sources: Record<string, Source>; choisies: string[]; dossier: string };
+type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire: (texte: string) => void; sources: Record<string, Source>; choisies: string[]; dossier: string; searchConsole: () => SearchConsole | null };
 type Etape = { nom: NomTache; quoi: string; /** Pourquoi elle ne tourne pas, ou null. */ eteinte?: (c: Contexte) => string | null; faire: (c: Contexte) => Promise<Bilan & { aSurveiller?: string[] }> };
 
 const nf = (n: number) => n.toLocaleString("fr-FR");
@@ -139,6 +145,20 @@ export const ETAPES: Etape[] = [
       return { traites: b.adresses, detail: `${b.fichiers.length} fichiers` };
     },
   },
+  {
+    nom: "mesure", quoi: "Compter les fiches et relever ce qu’en dit Google",
+    async faire(c) {
+      await photographier(c.client, c.maintenant);
+      const sc = c.searchConsole();
+      if (!sc) { c.dire("    fiches comptées ; pas d’accès à la Search Console (SEARCH_CONSOLE_COMPTE)"); return { detail: "fiches comptées" }; }
+      const { jours } = await releverPerformances(c.client, sc, { maintenant: c.maintenant });
+      const panel = await panelARelever(c.client, c.maintenant);
+      if (!panel?.chemins.length) { c.dire(`    ${nf(jours)} jour(s) de recherche relevé(s) ; aucun panel à relever`); return { traites: jours, detail: `${jours} jours` }; }
+      const b = await inspecterPages(c.client, sc, panel.chemins, { budget: await budgetInspections(c.client, c.maintenant) });
+      c.dire(`    ${nf(jours)} jour(s) de recherche ; panel de « ${panel.essai} » à ${panel.jalon!.replace("J", "J+")} : ${nf(b.faites)} pages relevées, ${nf(b.restantes)} restantes${b.arret ? ` (${b.arret})` : ""}`);
+      return { traites: b.faites, detail: `${jours} jours, ${b.faites} pages, ${b.restantes} restantes` };
+    },
+  },
 ];
 
 export type EtapeFaite = { nom: NomTache; etat: "FAITE" | "ETEINTE" | "ECHEC"; dureeMs: number; motif: string | null };
@@ -149,7 +169,7 @@ export async function nuit(client: PrismaClient, o: OptionsNuit = {}): Promise<B
   if (inconnues.length) throw new Error(`Étape inconnue : ${inconnues.join(", ")}. Étapes : ${ETAPES.map((e) => e.nom).join(", ")}`);
   const debut = Date.now();
   const maintenant = o.maintenant ?? new Date();
-  const c: Contexte = { client, maintenant, aujourdhui: versJour(maintenant)!, dire: o.dire ?? (() => undefined), sources: o.sources ?? SOURCES, choisies: o.choisies ?? sourcesChoisies(), dossier: o.dossier ?? DOSSIER_COLLECTE };
+  const c: Contexte = { client, maintenant, aujourdhui: versJour(maintenant)!, dire: o.dire ?? (() => undefined), sources: o.sources ?? SOURCES, choisies: o.choisies ?? sourcesChoisies(), dossier: o.dossier ?? DOSSIER_COLLECTE, searchConsole: o.searchConsole ?? (() => SearchConsole.depuisEnvironnement()) };
   const faites: EtapeFaite[] = [];
   const aSurveiller: string[] = [];
   const derouler = async (prolonger: () => Promise<void>) => {

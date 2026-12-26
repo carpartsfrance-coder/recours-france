@@ -19,7 +19,7 @@ const LE = new Date("2026-12-20T03:00:00Z");
 before(async () => {
   base = await baseNeuve();
   process.env.DATABASE_URL = base.url;
-  for (const v of ["COLLECTE_AUTO", "ROBOT_ACTIF", "SECRET_INTERNE", "ALERTE_EMAIL", "MAIL_REPLY_TO"]) delete process.env[v];
+  for (const v of ["COLLECTE_AUTO", "ROBOT_ACTIF", "SEARCH_CONSOLE_COMPTE", "SECRET_INTERNE", "ALERTE_EMAIL", "MAIL_REPLY_TO"]) delete process.env[v];
   process.env.REGLE_INDEXATION = "services";
   ({ nuit } = await import("../src/lib/nuit"));
   taches = await import("../src/lib/taches");
@@ -31,7 +31,7 @@ after(async () => {
   await prisma.$disconnect();
   await base.fermer();
 });
-beforeEach(() => base.prisma.$executeRawUnsafe(`TRUNCATE "Entreprise", "Boutique", "FichePublique", "FicheTouchee", "Lot", "AnnonceLegale", "ProcedureCollective", "ExecutionTache", "VerrouTache", "JeuPlan", "Publication", "PurgeAttente" CASCADE`));
+beforeEach(() => base.prisma.$executeRawUnsafe(`TRUNCATE "Entreprise", "Boutique", "FichePublique", "FicheTouchee", "Lot", "AnnonceLegale", "ProcedureCollective", "ExecutionTache", "VerrouTache", "JeuPlan", "Publication", "PurgeAttente", "EvenementAgrege", "MesureIndexation", "MesureRecherche", "Essai" CASCADE`));
 
 const societe = (n: number) => base.prisma.entreprise.create({ data: { siren: siren(n), slug: `societe-${n}-${siren(n)}`, denomination: `SOCIETE ${n}`, secteur: "travaux", departement: "59", codePostal: "59000", commune: "LILLE", communeSlug: "lille", etatAdministratif: "ACTIVE" } });
 const fichier = async (nom: string, lignes: unknown[]) => { await mkdir(dossier, { recursive: true }); const f = path.join(dossier, nom); await writeFile(f, `${lignes.map((l) => JSON.stringify(l)).join("\n")}\n`); return f; };
@@ -42,13 +42,14 @@ test("de la source au plan de site, en une fois", async () => {
   const f = await fichier("jour.jsonl", [annonce(10, "collective", { n: 1, dateparution: "2026-12-18", jugement: JSON.stringify({ famille: "Jugement d'ouverture", nature: "Jugement d'ouverture de liquidation judiciaire", date: "2026-12-15" }) })]);
   const dites: string[] = [];
   const b = await nuit(base.prisma, { maintenant: LE, dossier, choisies: ["bodacc"], sources: { bodacc: source(async () => [{ chemin: f, millesime: "2026-12-20", url: null, attendues: 1, fenetre: null }]) }, dire: (t) => dites.push(t) });
-  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["decisions", "FAITE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"]], dites.join("\n"));
+  assert.deepEqual(b.etapes.map((e) => [e.nom, e.etat]), [["collecte", "FAITE"], ["robot", "ETEINTE"], ["decisions", "FAITE"], ["fiches", "FAITE"], ["cache", "ETEINTE"], ["compteurs", "FAITE"], ["plan", "FAITE"], ["mesure", "FAITE"]], dites.join("\n"));
   assert.equal(await base.prisma.procedureCollective.count({ where: { siren: siren(1), enCours: true } }), 1);
   assert.equal((await base.prisma.fichePublique.findFirst({ where: { cle: siren(1) } }))?.etat, "INDEXABLE", "l’annonce du jour a fait naître la fiche");
   assert.ok((await base.prisma.jeuPlan.findFirst({ where: { etat: "ACTIF" }, include: { contenus: true } }))!.contenus.some((c) => c.nom.includes("entreprises") && c.adresses === 1), "et le plan de site la cite déjà");
   assert.equal(existsSync(f), false, "le fichier appliqué est effacé");
   const suivi = await base.prisma.executionTache.findMany({ orderBy: { debutLe: "asc" }, select: { nom: true, statut: true } });
-  assert.deepEqual(suivi.map((s) => `${s.nom} ${s.statut}`), ["collecte SUCCES", "decisions SUCCES", "fiches SUCCES", "compteurs SUCCES", "plan SUCCES"]);
+  assert.deepEqual(suivi.map((s) => `${s.nom} ${s.statut}`), ["collecte SUCCES", "decisions SUCCES", "fiches SUCCES", "compteurs SUCCES", "plan SUCCES", "mesure SUCCES"]);
+  assert.deepEqual((await base.prisma.evenementAgrege.findMany()).map((e) => [e.nom, e.famille, e.detail, Number(e.nombre)]).sort(), [["photo", "annuaire", "proposees", 2], ["photo", "entreprise", "avec-service", 1], ["photo", "entreprise", "proposees", 1]], "et la nuit se termine par un décompte");
 });
 
 test("une source en panne n’arrête ni les autres sources, ni les fiches", async () => {
@@ -72,7 +73,7 @@ test("une source en panne n’arrête ni les autres sources, ni les fiches", asy
   assert.equal(b.aSurveiller.length, 1);
   assert.ok(existsSync(tronque), "un fichier refusé reste là pour être examiné");
   assert.equal(await base.prisma.procedureCollective.count(), 1, "la source saine a été lue");
-  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "FAITE", "ETEINTE", "FAITE", "FAITE"]);
+  assert.deepEqual(b.etapes.slice(1).map((e) => e.etat), ["ETEINTE", "FAITE", "FAITE", "ETEINTE", "FAITE", "FAITE", "FAITE"]);
 });
 
 test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n’est pas une panne", async () => {
@@ -96,6 +97,34 @@ test("une seule exécution à la fois, et seulement les étapes demandées", asy
   assert.equal(await base.prisma.executionTache.count(), 0);
   await base.prisma.verrouTache.deleteMany();
   assert.deepEqual((await nuit(base.prisma, { dossier, seulement: ["compteurs", "plan"] })).etapes.map((e) => e.nom), ["compteurs", "plan"]);
-  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["decisions", "fiches", "compteurs", "plan"]);
+  assert.deepEqual((await nuit(base.prisma, { dossier, sans: ["collecte", "robot", "cache"] })).etapes.map((e) => e.nom), ["decisions", "fiches", "compteurs", "plan", "mesure"]);
   await assert.rejects(nuit(base.prisma, { seulement: ["fiche"] }), /Étape inconnue : fiche/);
+});
+
+test("avec un accès à la Search Console, la nuit relève la recherche puis le panel, dans la limite du jour", async () => {
+  const { SearchConsole, ErreurGoogle } = await import("../src/lib/mesure/search-console");
+  const jour = (n: number) => new Date(LE.getTime() + n * 86_400_000);
+  await base.prisma.fichePublique.createMany({ data: [1, 2, 3, 4].map((n) => ({ type: "ENTREPRISE" as const, cle: siren(n), chemin: `/entreprises/societe-${n}-${siren(n)}`, etat: "INDEXABLE" as const, indexable: true, libelle: "x", libelleTri: "x", anneau: n, partition: n, empreinte: "x", modifieeLe: LE })) });
+  await base.prisma.essai.create({ data: { nom: "janvier", graine: "x", reglages: {}, departLe: jour(-7), affectations: { create: [1, 2, 3, 4].map((n) => ({ type: "ENTREPRISE" as const, cle: siren(n), groupe: "ABCD"[n - 1], grappe: `g${n}`, strate: "s", panel: n < 4 })) } } });
+  const demandes: string[] = [];
+  class Faux extends SearchConsole {
+    constructor(private readonly quota = false) { super({ compte: { client_email: "x", private_key: "x" }, site: "sc-domain:essai.local" }); }
+    override async performances(du: string) { demandes.push(`recherche ${du}`); return []; }
+    override async inspecter(adresse: string) { if (this.quota) throw new ErreurGoogle("quota", "Quota de Google atteint : la suite reprendra demain."); demandes.push(`page ${new URL(adresse).pathname}`); return { verdict: "PASS", couverture: "Submitted and indexed", googleCanonical: adresse, userCanonical: adresse, lastCrawlTime: null, pageFetchState: null, robotsTxtState: null, indexingState: null }; }
+  }
+  // Des dates vraies : le relevé porte celle de la réponse, et la fenêtre de J+7 se juge dessus.
+  const maintenant = new Date();
+  await base.prisma.essai.updateMany({ data: { departLe: new Date(maintenant.getTime() - 7 * 86_400_000) } });
+  process.env.SEARCH_CONSOLE_PAR_JOUR = "2";
+  try {
+    const passer = async (sc = new Faux()) => { demandes.length = 0; const b = await nuit(base.prisma, { maintenant, dossier, seulement: ["mesure"], searchConsole: () => sc }); assert.deepEqual(b.etapes.map((e) => e.etat), ["FAITE"]); return demandes.filter((d) => d.startsWith("page")).length; };
+    assert.equal(await passer(), 2, "la limite du jour");
+    assert.equal(await base.prisma.mesureIndexation.count(), 2);
+    assert.equal(await passer(), 0, "rien de plus le même jour");
+    process.env.SEARCH_CONSOLE_PAR_JOUR = "50";
+    assert.equal(await passer(new Faux(true)), 0, "un quota atteint n’est pas une panne de la nuit");
+    assert.equal(await passer(), 1, "la suite, sans redemander ce qui est relevé");
+    assert.equal(await passer(), 0, "et la fiche hors panel n’est jamais demandée");
+    assert.ok(!demandes.some((d) => d.startsWith("recherche")), "les jours déjà lus ne sont pas relus");
+  } finally { delete process.env.SEARCH_CONSOLE_PAR_JOUR; }
 });

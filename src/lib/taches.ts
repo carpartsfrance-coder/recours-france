@@ -19,7 +19,7 @@ import { robotActif, sourcesChoisies } from "./options";
 /** `attendue` : une fonction éteinte ne doit pas passer pour une tâche en panne. */
 type Tache = { libelle: string; toleranceHeures: number; attendue?: () => boolean };
 
-export type NomTache = "sync" | "scores" | "compteurs" | "purge" | "relances" | "contestations" | "collecte" | "robot" | "decisions" | "fiches" | "cache" | "plan";
+export type NomTache = "sync" | "scores" | "compteurs" | "purge" | "relances" | "contestations" | "collecte" | "robot" | "decisions" | "fiches" | "cache" | "plan" | "mesure";
 
 export const TACHES: Record<NomTache, Tache> = {
   // Les imports de la nuit remplacent la synchronisation fiche à fiche.
@@ -36,6 +36,7 @@ export const TACHES: Record<NomTache, Tache> = {
   fiches: { libelle: "Mise à jour des fiches publiées", toleranceHeures: 36 },
   cache: { libelle: "Effacement des pages changées", toleranceHeures: 36, attendue: () => Boolean(process.env.SECRET_INTERNE) },
   plan: { libelle: "Plan de site", toleranceHeures: 36 },
+  mesure: { libelle: "Relevés de mesure", toleranceHeures: 36 },
 };
 
 const HEURE = 60 * 60 * 1000;

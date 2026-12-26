@@ -20,6 +20,7 @@ const LIENS: { href: string; libelle: string; compteur?: string }[] = [
   { href: "/admin/verifications", libelle: "Vérifications", compteur: "verifications" },
   { href: "/admin/fiches", libelle: "Atelier d’une fiche" },
   { href: "/admin/donnees", libelle: "Données et publication", compteur: "publications" },
+  { href: "/admin/mesure", libelle: "Mesure" },
   { href: "/admin/journal", libelle: "Journal d’audit" },
 ];
 

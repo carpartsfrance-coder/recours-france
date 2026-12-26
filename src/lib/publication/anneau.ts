@@ -22,8 +22,8 @@ export type Cible = { type: "ENTREPRISE" | "BOUTIQUE"; cle: string; chemin: stri
 export type Suivi = "ENTREPRISE" | "BOUTIQUE";
 
 const CHAMPS = ["cle", "chemin", "libelle", "commune", "famille", "services", "demarche", '"demarcheVerifieeLe"'].join(", ");
-const VERIFIEES = [`type = 'ENTREPRISE' AND demarche AND secteur = $1`, `type = 'BOUTIQUE' AND demarche AND secteur = $1`];
-const AUTOUR = (type: Suivi) => [`type = '${type}' AND indexable AND secteur = $1 AND departement = $2`];
+const VERIFIEES = [`type = 'ENTREPRISE' AND demarche AND liee AND secteur = $1`, `type = 'BOUTIQUE' AND demarche AND liee AND secteur = $1`];
+const AUTOUR = (type: Suivi) => [`type = '${type}' AND indexable AND liee AND secteur = $1 AND departement = $2`];
 
 /** Les suivantes, en repassant par le début s'il le faut. Quelques lignes lues dans l'index, quelle que soit la taille du groupe. */
 async function suivantes(client: Client, groupes: string[], valeurs: unknown[], depuis: number, combien: number): Promise<Cible[]> {

@@ -10,26 +10,26 @@ import { versJour } from "../dates";
 import type { Client } from "../faits/retraits";
 import { masquesDe } from "./commun";
 import { deciderPublication, type Decision } from "./decider";
-import { COMPLETE, variantesDe, type Variante } from "./essai";
 import { composer, contexteCourant, precedentes, type TypeSuivi } from "./reconstruire";
 import { FORME, type ContenuBoutique, type ContenuEntreprise } from "./types";
 
 export type Lecture<C> = {
   contenu: C;
   decision: Pick<Decision, "etat" | "motifs" | "services" | "robots" | "dansPlan" | "modifieeLe" | "version" | "raisons" | "sursisJusquau" | "aEnrichir">;
-  variante: Variante;
+  /** Donne et reçoit les liens complémentaires. Faux dans deux des groupes d'essai. */
+  liee: boolean;
   /** Lue telle que publiée, ou composée à l'instant. */
   origine: "version" | "direct";
 };
 
 type Enregistree = {
-  etat: "INDEXABLE" | "CONSULTABLE" | "RETIREE"; indexable: boolean; dansPlan: boolean; motifs: string[]; services: string[]; numero: number; modifieeLe: Date; sursisJusquau: Date | null;
+  etat: "INDEXABLE" | "CONSULTABLE" | "RETIREE"; indexable: boolean; dansPlan: boolean; liee: boolean; motifs: string[]; services: string[]; numero: number; modifieeLe: Date; sursisJusquau: Date | null;
   contenu: ContenuEntreprise | ContenuBoutique | null; raisons: string[] | null; retraits: { cle: string; portee: string; champ: string }[];
 };
 
 async function lireVersion(client: Client, type: TypeSuivi, cle: string): Promise<Enregistree | null> {
   const [l] = await client.$queryRawUnsafe<Enregistree[]>(
-    `SELECT f.etat::text AS etat, f.indexable, f."dansPlan", f.motifs, f.services, f.numero, f."modifieeLe", f."sursisJusquau", v.contenu, v.decision->'raisons' AS raisons,
+    `SELECT f.etat::text AS etat, f.indexable, f."dansPlan", f.liee, f.motifs, f.services, f.numero, f."modifieeLe", f."sursisJusquau", v.contenu, v.decision->'raisons' AS raisons,
        (SELECT coalesce(jsonb_agg(jsonb_build_object('cle', r."sujetCle", 'portee', r.portee, 'champ', r.champ)), '[]') FROM "RetraitDiffusion" r
          WHERE r."leveLe" IS NULL AND r."sujetType" IN ('ENTREPRISE', 'BOUTIQUE') AND r."sujetCle" IN (SELECT f.cle UNION ALL SELECT jsonb_array_elements_text(v.contenu->'cites'))) AS retraits
      FROM "FichePublique" f LEFT JOIN "VersionFiche" v ON v.id = f."versionId" WHERE f.type = $1::"TypeFiche" AND f.cle = $2`,
@@ -57,16 +57,15 @@ function auJour<C extends ContenuEntreprise | ContenuBoutique>(c: C, maintenant:
 export async function lireFiche(client: Client, type: "ENTREPRISE", cle: string, maintenant?: Date): Promise<Lecture<ContenuEntreprise> | null>;
 export async function lireFiche(client: Client, type: "BOUTIQUE", cle: string, maintenant?: Date): Promise<Lecture<ContenuBoutique> | null>;
 export async function lireFiche(client: Client, type: TypeSuivi, cle: string, maintenant = new Date()): Promise<Lecture<ContenuEntreprise | ContenuBoutique> | null> {
-  const [l, variantes] = await Promise.all([lireVersion(client, type, cle), variantesDe(client, type, [cle])]);
-  const variante = variantes.get(cle) ?? COMPLETE;
+  const l = await lireVersion(client, type, cle);
   if (l && valable(l, cle)) {
     return {
-      contenu: auJour(l.contenu!, maintenant), variante, origine: "version",
+      contenu: auJour(l.contenu!, maintenant), liee: l.liee, origine: "version",
       decision: { etat: l.etat, motifs: l.motifs, services: l.services as Decision["services"], robots: { index: l.indexable, follow: true }, dansPlan: l.dansPlan, modifieeLe: l.modifieeLe, version: l.numero, raisons: l.raisons ?? [], sursisJusquau: l.sursisJusquau, aEnrichir: false },
     };
   }
   const [fiches, avant, contexte] = await Promise.all([composer(client, type, [cle], maintenant), precedentes(client, type, [cle]), contexteCourant(client, maintenant)]);
   const fiche = fiches.get(cle) ?? null;
   const decision = deciderPublication(fiche, { ...contexte, precedente: avant.get(cle) ?? null });
-  return fiche && decision.statutHttp === 200 ? { contenu: fiche.contenu, decision, variante, origine: "direct" } : null;
+  return fiche && decision.statutHttp === 200 ? { contenu: fiche.contenu, decision, liee: fiche.liee !== false, origine: "direct" } : null;
 }

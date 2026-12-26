@@ -51,12 +51,16 @@
     "plan": "tsx scripts/publication/plan.ts",
     "essai:faits": "tsx scripts/essais/faits.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
+    "essai:vague": "tsx scripts/essais/vague.ts",
     "demo": "tsx scripts/essais/demonstration.ts",
     "mesure:champs": "tsx scripts/mesure/champs.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
     "mesure:explorer": "tsx scripts/mesure/explorer.ts",
     "mesure:graphe": "tsx scripts/mesure/graphe.ts",
-    "mesure:performances": "tsx scripts/mesure/performances.ts"
+    "mesure:performances": "tsx scripts/mesure/performances.ts",
+    "mesure:essai": "tsx scripts/mesure/essai.ts",
+    "mesure:google": "tsx scripts/mesure/google.ts",
+    "mesure:importer-gsc": "tsx scripts/mesure/importer-gsc.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

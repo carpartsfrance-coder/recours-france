@@ -14,8 +14,8 @@ export const VERSIONS_GARDEES = 2;
 export { PLUS_RECENTE };
 
 const COLONNES = [
-  "chemin", "etat", "indexable", "dansAnnuaire", "dansPlan", "motifs", "services", "sourcesDecisives", "sursisJusquau", "libelle", "libelleTri", "commune", "secteur", "departement", "communeSlug", "famille", "resume", "anneau", "partition", "demarche", "demarcheVerifieeLe",
-  "versionId", "numero", "empreinte", "modifieeLe", "decideeLe", "revoirLe", "politique",
+  "chemin", "etat", "indexable", "dansAnnuaire", "dansPlan", "motifs", "services", "sourcesDecisives", "sursisJusquau", "libelle", "libelleTri", "commune", "secteur", "departement", "communeSlug", "famille", "resume", "anneau", "partition", "liee", "demarche", "demarcheVerifieeLe",
+  "versionId", "numero", "empreinte", "empreinteComplete", "modifieeLe", "decideeLe", "revoirLe", "politique",
 ];
 
 const NON_RETIREE = `NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = v.type::text::"TypeSujet" AND r."sujetCle" = v.cle AND r.portee = 'FICHE' AND r."leveLe" IS NULL)`;
@@ -33,7 +33,7 @@ export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknow
     `INSERT INTO "FichePublique" (type, cle, "premiereEligibiliteLe", ${COLONNES.map((c) => `"${c}"`).join(", ")})
      SELECT l.type, l.cle, CASE WHEN l.indexable THEN now() END, ${COLONNES.map((c) => `l."${c}"`).join(", ")}
      FROM "VersionFiche" v LEFT JOIN "FichePublique" deja ON deja.type = v.type AND deja.cle = v.cle
-     CROSS JOIN LATERAL jsonb_populate_record(NULL::"FichePublique", (v.decision->'ligne') || jsonb_build_object('versionId', v.id, 'decideeLe', now())) AS l
+     CROSS JOIN LATERAL jsonb_populate_record(NULL::"FichePublique", '{"liee": true}'::jsonb || (v.decision->'ligne') || jsonb_build_object('versionId', v.id, 'decideeLe', now())) AS l
      WHERE ${ou} AND ${NON_RETIREE}
      ON CONFLICT (type, cle) DO UPDATE SET "premiereEligibiliteLe" = coalesce("FichePublique"."premiereEligibiliteLe", EXCLUDED."premiereEligibiliteLe"), ${COLONNES.map((c) => `"${c}" = EXCLUDED."${c}"`).join(", ")}
      RETURNING type::text AS type, cle, chemin`,

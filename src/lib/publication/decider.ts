@@ -69,7 +69,7 @@ export const LIBELLES_MOTIF: Record<string, string> = {
 export const libelleMotif = (m: string): string => (m.startsWith("service:") ? (LIBELLES_SERVICE[m.slice(8) as CleService] ?? m) : (LIBELLES_MOTIF[m] ?? m));
 
 /** Ce qu'on avait décidé la dernière fois. */
-export type Precedente = { etat: "INDEXABLE" | "CONSULTABLE" | "RETIREE"; numero: number; empreinte: string; modifieeLe: Date; politique: string; sursisJusquau: Date | null; sourcesDecisives: string[] };
+export type Precedente = { etat: "INDEXABLE" | "CONSULTABLE" | "RETIREE"; numero: number; empreinte: string; empreinteComplete?: string | null; modifieeLe: Date; politique: string; sursisJusquau: Date | null; sourcesDecisives: string[] };
 
 export type Contexte = {
   politique: Politique;
@@ -222,11 +222,14 @@ export function deciderPublication(fiche: FicheComposee | null, contexte: Contex
   const origine = selonRegleOrigine(fiche);
   const voulue = politique === "origine" ? origine : refus === null && services.length > 0;
   const change = !precedente || precedente.empreinte !== fiche.empreinte;
+  // Au départ d'un essai, deux groupes perdent des blocs alors qu'aucune donnée
+  // n'a bougé. Leur donner une date neuve ferait revenir Google chez eux d'abord.
+  const allegee = precedente && fiche.empreinteComplete ? fiche.empreinteComplete === (precedente.empreinteComplete ?? precedente.empreinte) : false;
   const rendre = (indexable: boolean, motifs: string[], sursisJusquau: Date | null = null): Decision => ({
     etat: indexable ? "INDEXABLE" : "CONSULTABLE", statutHttp: 200, motifs, services: services.map((s) => s.cle), raisons: services.map((s) => s.raison),
     sourcesDecisives: indexable && !sursisJusquau ? [...new Set(services.flatMap((s) => s.sources))].filter((x) => services.every((s) => s.sources.includes(x))) : (precedente?.sourcesDecisives ?? []),
     urlPreferee, robots: { index: indexable, follow: true }, dansAnnuaire: indexable, dansPlan: indexable, aEnrichir: services.length === 0 && refus === null, sursisJusquau, reessayerDansS: null,
-    version: change || precedente!.etat !== (indexable ? "INDEXABLE" : "CONSULTABLE") ? (precedente?.numero ?? 0) + 1 : precedente!.numero, modifieeLe: change ? maintenant : precedente!.modifieeLe, politique,
+    version: change || precedente!.etat !== (indexable ? "INDEXABLE" : "CONSULTABLE") ? (precedente?.numero ?? 0) + 1 : precedente!.numero, modifieeLe: change && !allegee ? maintenant : precedente!.modifieeLe, politique,
   });
 
   // Une fiche déjà proposée, ou qui l'était sous l'ancienne règle, ne repasse pas par les paliers.

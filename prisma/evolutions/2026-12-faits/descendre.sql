@@ -43,6 +43,9 @@ ALTER TABLE "RappelLien" DROP CONSTRAINT "RappelLien_rappelRef_fkey";
 -- DropForeignKey
 ALTER TABLE "FichierPlan" DROP CONSTRAINT "FichierPlan_jeuId_fkey";
 
+-- DropForeignKey
+ALTER TABLE "AffectationEssai" DROP CONSTRAINT "AffectationEssai_essai_fkey";
+
 -- DropIndex
 DROP INDEX "Boutique_domaine_trgm_idx";
 
@@ -176,6 +179,9 @@ DROP TABLE "FichierPlan";
 DROP TABLE "Verification";
 
 -- DropTable
+DROP TABLE "Essai";
+
+-- DropTable
 DROP TABLE "AffectationEssai";
 
 -- DropTable
@@ -186,6 +192,9 @@ DROP TABLE "MesureRecherche";
 
 -- DropTable
 DROP TABLE "EvenementAgrege";
+
+-- DropTable
+DROP TABLE "PassageRobot";
 
 -- DropEnum
 DROP TYPE "EtatFait";

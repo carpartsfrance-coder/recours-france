@@ -11,6 +11,7 @@
  *   npm run publication -- expliquer <SIREN ou domaine>
  *   npm run publication -- rafraichir <SIREN ou domaine>
  *   npm run publication -- purger
+ *   npm run publication -- mettre-en-service      une fois, le jour où les nouvelles pages remplacent les anciennes
  *
  * « simuler », « etat », « lister », « voir » et « expliquer » n'écrivent rien.
  */
@@ -19,6 +20,8 @@ import { PrismaClient } from "@prisma/client";
 import { PARTITIONS } from "../../src/lib/publication/commun";
 import { ouvertureActive, politiqueActive, type Politique } from "../../src/lib/publication/decider";
 import { expliquer } from "../../src/lib/publication/expliquer";
+import { daterMiseEnService } from "../../src/lib/publication/mise-en-service";
+import { preparerPlan } from "../../src/lib/publication/plan";
 import { purger } from "../../src/lib/publication/purge";
 import { rafraichirFiche, reconstruire, toucherTout } from "../../src/lib/publication/reconstruire";
 import { rapport, simuler } from "../../src/lib/publication/simuler";
@@ -90,8 +93,14 @@ async function main() {
       return;
     }
     case "purger": { const p = await purger(prisma); console.log(p.motif ? `Arrêt : ${p.motif}. ${nombre(p.restantes)} pages attendent.` : `${nombre(p.effacees)} pages effacées du cache.`); if (p.motif) process.exitCode = 1; return; }
+    case "mettre-en-service": {
+      const n = await daterMiseEnService(prisma, { accord: o.accord === true });
+      const p = await preparerPlan(prisma, { activer: true });
+      console.log(`${nombre(n)} pages datées d’aujourd’hui. Plan de site ${p.etat.toLowerCase()} : ${nombre(p.adresses)} adresses${p.anomalies.length ? ` (${p.anomalies.join(" ; ")})` : ""}.`);
+      return;
+    }
     default:
-      console.log("Actions : simuler, initialiser, reconstruire, etat, lister, voir, activer, annuler, expliquer, rafraichir, purger");
+      console.log("Actions : simuler, initialiser, reconstruire, etat, lister, voir, activer, annuler, expliquer, rafraichir, purger, mettre-en-service");
       process.exitCode = 1;
   }
 }

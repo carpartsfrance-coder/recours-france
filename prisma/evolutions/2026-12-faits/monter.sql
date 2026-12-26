@@ -655,11 +655,13 @@ CREATE TABLE "FichePublique" (
     "partition" INTEGER NOT NULL,
     "demarche" BOOLEAN NOT NULL DEFAULT false,
     "demarcheVerifieeLe" TIMESTAMP(3),
+    "liee" BOOLEAN NOT NULL DEFAULT true,
     "recensees" INTEGER,
     "proposees" INTEGER,
     "versionId" TEXT,
     "numero" INTEGER NOT NULL DEFAULT 1,
     "empreinte" TEXT NOT NULL,
+    "empreinteComplete" TEXT,
     "modifieeLe" TIMESTAMP(3) NOT NULL,
     "premiereEligibiliteLe" TIMESTAMP(3),
     "decideeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -788,6 +790,20 @@ CREATE TABLE "Verification" (
 );
 
 -- CreateTable
+CREATE TABLE "Essai" (
+    "nom" TEXT NOT NULL,
+    "graine" TEXT NOT NULL,
+    "figeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "departLe" TIMESTAMP(3),
+    "arreteLe" TIMESTAMP(3),
+    "motifArret" TEXT,
+    "reglages" JSONB NOT NULL,
+    "initial" JSONB,
+
+    CONSTRAINT "Essai_pkey" PRIMARY KEY ("nom")
+);
+
+-- CreateTable
 CREATE TABLE "AffectationEssai" (
     "essai" TEXT NOT NULL,
     "type" "TypeFiche" NOT NULL,
@@ -796,8 +812,7 @@ CREATE TABLE "AffectationEssai" (
     "grappe" TEXT NOT NULL,
     "strate" TEXT NOT NULL,
     "panel" BOOLEAN NOT NULL DEFAULT false,
-    "graine" TEXT NOT NULL,
-    "figeLe" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "premierPassageLe" TIMESTAMP(3),
 
     CONSTRAINT "AffectationEssai_pkey" PRIMARY KEY ("essai","type","cle")
 );
@@ -805,8 +820,6 @@ CREATE TABLE "AffectationEssai" (
 -- CreateTable
 CREATE TABLE "MesureIndexation" (
     "id" TEXT NOT NULL,
-    "essai" TEXT,
-    "jalon" TEXT,
     "chemin" TEXT NOT NULL,
     "mesureeLe" TIMESTAMP(3) NOT NULL,
     "origine" TEXT NOT NULL,
@@ -818,6 +831,7 @@ CREATE TABLE "MesureIndexation" (
     "pageFetchState" TEXT,
     "robotsTxtState" TEXT,
     "indexingState" TEXT,
+    "changementLe" TIMESTAMP(3),
 
     CONSTRAINT "MesureIndexation_pkey" PRIMARY KEY ("id")
 );
@@ -826,11 +840,12 @@ CREATE TABLE "MesureIndexation" (
 CREATE TABLE "MesureRecherche" (
     "chemin" TEXT NOT NULL,
     "jour" DATE NOT NULL,
+    "jours" INTEGER NOT NULL DEFAULT 1,
     "impressions" INTEGER NOT NULL,
     "clics" INTEGER NOT NULL,
     "position" DOUBLE PRECISION,
 
-    CONSTRAINT "MesureRecherche_pkey" PRIMARY KEY ("chemin","jour")
+    CONSTRAINT "MesureRecherche_pkey" PRIMARY KEY ("chemin","jour","jours")
 );
 
 -- CreateTable
@@ -838,10 +853,22 @@ CREATE TABLE "EvenementAgrege" (
     "jour" DATE NOT NULL,
     "nom" TEXT NOT NULL,
     "famille" TEXT NOT NULL DEFAULT '',
+    "detail" TEXT NOT NULL DEFAULT '',
     "groupe" TEXT NOT NULL DEFAULT '',
-    "nombre" INTEGER NOT NULL DEFAULT 0,
+    "nombre" BIGINT NOT NULL DEFAULT 0,
 
-    CONSTRAINT "EvenementAgrege_pkey" PRIMARY KEY ("jour","nom","famille","groupe")
+    CONSTRAINT "EvenementAgrege_pkey" PRIMARY KEY ("jour","nom","famille","detail","groupe")
+);
+
+-- CreateTable
+CREATE TABLE "PassageRobot" (
+    "chemin" TEXT NOT NULL,
+    "premierLe" TIMESTAMP(3) NOT NULL,
+    "dernierLe" TIMESTAMP(3) NOT NULL,
+    "nombre" INTEGER NOT NULL DEFAULT 1,
+    "statut" INTEGER NOT NULL,
+
+    CONSTRAINT "PassageRobot_pkey" PRIMARY KEY ("chemin")
 );
 
 -- CreateIndex
@@ -1034,13 +1061,16 @@ CREATE UNIQUE INDEX "Verification_type_sujetType_sujetCle_champ_cibleId_key" ON 
 CREATE INDEX "AffectationEssai_essai_groupe_idx" ON "AffectationEssai"("essai", "groupe");
 
 -- CreateIndex
-CREATE INDEX "MesureIndexation_essai_jalon_idx" ON "MesureIndexation"("essai", "jalon");
+CREATE INDEX "MesureIndexation_mesureeLe_idx" ON "MesureIndexation"("mesureeLe");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "MesureIndexation_chemin_mesureeLe_origine_key" ON "MesureIndexation"("chemin", "mesureeLe", "origine");
 
 -- CreateIndex
 CREATE INDEX "MesureRecherche_jour_idx" ON "MesureRecherche"("jour");
+
+-- CreateIndex
+CREATE INDEX "PassageRobot_dernierLe_idx" ON "PassageRobot"("dernierLe");
 
 -- AddForeignKey
 ALTER TABLE "PartieAnnonce" ADD CONSTRAINT "PartieAnnonce_annonceId_fkey" FOREIGN KEY ("annonceId") REFERENCES "AnnonceLegale"("id") ON DELETE CASCADE ON UPDATE CASCADE;
@@ -1050,6 +1080,9 @@ ALTER TABLE "RappelLien" ADD CONSTRAINT "RappelLien_rappelRef_fkey" FOREIGN KEY 
 
 -- AddForeignKey
 ALTER TABLE "FichierPlan" ADD CONSTRAINT "FichierPlan_jeuId_fkey" FOREIGN KEY ("jeuId") REFERENCES "JeuPlan"("id") ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "AffectationEssai" ADD CONSTRAINT "AffectationEssai_essai_fkey" FOREIGN KEY ("essai") REFERENCES "Essai"("nom") ON DELETE CASCADE ON UPDATE CASCADE;
 
 
 COMMIT;

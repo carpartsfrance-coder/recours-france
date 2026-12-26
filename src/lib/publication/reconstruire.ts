@@ -17,7 +17,7 @@ import { chargerBoutiques, chargerEntreprises, type DonneesBoutique, type Donnee
 import { composerBoutique } from "./composer-boutique";
 import { composerEntreprise } from "./composer-entreprise";
 import { deciderPublication, ouvertureActive, politiqueActive, type Contexte, type Decision, type Politique, type Precedente } from "./decider";
-import { selonVariante, variantesDe } from "./essai";
+import { toucherDesaccords, variantesDe, type Variante } from "./essai";
 import { versJson } from "./ligne";
 import { activer, ecrirePubliques, noterPurge } from "./versions";
 import type { FicheComposee } from "./types";
@@ -61,20 +61,23 @@ export async function contexteCourant(client: Client, maintenant = new Date(), p
 
 // ── Composer ─────────────────────────────────────────────────────────────────
 
-export async function composer(client: Client, type: TypeSuivi, cles: string[], maintenant: Date): Promise<Map<string, FicheComposee>> {
-  const [donnees, variantes] = await Promise.all([type === "ENTREPRISE" ? chargerEntreprises(client, cles) : chargerBoutiques(client, cles), variantesDe(client, type, cles)]);
+/** `variante` impose un groupe à toutes : le tirage d'un essai regarde ce que chaque fiche deviendrait dans le groupe témoin. */
+export async function composer(client: Client, type: TypeSuivi, cles: string[], maintenant: Date, variante?: Variante): Promise<Map<string, FicheComposee>> {
+  const [donnees, variantes] = await Promise.all([type === "ENTREPRISE" ? chargerEntreprises(client, cles) : chargerBoutiques(client, cles), variante ? new Map<string, Variante>() : variantesDe(client, type, cles)]);
   const fiches = new Map<string, FicheComposee>();
   for (const [cle, d] of donnees as Map<string, DonneesEntreprise | DonneesBoutique>) {
-    const f = "e" in d ? composerEntreprise(d, maintenant) : composerBoutique(d, maintenant);
-    const v = variantes.get(cle);
-    fiches.set(cle, v ? selonVariante(f, v) : f);
+    const v = variante ?? variantes.get(cle);
+    const faire = (enrichie?: boolean) => ("e" in d ? composerEntreprise(d, maintenant, enrichie) : composerBoutique(d, maintenant, enrichie));
+    const f = faire(v?.enrichie);
+    if (v?.enrichie === false) f.empreinteComplete = faire().empreinte;
+    fiches.set(cle, v?.liee === false ? { ...f, liee: false } : f);
   }
   return fiches;
 }
 
-export type EnLigne = Precedente & { motifs: string[]; versionId: string | null; chemin: string };
+export type EnLigne = Precedente & { motifs: string[]; versionId: string | null; chemin: string; liee: boolean };
 export async function precedentes(client: Client, type: TypeSuivi, cles: string[]): Promise<Map<string, EnLigne>> {
-  const lignes = await client.fichePublique.findMany({ where: { type, cle: { in: cles } }, select: { cle: true, chemin: true, etat: true, numero: true, empreinte: true, modifieeLe: true, politique: true, sursisJusquau: true, sourcesDecisives: true, motifs: true, versionId: true } });
+  const lignes = await client.fichePublique.findMany({ where: { type, cle: { in: cles } }, select: { cle: true, chemin: true, etat: true, numero: true, empreinte: true, empreinteComplete: true, modifieeLe: true, politique: true, sursisJusquau: true, sourcesDecisives: true, motifs: true, versionId: true, liee: true } });
   return new Map(lignes.map((l) => [l.cle, l]));
 }
 
@@ -89,9 +92,11 @@ const brouillon = (): Brouillon => ({ id: null, fiches: 0, modifiees: 0, entrees
 
 /**
  * Fiches dont une date arrive à terme : un contact à revérifier, un sursis fini.
- * Et, par sécurité, celles dont un dossier a changé sans que la fiche ait suivi.
+ * Et, par sécurité, celles dont un dossier a changé sans que la fiche ait suivi,
+ * ou dont l'état ne correspond plus à leur groupe d'essai.
  */
 export async function toucherEcheances(client: Client, maintenant: Date): Promise<number> {
+  await toucherDesaccords(client);
   await client.$executeRawUnsafe(
     `INSERT INTO "FicheTouchee" (type, cle, raison, priorite, "creeLe")
      SELECT DISTINCT x.type::"TypeFiche", x.cle, 'dossier modifié', 5, now() FROM "Signalement" s
@@ -238,6 +243,8 @@ async function mettreAJour(tx: Client, liste: Travail[]) {
   const lignes = liste.map((t) => ({ id: t.avant!.versionId, ...versJson(t.fiche, t.decision) }));
   await tx.$executeRawUnsafe(`UPDATE "VersionFiche" v SET contenu = s.contenu, decision = s.decision FROM jsonb_to_recordset($1::jsonb) AS s(id text, contenu jsonb, decision jsonb) WHERE v.id = s.id`, JSON.stringify(lignes));
   await ecrirePubliques(tx, `v.id = ANY($1::text[])`, lignes.map((l) => l.id));
+  // Les liens vers d'autres fiches ne sont pas dans le contenu : la fiche « n'a pas changé », sa page si.
+  await noterPurge(tx, liste.filter((t) => t.avant!.liee !== (t.fiche.liee !== false)).map((t) => t.fiche.contenu.chemin));
 }
 
 /** Contrôle la variation, puis met en ligne ou bloque. */

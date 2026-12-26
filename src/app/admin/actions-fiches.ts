@@ -17,6 +17,7 @@ import { champCorrigeable, leverCorrection, poserCorrection } from "@/lib/faits/
 import { controlerContact, DecisionImpossible, trancher } from "@/lib/faits/decisions";
 import { retenirExploitant } from "@/lib/faits/exploitant";
 import { CHAMPS_MASQUABLES, fichesLiees, lever, ORIGINES_A_LA_MAIN, retirer } from "@/lib/faits/retraits";
+import { arreterEssai } from "@/lib/mesure/conduire";
 import { robotActif } from "@/lib/options";
 import { refaireFiches } from "@/lib/publication/apres";
 import { purger } from "@/lib/publication/purge";
@@ -118,7 +119,7 @@ export async function retirerDuSite(_precedent: EtatAdmin, donnees: FormData): P
   if (d.portee !== "FICHE") await refaireFiches(await fichesLiees(prisma, d.type, d.cle));
   for (const c of new Set(chemins)) revalidatePath(c);
   revalidatePath("/admin/fiches");
-  return { succes: true, message: `Retiré. ${chemins.length} page(s) mise(s) à jour.` };
+  return { succes: true, message: `Retiré. ${chemins.length} ${chemins.length > 1 ? "pages mises" : "page mise"} à jour.` };
 }
 
 export async function remettreSurLeSite(_precedent: EtatAdmin, donnees: FormData): Promise<EtatAdmin> {
@@ -154,6 +155,19 @@ export async function deciderPublicationRetenue(_precedent: EtatAdmin, donnees: 
   const purge = await purger(prisma);
   revalidatePath("/admin/donnees");
   return { succes: true, message: `${message}${purge.motif ? " Les pages se renouvelleront seules sous six heures." : ""}` };
+}
+
+/** Arrêter ne casse rien : chaque fiche retrouve la page complète. C'est repartir qui demande un nouveau tirage. */
+export async function arreterEssaiEnCours(_precedent: EtatAdmin, donnees: FormData): Promise<EtatAdmin> {
+  const admin = await exigerAdmin();
+  const motif = texte(donnees, "motif");
+  if (motif.length < 5) return { erreur: MOTIF_ATTENDU };
+  const nom = texte(donnees, "nom");
+  if (!(await prisma.essai.findFirst({ where: { nom, departLe: { not: null }, arreteLe: null }, select: { nom: true } }))) return { erreur: "Cet essai n’est plus en cours." };
+  const { touchees } = await arreterEssai(prisma, nom, motif);
+  await journaliser(admin.id, "essai.arreter", "essai", nom, motif.slice(0, 500));
+  revalidatePath("/admin/mesure");
+  return { succes: true, message: `Arrêté. ${touchees.toLocaleString("fr-FR")} fiches retrouveront la page complète cette nuit.` };
 }
 
 const cleDe = (d: FormData) => {

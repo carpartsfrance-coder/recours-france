@@ -41,7 +41,7 @@ async function verifiees(tx: Client): Promise<Verifiee[]> {
     `WITH c AS (
        SELECT f.*, coalesce(e.siren, f.cle) AS groupe FROM "FichePublique" f
        LEFT JOIN "Boutique" b ON f.type = 'BOUTIQUE' AND b.domaine = f.cle LEFT JOIN "Entreprise" e ON e.id = b."entrepriseId"
-       WHERE f.type IN ('ENTREPRISE', 'BOUTIQUE') AND f.demarche AND f.indexable
+       WHERE f.type IN ('ENTREPRISE', 'BOUTIQUE') AND f.demarche AND f.indexable AND f.liee
      ), u AS (SELECT DISTINCT ON (groupe) * FROM c ORDER BY groupe, (type = 'BOUTIQUE') DESC, "demarcheVerifieeLe" DESC NULLS LAST, anneau, cle),
      r AS (SELECT u.*, row_number() OVER (PARTITION BY secteur ORDER BY "demarcheVerifieeLe" DESC NULLS LAST, anneau, cle) AS rang FROM u)
      SELECT type::text AS type, cle, chemin, libelle, commune, famille, services, demarche, "demarcheVerifieeLe", secteur, rang::int AS rang FROM r WHERE rang <= ${PAR_SECTEUR} ORDER BY rang, "demarcheVerifieeLe" DESC NULLS LAST, anneau, cle`,
@@ -52,7 +52,7 @@ async function consultees(tx: Client, maintenant: Date): Promise<LigneSelection[
   const lignes = await tx.$queryRawUnsafe<(Cible & { n: number })[]>(
     `WITH v AS (SELECT type, cle, sum(nombre)::int AS n FROM "ConsultationJour" WHERE jour > $1::date - 30 AND jour <= $1::date GROUP BY 1, 2 HAVING sum(nombre) >= $2)
      SELECT f.type::text AS type, f.cle, f.chemin, f.libelle, f.commune, f.famille, f.services, f.demarche, f."demarcheVerifieeLe", v.n
-     FROM v JOIN "FichePublique" f ON f.type = v.type AND f.cle = v.cle AND f.indexable ORDER BY v.n DESC, f.cle LIMIT ${ACCUEIL}`,
+     FROM v JOIN "FichePublique" f ON f.type = v.type AND f.cle = v.cle AND f.indexable AND f.liee ORDER BY v.n DESC, f.cle LIMIT ${ACCUEIL}`,
     maintenant, SEUIL_CONSULTATIONS,
   );
   return lignes.map((l) => ({ chemin: l.chemin, libelle: ancreDe({ ...l, demarche: false, services: [] }), detail: null, valeur: l.n }));
@@ -63,7 +63,7 @@ async function litiges(tx: Client): Promise<LigneSelection[]> {
   const lignes = await tx.$queryRawUnsafe<{ email: string; categorie: string; creeLe: Date; chemin: string; libelle: string }[]>(
     `SELECT s.email, s.categorie::text AS categorie, s."creeLe", f.chemin, f.libelle FROM "Signalement" s
      LEFT JOIN "Boutique" b ON b.id = s."boutiqueId" LEFT JOIN "Entreprise" e ON e.id = s."entrepriseId"
-     JOIN "FichePublique" f ON f.indexable AND ((f.type = 'BOUTIQUE' AND f.cle = b.domaine) OR (b.id IS NULL AND f.type = 'ENTREPRISE' AND f.cle = e.siren))
+     JOIN "FichePublique" f ON f.indexable AND f.liee AND ((f.type = 'BOUTIQUE' AND f.cle = b.domaine) OR (b.id IS NULL AND f.type = 'ENTREPRISE' AND f.cle = e.siren))
      WHERE s.moderation = 'PUBLIE' ORDER BY s."creeLe" DESC, s.id LIMIT 80`,
   );
   const vus = new Set<string>();

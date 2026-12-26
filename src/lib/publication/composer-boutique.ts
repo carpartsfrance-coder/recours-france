@@ -24,7 +24,11 @@ const ORDRE = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
 /** Des codes d'activité trop larges pour dire ce que vend une boutique. */
 const SANS_METIER = new Set<Famille>(["services", "production", "holding"]);
 
-export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheComposee {
+/** Le même contenu sans les blocs ajoutés : c'est la fiche du groupe témoin. Le vendeur, lui, reste juste pour tout le monde. */
+const sansAjouts = (c: ContenuBoutique): ContenuBoutique => ({ ...c, contacts: [], services: [], offre: null, regles: [], conditions: null });
+
+/** `enrichie` à faux donne la fiche du groupe témoin d'un essai (`essai.ts`). */
+export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie = true): FicheComposee {
   const aujourdhui = versJour(maintenant)!;
   const b = corriger(d.b, d.corrections, ["nom"]);
   const domaine = b.domaine;
@@ -57,7 +61,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
   const procedures = vendeur?.siren ? d.procedures.filter((p) => p.siren === vendeur.siren).map((p) => procedurePublique(p, new Map(), aujourdhui)) : [];
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
 
-  const contenu: ContenuBoutique = {
+  const complet: ContenuBoutique = {
     forme: FORME, type: "BOUTIQUE", cle: domaine, chemin: `/boutiques/${b.slug}`, nom, domaine, adresse: `https://${domaine}/`, famille, secteur: (vendeur?.prouve ? exploitant?.secteur : null) ?? "vente-distance",
     vendeur, choix, precedents, placeDeMarche, commerce, contacts, services, offre: offreDe(d.faits), mediateur, mediateurContradictoire: contradiction, conditions, regles, dossiers, rappels, rappelsAutres, derniereActivite: versJour(b.derniereActivite),
     evenement: evenement(nom, vendeur, precedents, procedures, aujourdhui), relais: relaisDe(procedures), reponse: [], sources: [], questions: [], titre: "", description: "",
@@ -65,8 +69,10 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date): FicheCom
     // Quand la page propose déjà plusieurs vendeurs, « une autre société est déclarée » ne dit rien de plus.
     enControle: messagesEnControle(d.enControle.filter((q) => q.champ !== "exploitant" || choix.length === 0)), masques: masquesDe(d.restrictions),
   };
+  // Titre, phrases et sources ne parlent que de ce que la page montre.
+  const contenu = enrichie ? complet : sansAjouts(complet);
   contenu.reponse = reponseImmediate(contenu);
-  contenu.questions = questionsResolues(contenu);
+  contenu.questions = enrichie ? questionsResolues(contenu) : [];
   contenu.sources = sourcesCitees(contenu, versJour(societeActuelle?.vueLe), versJour(d.sourcesLe.get("rappelconso")));
   Object.assign(contenu, titrer(contenu));
 

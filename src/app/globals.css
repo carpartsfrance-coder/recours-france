@@ -1715,7 +1715,82 @@ button {
   .rf-admin-empile tr { padding: 10px 0; border-bottom: 1px solid var(--rf-ligne-carte); }
   .rf-admin-empile td, .rf-admin-empile tr:last-child td { padding: 3px 0; border: 0; }
   .rf-admin-empile td:first-child { font-weight: 700; }
+  .rf-carte.rf-tableau__defilement > .rf-admin-empile { padding: 4px 16px; box-sizing: border-box; }
 }
+/* ── Mesure : graphiques dessinés sur le serveur ────────────────────────────
+   Le survol ne montre rien qui ne soit aussi dans le tableau plié dessous. */
+.rfm-graphes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.rfm-graphe { margin: 0; padding: 18px 20px 14px; background: #fff; border: 1px solid var(--rf-separateur); }
+.rfm-graphe figcaption strong { display: block; font-size: 14.5px; color: var(--rf-encre); }
+.rfm-graphe figcaption > span { display: block; font-size: 12.5px; line-height: 1.45; color: var(--rf-texte-3); }
+.rfm-graphe figcaption > .rfm-legende { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; color: var(--rf-texte-2); }
+.rfm-legende > span { display: inline-flex; align-items: center; gap: 7px; }
+.rfm-legende i, .rfm-bulle i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+.rfm-vide { padding: 52px 0 58px; text-align: center; font-size: 13.5px; color: var(--rf-texte-3); }
+.rfm-inconnu { font-size: 22px; line-height: 36px; letter-spacing: -.01em; color: var(--rf-texte-3); }
+
+.rfm-graphe__z { display: grid; grid-template-columns: 52px minmax(0, 1fr); grid-template-rows: 150px 22px; margin-top: 20px; }
+.rfm-axe { position: relative; }
+.rfm-axe span { position: absolute; right: 10px; transform: translateY(50%); font-size: 11.5px; line-height: 1; color: var(--rf-texte-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rfm-plan { position: relative; }
+.rfm-ligne { position: absolute; left: 0; right: 0; height: 1px; background: var(--rf-ligne-carte); }
+.rfm-ligne--zero { background: var(--rf-bordure-champ); }
+.rfm-plan svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rfm-plan path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.rfm-point { position: absolute; width: 10px; height: 10px; box-sizing: content-box; border: 2px solid #fff; border-radius: 50%; transform: translate(-50%, -50%); pointer-events: none; }
+.rfm-zones { position: absolute; inset: 0; display: flex; }
+.rfm-zone { position: relative; flex: 1; }
+.rfm-zone:hover::before { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--rf-texte-3); }
+.rfm-axe-x { grid-column: 2; position: relative; }
+.rfm-axe-x span { position: absolute; top: 8px; transform: translateX(-50%); font-size: 11.5px; line-height: 1; color: var(--rf-texte-3); white-space: nowrap; }
+.rfm-axe-x span:first-child { transform: none; }
+.rfm-axe-x span:last-child { transform: translateX(-100%); }
+
+.rfm-bulle { position: absolute; z-index: 3; left: 8px; top: 0; width: max-content; max-width: 260px; padding: 8px 11px; border-radius: 3px; background: var(--rf-cobalt-fonce); color: #fff; font-size: 12.5px; line-height: 1.45; display: none; pointer-events: none; }
+.rfm-bulle > span { display: flex; align-items: center; gap: 7px; }
+.rfm-bulle strong { font-size: 13.5px; }
+.rfm-bulle em { display: block; font-style: normal; color: var(--rf-sur-marine); }
+.rfm-zone--gauche .rfm-bulle { left: auto; right: 8px; }
+.rfm-foret__p .rfm-bulle { top: auto; bottom: calc(100% - 4px); }
+.rfm-zone:hover .rfm-bulle, .rfm-foret__p:hover .rfm-bulle, .rfm-foret__p:focus-visible .rfm-bulle { display: block; }
+
+.rfm-chiffres { margin-top: 10px; border-top: 1px solid var(--rf-ligne-carte); }
+.rfm-chiffres summary { padding: 10px 0 0; font-size: 12.5px; font-weight: 600; color: var(--rf-cobalt); cursor: pointer; }
+.rfm-chiffres > div { max-height: 260px; margin-top: 10px; overflow-y: auto; }
+.rfm-chiffres .rf-tableau th, .rfm-chiffres .rf-tableau td { padding: 7px 10px; font-size: 12.5px; }
+
+/* Un point et son intervalle : l'étendue compte autant que le point. */
+.rfm-forets { margin-top: 14px; }
+.rfm-foret { display: grid; grid-template-columns: minmax(96px, 190px) minmax(0, 1fr) 84px; gap: 14px; align-items: center; min-height: 46px; }
+.rfm-foret + .rfm-foret .rfm-foret__n { padding: 5px 0; }
+.rfm-foret--axe { min-height: 34px; }
+.rfm-foret__n { font-size: 13px; line-height: 1.3; font-weight: 600; color: var(--rf-encre); }
+.rfm-foret__n small { display: block; font-size: 11.5px; font-weight: 400; color: var(--rf-texte-3); }
+.rfm-foret__v { font-size: 13px; font-weight: 600; text-align: right; color: var(--rf-encre); white-space: nowrap; }
+.rfm-foret__p { position: relative; align-self: stretch; margin: 0 16px; }
+.rfm-foret__p:focus-visible { outline: 2px solid var(--rf-cobalt); outline-offset: 2px; }
+.rfm-gradue { position: absolute; bottom: 4px; transform: translateX(-50%); font-size: 11.5px; line-height: 1; color: var(--rf-texte-3); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rfm-trait { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--rf-ligne-carte); }
+.rfm-trait--zero { background: var(--rf-bordure-champ); }
+.rfm-seuil { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--rf-texte-3); }
+.rfm-seuil__n { position: absolute; top: 0; transform: translateX(-50%); font-size: 11.5px; line-height: 1; font-weight: 600; color: var(--rf-texte-2); white-space: nowrap; }
+.rfm-etendue { position: absolute; top: 50%; height: 8px; margin-top: -4px; border-radius: 4px; background: #B9CDEA; }
+.rfm-absent { position: absolute; left: 8px; top: 50%; transform: translateY(-50%); padding: 0 6px; background: #fff; font-size: 12.5px; color: var(--rf-texte-3); }
+
+.rfm-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; align-items: start; }
+.rfm-tableau th, .rfm-tableau td { padding-left: 12px; padding-right: 12px; }
+.rfm-tableau th:first-child, .rfm-tableau td:first-child { padding-left: 16px; }
+.rfm-liste { margin: 10px 0 0; padding-left: 18px; list-style: disc; font-size: 13.5px; line-height: 1.55; color: var(--rf-texte-2); }
+.rfm-liste li + li { margin-top: 5px; }
+.rfm-legende-tableau { padding: 14px 16px 10px; text-align: left; font-size: 14.5px; font-weight: 700; color: var(--rf-encre); }
+@media (max-width: 1100px) { .rfm-graphes, .rfm-deux { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 700px) {
+  .rfm-foret { grid-template-columns: minmax(0, 1fr) 84px; gap: 2px 12px; padding: 6px 0; }
+  .rfm-foret__p { grid-column: 1 / -1; grid-row: 2; min-height: 28px; }
+  .rfm-foret--axe > span { display: none; }
+}
+@media (forced-colors: active) { .rfm-point, .rfm-etendue, .rfm-legende i, .rfm-bulle i { forced-color-adjust: none; } }
+
 .rf-admin-bloc > summary {
   padding: 15px 20px;
   font-size: 14.5px;

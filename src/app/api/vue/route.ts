@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { GESTES, noterGeste, type Geste } from "@/lib/mesure/comptages";
+import { allumee } from "@/lib/options";
 
 /**
- * Comptage des consultations de fiche.
+ * Comptage des consultations de fiche, et des contacts qu'elles servent à joindre.
  *
  * Le navigateur signale la consultation ici, et les incréments sont regroupés :
  * cent visiteurs sur cent fiches font une écriture, pas cent.
@@ -52,13 +54,13 @@ async function vider() {
 const ROBOTS = /bot|crawl|spider|slurp|inspectiontool|lighthouse|headless|preview/i;
 
 export async function POST(requete: Request) {
-  let corps: { siren?: unknown; domaine?: unknown };
+  let corps: { siren?: unknown; domaine?: unknown; geste?: unknown };
   try {
     corps = await requete.json();
   } catch {
     return NextResponse.json({ erreur: "corps illisible" }, { status: 400 });
   }
-  const { siren, domaine } = corps ?? {};
+  const { siren, domaine, geste } = corps ?? {};
   const cible: Omit<Attente, "n"> | null =
     typeof siren === "string" && /^\d{9}$/.test(siren)
       ? { type: "ENTREPRISE", cle: siren }
@@ -67,6 +69,13 @@ export async function POST(requete: Request) {
         : null;
   if (!cible) return NextResponse.json({ erreur: "siren ou domaine attendu" }, { status: 400 });
   if (ROBOTS.test(requete.headers.get("user-agent") ?? "")) return new NextResponse(null, { status: 204 });
+
+  // Un contact ouvert n'est pas une visite de plus. Il attend l'écriture de la minute, avec les autres comptages.
+  if (geste !== undefined) {
+    if (!GESTES.includes(geste as Geste)) return NextResponse.json({ erreur: "geste inconnu" }, { status: 400 });
+    if (allumee("COMPTAGES")) noterGeste(cible.type, cible.cle, geste as Geste);
+    return new NextResponse(null, { status: 204 });
+  }
 
   const cle = `${cible.type}:${cible.cle}`;
   ATTENTE.set(cle, { ...cible, n: (ATTENTE.get(cle)?.n ?? 0) + 1 });

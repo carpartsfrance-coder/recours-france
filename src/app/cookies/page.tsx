@@ -13,8 +13,8 @@ export default function Cookies() {
     <PageEditoriale
       titre="Cookies"
       fil="Cookies"
-      maj="17 août 2026"
-      chapo="Recours France n’utilise aucun cookie publicitaire, aucun traceur tiers et aucun outil de mesure d’audience. Aucune bannière de consentement n’est donc nécessaire."
+      maj="25 décembre 2026"
+      chapo="Recours France n’utilise aucun cookie publicitaire, aucun traceur tiers et aucun outil de mesure d’audience extérieur. Les pages vues sont comptées sans savoir par qui. Aucune bannière de consentement n’est donc nécessaire."
       sections={[
         {
           id: "s1",
@@ -47,6 +47,18 @@ export default function Cookies() {
         },
         {
           id: "s3",
+          titre: "Ce que nous comptons",
+          contenu: (
+            <p>
+              Le site additionne, par jour, les pages affichées et les moyens de contact ouverts depuis une fiche
+              (téléphone, formulaire, adresse électronique). Ce sont des totaux : ils ne contiennent ni adresse
+              IP, ni identifiant, ni rien de ce que vous écrivez, et ne permettent pas de suivre une personne
+              d’une page à l’autre.
+            </p>
+          ),
+        },
+        {
+          id: "s4",
           titre: "Journaux techniques",
           contenu: (
             <p>

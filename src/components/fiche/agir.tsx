@@ -121,7 +121,7 @@ export function Mediateur({ m, contradictoire }: { m: MediateurProuve | null; co
       {m ? (
         <div>
           <span className="rff-k">{typo("Médiateur désigné")}</span>
-          <p className="rff-fort">{m.siteWeb ? <LienSortant href={m.siteWeb}>{typo(m.nom)}</LienSortant> : typo(m.nom)}</p>
+          <p className="rff-fort">{m.siteWeb ? <LienSortant href={m.siteWeb} geste="mediateur">{typo(m.nom)}</LienSortant> : typo(m.nom)}</p>
           {m.adresse ? <p>{typo(m.adresse.startsWith(m.nom) ? m.adresse.slice(m.nom.length).replace(/^[,\s]+/, "") : m.adresse)}</p> : null}
           <p className="rff-source">
             {typo([m.versionDu ? `Conditions du ${jourLong(m.versionDu)}` : null, m.verifieLe ? `contrôlé le ${jourLong(m.verifieLe)}` : null, m.delaiInstruction ? `délai annoncé : ${m.delaiInstruction}` : null].filter(Boolean).join(" · ") || "Déclaré par l’entreprise")}

@@ -35,7 +35,14 @@ const maj = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 const min = (s: string): string => (/^[A-ZÉÈÀ]{2}/.test(s) ? s : s.charAt(0).toLowerCase() + s.slice(1));
 const liste = (l: string[]): string => (l.length < 2 ? (l[0] ?? "") : `${l.slice(0, -1).join(", ")} et ${l.at(-1)}`);
 
-export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): FicheComposee {
+/** Le même contenu sans les blocs ajoutés : c'est la fiche du groupe témoin. Un rappel de produit ne s'y cache jamais. */
+const sansAjouts = (c: ContenuEntreprise): ContenuEntreprise => ({
+  ...c, contacts: [], services: [], offre: null, qualifications: [], qualificationsAutres: 0, anciensNoms: [], finances: c.finances && { ...c.finances, positions: [] },
+  identite: { ...c.identite, activiteDeclaree: null, immatriculation: null, capitalVariable: false }, chronologie: c.chronologie.filter((x) => x.famille !== "registre"),
+});
+
+/** `enrichie` à faux donne la fiche du groupe témoin d'un essai (`essai.ts`). */
+export function composerEntreprise(d: DonneesEntreprise, maintenant: Date, enrichie = true): FicheComposee {
   const aujourdhui = versJour(maintenant)!;
   const e = corriger(d.e, d.corrections, CORRIGEABLES);
   const masque = (champ: string) => champMasque(d.restrictions, champ);
@@ -138,7 +145,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     capital: e.capital === null || masque("capital") ? null : Number(e.capital), capitalVariable: registre.capitalVariable, devise: e.devise, immatriculation: registre.immatriculation, tva: physique ? null : e.numeroTva, greffe: e.greffe,
   };
 
-  const contenu: ContenuEntreprise = {
+  const complet: ContenuEntreprise = {
     forme: FORME, type: "ENTREPRISE", cle: e.siren, chemin: `/entreprises/${e.slug}`, nom, famille, secteur: e.secteur ?? "autre",
     raisonSociale, autresNoms, anciensNoms, autreNumero: autreNumero?.nom ? autreNumero : null, personnePhysique: physique, identite,
     // Le second numéro d'une société inscrite deux fois n'est pas une autre société.
@@ -148,8 +155,10 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date): Fich
     cites: [...new Set([autreNumero?.siren ?? "", ...successions.map((s) => s.societe.siren), ...d.homonymes.map((h) => h.siren), ...sites.filter((s) => s.au).map((s) => suivantDu(d, s)?.siren ?? "")])].filter(Boolean),
     enControle: messagesEnControle(d.enControle), masques: masquesDe(d.restrictions),
   };
+  // Titre, phrases et sources ne parlent que de ce que la page montre.
+  const contenu = enrichie ? complet : sansAjouts(complet);
   contenu.reponse = reponseImmediate(contenu, aujourdhui);
-  contenu.questions = questionsResolues(contenu, aujourdhui);
+  contenu.questions = enrichie ? questionsResolues(contenu, aujourdhui) : [];
   contenu.sources = sourcesCitees(contenu, d);
   Object.assign(contenu, titrer(contenu));
 

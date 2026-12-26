@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { jourLong } from "@/lib/dates";
+import type { Geste } from "@/lib/mesure/comptages";
 import type { Preuve } from "@/lib/publication/types";
 import { typo } from "@/lib/typographie";
 
@@ -14,12 +15,15 @@ import { typo } from "@/lib/typographie";
 const OFFICIELS = /(^|\.)(bodacc\.fr|sirene\.fr|inpi\.fr|gouv\.fr|courdecassation\.fr|justice\.fr|insee\.fr)$/;
 const hote = (url: string): string => { try { return new URL(url).hostname; } catch { return ""; } };
 
-/** Une adresse sortante : un site marchand ne reçoit pas de recommandation de notre part, un registre public si. */
-export function LienSortant({ href, children, className }: { href: string; children: ReactNode; className?: string }) {
+/**
+ * Une adresse sortante : un site marchand ne reçoit pas de recommandation de
+ * notre part, un registre public si. `geste` compte le clic, sans dire de qui.
+ */
+export function LienSortant({ href, children, className, geste }: { href: string; children: ReactNode; className?: string; geste?: Geste }) {
   if (!/^https?:\/\//.test(href)) return <>{children}</>;
   const officiel = OFFICIELS.test(hote(href));
   return (
-    <a href={href} className={className} target="_blank" rel={officiel ? "noopener" : "noopener nofollow"}>
+    <a href={href} className={className} target="_blank" rel={officiel ? "noopener" : "noopener nofollow"} data-geste={geste}>
       {children}
       <span className="rff-sr"> (nouvel onglet)</span>
     </a>

@@ -17,7 +17,6 @@ import { PrismaClient } from "@prisma/client";
 import { ADRESSE } from "../../src/lib/adresse";
 import type { Client } from "../../src/lib/faits/retraits";
 import { SECTEURS } from "../../src/lib/maillage";
-import { variantesDe } from "../../src/lib/publication/essai";
 import { PAGES_FIXES } from "../../src/lib/publication/plan";
 import { exigerBaseLocale } from "../essais/base-locale";
 import { Graphe, mesurerGraphe, type DonneesDuGraphe, type FicheDuGraphe, type ListeDuGraphe } from "./graphe-liens";
@@ -37,13 +36,12 @@ export async function chargerGraphe(client: Client): Promise<DonneesDuGraphe> {
     const cites = CITES[type].map((c) => `coalesce(jsonb_path_query_array(v.contenu, '${c}'), '[]'::jsonb)`).join(" || ");
     for (const secteur of SECTEURS) {
       // L'ordre vient de la base, comme celui des listes : même classement des accents, même départage.
-      const lignes = await client.$queryRawUnsafe<(Omit<FicheDuGraphe, "liee" | "autres"> & { autres: (string | null)[] | null })[]>(
-        `SELECT f.type::text AS type, f.cle, f.chemin, f.secteur, f.departement, f."communeSlug", f.anneau, f.demarche, ${cites} AS autres
+      const lignes = await client.$queryRawUnsafe<(Omit<FicheDuGraphe, "autres"> & { autres: (string | null)[] | null })[]>(
+        `SELECT f.type::text AS type, f.cle, f.chemin, f.secteur, f.departement, f."communeSlug", f.anneau, f.demarche, f.liee, ${cites} AS autres
          FROM "FichePublique" f LEFT JOIN "VersionFiche" v ON v.id = f."versionId"
          WHERE f.type = $1::"TypeFiche" AND f.indexable AND f.secteur = $2 ORDER BY f.departement, f."communeSlug", f."libelleTri", f.cle`, type, secteur.code,
       );
-      const variantes = await variantesDe(client, type, lignes.map((l) => l.cle));
-      for (const l of lignes) fiches.push({ ...l, liee: variantes.get(l.cle)?.liee ?? true, autres: (l.autres ?? []).filter((c): c is string => Boolean(c)) });
+      for (const l of lignes) fiches.push({ ...l, autres: (l.autres ?? []).filter((c): c is string => Boolean(c)) });
     }
   }
   const listes = await client.$queryRawUnsafe<ListeDuGraphe[]>(`SELECT famille AS niveau, chemin, secteur, departement, "communeSlug", coalesce(proposees, 0) AS proposees FROM "FichePublique" WHERE type = 'ANNUAIRE' ORDER BY secteur, departement, "libelleTri", cle`);

@@ -1836,6 +1836,9 @@ model FichePublique {
   /// Vrai si une démarche a été vérifiée chez ce professionnel.
   demarche           Boolean   @default(false)
   demarcheVerifieeLe DateTime?
+  /// Faux dans les groupes d'essai qui ne reçoivent pas les liens
+  /// complémentaires : la fiche n'en donne pas non plus.
+  liee               Boolean   @default(true)
   /// Effectifs d'une page d'annuaire.
   recensees          Int?
   proposees          Int?
@@ -1845,6 +1848,9 @@ model FichePublique {
   /// Empreinte du contenu utile. Le reste (liens voisins, dates de contrôle)
   /// peut changer sans que la page soit « modifiée ».
   empreinte             String
+  /// Pendant un essai : l'empreinte de la fiche complète, quand le groupe n'en
+  /// montre qu'une partie. Vide partout ailleurs.
+  empreinteComplete     String?
   /// Dernier changement utile de la page. Seule date écrite dans le plan de site.
   modifieeLe            DateTime
   premiereEligibiliteLe DateTime?
@@ -2026,18 +2032,37 @@ model Verification {
 
 // ── Mesure d'impact ──────────────────────────────────────────────────────────
 
+/// Un essai et son tirage. La liste et la graine sont figées avant le départ, et
+/// la date de départ ne s'écrit qu'une fois.
+model Essai {
+  nom        String    @id
+  graine     String
+  figeLe     DateTime  @default(now())
+  departLe   DateTime?
+  arreteLe   DateTime?
+  motifArret String?
+  /// Taille demandée, équilibre obtenu, liens entre groupes.
+  reglages   Json
+  /// Erreurs, durées et fiches proposées au moment du départ.
+  initial    Json?
+
+  affectations AffectationEssai[]
+}
+
 /// Groupe attribué à une fiche pour la durée d'un essai. Figé avant le départ,
 /// et jamais dépendant du visiteur.
 model AffectationEssai {
-  essai  String
-  type   TypeFiche
-  cle    String
-  groupe String
-  grappe String
-  strate String
-  panel  Boolean   @default(false)
-  graine String
-  figeLe DateTime  @default(now())
+  essai            String
+  tirage           Essai     @relation(fields: [essai], references: [nom], onDelete: Cascade)
+  type             TypeFiche
+  cle              String
+  groupe           String
+  grappe           String
+  strate           String
+  /// Suivie par l'inspection de Google, jalon après jalon.
+  panel            Boolean   @default(false)
+  /// Premier passage de Googlebot vérifié après le départ.
+  premierPassageLe DateTime?
 
   @@id([essai, type, cle])
   @@index([essai, groupe])
@@ -2047,10 +2072,9 @@ model AffectationEssai {
 /// pas été observé reste inconnu.
 model MesureIndexation {
   id        String   @id @default(cuid())
-  essai     String?
-  jalon     String?
   chemin    String
   mesureeLe DateTime
+  /// inspection (API de Google), export (fichier de la Search Console), manuel.
   origine   String
 
   verdict         String?
@@ -2061,30 +2085,53 @@ model MesureIndexation {
   pageFetchState  String?
   robotsTxtState  String?
   indexingState   String?
+  /// Dernier changement utile de notre page à ce moment-là : Google a-t-il
+  /// repassé avant, ou après ?
+  changementLe    DateTime?
 
   @@unique([chemin, mesureeLe, origine])
-  @@index([essai, jalon])
+  @@index([mesureeLe])
 }
 
-/// Performances de recherche importées, par page et par jour.
+/// Performances de recherche importées, par page. Un export fait à la main
+/// donne un total sur toute une période : `jours` dit sa longueur, `jour` sa fin.
 model MesureRecherche {
   chemin      String
   jour        DateTime @db.Date
+  jours       Int      @default(1)
   impressions Int
   clics       Int
   position    Float?
 
-  @@id([chemin, jour])
+  @@id([chemin, jour, jours])
   @@index([jour])
 }
 
-/// Événements internes comptés, sans aucun contenu ni identité.
+/// Événements internes comptés, sans aucun contenu ni identité : pages servies,
+/// contacts ouverts, passages de Googlebot.
 model EvenementAgrege {
   jour    DateTime @db.Date
   nom     String
+  /// Genre de page : entreprise, boutique, annuaire, guide…
   famille String   @default("")
+  /// Statut servi, durée, moyen de contact : une liste fermée, jamais un texte libre.
+  detail  String   @default("")
+  /// Groupe de l'essai en cours, s'il y en a un.
   groupe  String   @default("")
-  nombre  Int      @default(0)
+  nombre  BigInt   @default(0)
 
-  @@id([jour, nom, famille, groupe])
+  @@id([jour, nom, famille, detail, groupe])
+}
+
+/// Les pages que Googlebot a lues, une ligne par adresse. Seuls les passages
+/// confirmés par le DNS de Google y entrent. Aucune adresse IP n'est gardée.
+model PassageRobot {
+  chemin    String   @id
+  premierLe DateTime
+  dernierLe DateTime
+  nombre    Int      @default(1)
+  /// Dernier code servi.
+  statut    Int
+
+  @@index([dernierLe])
 }

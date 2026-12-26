@@ -19,7 +19,7 @@ import { centile } from "./visiteur";
 
 export type FicheDuGraphe = {
   type: "ENTREPRISE" | "BOUTIQUE"; cle: string; chemin: string; secteur: string; departement: string; communeSlug: string; anneau: number; demarche: boolean;
-  /** Faux dans les groupes d'essai qui ne reçoivent pas les liens complémentaires. */
+  /** Faux dans les groupes d'essai qui ne donnent ni ne reçoivent de liens complémentaires. */
   liee: boolean;
   /** Ce que le contenu relie déjà : vendeur, sites, sociétés de la même histoire. */
   autres: string[];
@@ -54,6 +54,7 @@ export class Graphe {
     d.fiches.forEach((f, i) => {
       ajouter(this.membres, groupe(f.type, f.secteur, f.departement), i);
       if (f.type === "ENTREPRISE" && f.communeSlug) ajouter(this.membres, groupe(f.type, f.secteur, f.departement, f.communeSlug), i);
+      if (!f.liee) return;
       ajouter(this.anneaux, groupe(f.type, f.secteur, f.departement), i);
       if (f.demarche) ajouter(this.anneaux, groupe("CONTACTS", f.secteur), i);
     });
@@ -195,7 +196,7 @@ export type RapportGraphe = {
   versElleMeme: number;
   versAilleurs: { adresses: number; liens: number };
 };
-type Mesure = RapportGraphe & { atteint: (i: number) => boolean };
+type Mesure = RapportGraphe & { atteint: (i: number) => boolean; /** Clics depuis l’accueil, ou -1. */ clicsDe: (i: number) => number };
 
 /** Part de l'accueil, suit les liens, et compte ce qui est atteint et par combien de pages. */
 export function mesurerGraphe(g: Graphe, d: DonneesDuGraphe): Mesure {
@@ -243,6 +244,24 @@ export function mesurerGraphe(g: Graphe, d: DonneesDuGraphe): Mesure {
     listes: { total: listes.length, atteintes: listes.filter((i) => clics[i] >= 0).length, clics: repartir(listes.filter((i) => clics[i] >= 0).map((i) => clics[i])) },
     parSecteur, ilots: { nombre: tailles.size, plusGrand: Math.max(0, ...tailles.values()) }, versElleMeme,
     versAilleurs: { adresses: g.ailleurs.size, liens: [...g.ailleurs.values()].reduce((a, b) => a + b, 0) },
-    atteint: (i) => clics[i] >= 0,
+    atteint: (i) => clics[i] >= 0, clicsDe: (i) => clics[i],
   };
+}
+
+/**
+ * Les liens d'une fiche à une autre, groupe par groupe, tels qu'ils seront
+ * pendant l'essai : les groupes sans liens n'en donnent ni n'en reçoivent. Les
+ * listes de l'annuaire, communes à tous, ne sont pas comptées.
+ */
+export function liensEntreGroupes(d: DonneesDuGraphe, groupeDe: Map<string, string>): Record<string, Record<string, number>> {
+  const lettre = (f: FicheDuGraphe) => groupeDe.get(f.type + f.cle) ?? "hors";
+  const fiches = d.fiches.map((f) => ({ ...f, liee: !["A", "B"].includes(lettre(f)) }));
+  const g = new Graphe({ ...d, fiches });
+  const liens: Record<string, Record<string, number>> = {};
+  fiches.forEach((f, i) => {
+    const de = lettre(f);
+    if (de === "hors") return;
+    for (const j of g.sortants(i)) if (j < fiches.length) { const vers = lettre(fiches[j]); (liens[de] ??= {})[vers] = (liens[de][vers] ?? 0) + 1; }
+  });
+  return liens;
 }

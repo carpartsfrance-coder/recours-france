@@ -73,7 +73,7 @@ export function dejaLies(c: ContenuEntreprise | ContenuBoutique): string[] {
  */
 export async function liensDe(client: Client, f: Lecture<ContenuEntreprise | ContenuBoutique>): Promise<Bloc[]> {
   const c = f.contenu;
-  if (!f.variante.liee || !f.decision.robots.index || f.origine !== "version") return [];
+  if (!f.liee || !f.decision.robots.index || f.origine !== "version") return [];
   const departement = c.type === "ENTREPRISE" && nomDepartement(c.identite.departement) ? c.identite.departement! : "";
   const { contacts, proches } = await ciblesDe(client, { type: c.type, cle: c.cle, chemin: c.chemin, secteur: c.secteur, departement }, dejaLies(c));
   const secteur = libelleSecteur(c.secteur);

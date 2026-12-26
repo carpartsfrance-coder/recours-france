@@ -246,7 +246,11 @@ export type FicheComposee = {
   origine: Origine;
   /** Changement de contenu : ni les dates de contrôle, ni l'ordre de collecte n'y entrent. */
   empreinte: string;
+  /** Pour un groupe d'essai qui ne montre pas tout : l'empreinte de la fiche complète. */
+  empreinteComplete?: string;
   /** Premier jour où le temps seul changera la fiche (contact expiré, délai écoulé). */
   revoirLe: Jour | null;
   retiree: boolean;
+  /** Faux dans les groupes d'essai sans liens complémentaires. */
+  liee?: boolean;
 };
