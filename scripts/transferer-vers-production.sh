@@ -12,6 +12,9 @@
 # cette séparation suffit à les empêcher d'atteindre la production — sans avoir
 # à se souvenir de les purger.
 #
+# Réservé à une base neuve. Une fois le site ouvert, « npm run collecte:importer »
+# ajoute et corrige sans jamais vider.
+#
 # Le transfert d'Entreprise se fait par tranches de préfixe de SIREN, avec un
 # fichier d'état. Sept gigaoctets sur une connexion domestique, c'est une heure
 # où tout peut s'interrompre : au relancement, le script reprend où il s'était
@@ -59,18 +62,30 @@ if [ -z "$tables" ] || [ "$tables" -lt 20 ]; then
 fi
 vert "  schéma présent — $tables tables"
 
-# Un signalement en production appartient à quelqu'un. On ne l'écrase pas, et
-# on n'écrase rien tant qu'il en existe un seul.
-sig=$(psql "$PROD" -t -A -c 'SELECT count(*) FROM "Signalement";' 2>/dev/null || echo 0)
-if [ "${sig:-0}" -gt 0 ]; then
-  rouge "  $sig signalement(s) en production."
-  echo "  Ce script ne touche pas aux signalements, mais leur présence signale"
-  echo "  que le site est déjà utilisé. Vérifiez avant de poursuivre."
-  printf '  Poursuivre quand même ? (tapez OUI) : '
-  read -r r; [ "$r" = "OUI" ] || exit 1
-else
-  vert "  aucun signalement en production"
+# Vider « Entreprise » ou « Mediateur » vide aussi, par CASCADE, tout ce qui s'y
+# rattache : signalements, avis, justificatifs, liens de suivi, contestations.
+# Ce script ne convient donc qu'à une base neuve. Il refuse dès qu'une seule
+# personne a déposé quelque chose, ou qu'une décision humaine y est rangée, et
+# il n'existe pas de façon de passer outre.
+lignes() {
+  local existe
+  existe=$(psql "$PROD" -t -A -c "SELECT to_regclass('\"$1\"') IS NOT NULL;") || return 1
+  [ "$existe" = "t" ] || { echo 0; return 0; }
+  psql "$PROD" -t -A -c "SELECT count(*) FROM \"$1\";"
+}
+occupees=""
+for t in Signalement Avis Justificatif JetonAcces Contestation Correction Revendication SuiviEntreprise Fait RetraitDiffusion FichePublique; do
+  n=$(lignes "$t") || { rouge "  contrôle impossible sur $t — rien n'a été touché"; exit 1; }
+  [ "${n:-0}" -eq 0 ] || occupees="$occupees $t:$n"
+done
+if [ -n "$occupees" ]; then
+  rouge "  Arrêt : cette base est déjà utilisée ($(echo $occupees))."
+  echo "  Ce script viderait ces tables. Rien n'a été touché."
+  echo "  Pour mettre à jour les registres sans rien vider :"
+  echo "    npm run collecte:importer -- liste"
+  exit 1
 fi
+vert "  base neuve : personne n'y a encore rien déposé"
 
 avant=$(psql "$PROD" -t -A -c 'SELECT count(*) FROM "Entreprise";' 2>/dev/null || echo 0)
 attendu=$(psql "$LOCAL" -t -A -c 'SELECT count(*) FROM "Entreprise";')
@@ -83,9 +98,9 @@ echo "  $phys fiche(s) au nom d'un particulier retirée(s) de la source"
 
 # ── Confirmation ───────────────────────────────────────────────────────────
 titre "Ce qui va se passer"
-echo "  • les tables de registre sont vidées puis rechargées en production"
+echo "  • sur cette base neuve, les tables de registre sont vidées puis rechargées"
 echo "  • Entreprise est transférée par tranches, reprenable en cas de coupure"
-echo "  • les signalements, avis, justificatifs et comptes ne sont pas touchés"
+echo "  • les comptes d'administration ne sont pas touchés"
 echo ""
 printf '  Confirmer (tapez TRANSFERER) : '
 read -r r
