@@ -12,7 +12,6 @@ import { createWriteStream } from "node:fs";
 import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
 import { finished } from "node:stream/promises";
 import { PrismaClient } from "@prisma/client";
 import { importer, type Connecteur } from "../../src/lib/collecte/import";
@@ -20,8 +19,8 @@ import { bodacc } from "../../src/lib/connecteurs/bodacc";
 import { comptesPublies } from "../../src/lib/connecteurs/comptes";
 import { etablissements, uniteLegales } from "../../src/lib/connecteurs/sirene";
 import { nombre, options } from "../collecte/garde";
-import { exigerBaseLocale } from "../essais/base-locale";
 import { annonce, COLONNES_COMPTES, COLONNES_ETABLISSEMENTS, COLONNES_UNITES, etablissement, siren, unite } from "../essais/fichiers";
+import { avecBaseJetable } from "./base-jetable";
 import { ouvrirRelais } from "./relais";
 import { centile } from "./visiteur";
 
@@ -106,16 +105,9 @@ async function main() {
   const { o } = options();
   const societes = Math.min(4_000_000, Number(o.societes) || 100_000);
   const delai = Number(o.delai) || 0;
-  const u = exigerBaseLocale();
-  const nom = `recours_essai_imports_${process.pid}`;
-  const psql = (requete: string, base = "postgres") => execFileSync("psql", ["-X", "-q", "-At", "-h", u.hostname, "-p", u.port || "5432", "-U", decodeURIComponent(u.username || "postgres"), "-d", base, "-c", requete], { encoding: "utf8", env: { ...process.env, PGPASSWORD: decodeURIComponent(u.password) } }).trim();
   const dossier = await mkdtemp(path.join(process.env.TMPDIR ?? tmpdir(), "recours-imports-"));
-  psql(`CREATE DATABASE ${nom}`);
-  const base = new URL(u);
-  base.pathname = `/${nom}`;
-  try {
-    execFileSync(process.execPath, [path.join(process.cwd(), "node_modules/prisma/build/index.js"), "db", "push", "--skip-generate"], { env: { ...process.env, DATABASE_URL: base.toString() }, stdio: "ignore" });
-    const relais = await ouvrirRelais(base, { delaiMs: delai / 2 });
+  await avecBaseJetable("imports", async ({ url, taille }) => {
+    const relais = await ouvrirRelais(url, { delaiMs: delai / 2 });
     const client = new PrismaClient({ datasourceUrl: relais.url });
     const TRAVAUX: [Connecteur<never>, string, Iterable<string>][] = [
       [uniteLegales as never, "unites.csv", unites(societes)], [etablissements as never, "etablissements.csv", lieux(societes)],
@@ -126,7 +118,6 @@ async function main() {
       for (const [connecteur, fichier, lignes] of TRAVAUX) {
         const chemin = path.join(dossier, fichier);
         const octetsFichier = await ecrire(chemin, lignes);
-        const taille = () => Number(psql(`SELECT pg_database_size('${nom}')`));
         const passer = async (forcer: boolean) => {
           const avant = { ...relais.octets };
           const temps: number[] = [];
@@ -163,10 +154,7 @@ async function main() {
       await mkdir(path.dirname(path.resolve(o.sortie)), { recursive: true });
       await writeFile(o.sortie, `${JSON.stringify({ mesureLe: new Date().toISOString(), societes, allerRetourMs: delai, sources: releves }, null, 1)}\n`);
     }
-  } finally {
-    psql(`DROP DATABASE IF EXISTS ${nom} WITH (FORCE)`);
-    await rm(dossier, { recursive: true, force: true });
-  }
+  }).finally(() => rm(dossier, { recursive: true, force: true }));
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; });

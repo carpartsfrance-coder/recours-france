@@ -1,7 +1,7 @@
 /** La chaîne de la nuit : l'ordre, les pannes isolées, ce qui reste éteint, une seule à la fois. */
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { after, before, beforeEach, test } from "node:test";
@@ -30,6 +30,7 @@ after(async () => {
   const { prisma } = await import("../src/lib/db");
   await prisma.$disconnect();
   await base.fermer();
+  await rm(dossier, { recursive: true, force: true });
 });
 beforeEach(() => base.prisma.$executeRawUnsafe(`TRUNCATE "Entreprise", "Boutique", "FichePublique", "FicheTouchee", "Lot", "AnnonceLegale", "ProcedureCollective", "ExecutionTache", "VerrouTache", "JeuPlan", "Publication", "PurgeAttente", "EvenementAgrege", "MesureIndexation", "MesureRecherche", "Essai" CASCADE`));
 
