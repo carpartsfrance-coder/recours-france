@@ -25,7 +25,7 @@ export const cheminPublic = (c: unknown): c is string => typeof c === "string" &
 export type BilanPurge = { effacees: number; restantes: number; motif: string | null };
 
 export async function purger(client: Client, o: { adresse?: string; secret?: string; delaiMs?: number; max?: number } = {}): Promise<BilanPurge> {
-  const adresse = (o.adresse ?? process.env.PURGE_ADRESSE ?? process.env.APP_URL ?? "").replace(/\/+$/, "");
+  const adresse = (o.adresse || process.env.PURGE_ADRESSE || process.env.APP_URL || "").replace(/\/+$/, "");
   const secret = o.secret ?? process.env.SECRET_INTERNE;
   let effacees = 0;
   let motif: string | null = null;

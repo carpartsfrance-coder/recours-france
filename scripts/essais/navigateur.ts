@@ -14,6 +14,7 @@
  * Playwright n'est pas une dépendance du projet : installez-le à côté
  * (npm install --no-save playwright && npx playwright install chromium).
  */
+import "./reglages";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { options } from "../collecte/garde";

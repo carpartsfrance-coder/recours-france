@@ -8,6 +8,7 @@
  * Serveur visé : `BASE_ESSAI_URL`, sinon celui de `DATABASE_URL`. Dans les deux
  * cas il doit être local, et les bases créées ici s'appellent « recours_test_… ».
  */
+import "../../scripts/essais/reglages";
 import { execFileSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";

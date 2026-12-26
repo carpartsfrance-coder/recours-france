@@ -1,8 +1,9 @@
 /** Un réglage oublié ou mal tapé chez l'hébergeur ne doit rien casser en silence. */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { REGLAGES } from "../scripts/essais/reglages";
 import { reglage } from "../src/lib/options";
 import { ouvertureActive } from "../src/lib/publication/decider";
 import { RACINE } from "./aide/base";
@@ -27,6 +28,23 @@ test("la part ouverte à Google : absente, tout ; écrite « 5 % », cinq ; illi
   try {
     assert.deepEqual(["", "5", "5 %", "0", "250", "cinq", "-1"].map(part), [100, 5, 5, 0, 100, 0, 0]);
   } finally { if (ancienne === undefined) delete process.env.OUVERTURE_FICHES; else process.env.OUVERTURE_FICHES = ancienne; }
+});
+
+test("nulle part un réglage vide n’est pris pour une valeur", () => {
+  // « process.env.X ?? défaut » ne se rabat que sur une variable absente : laissée
+  // vide, l'adresse d'alerte ne prévenait personne et rien ne s'effaçait du cache.
+  const fichiers = ["src", "scripts/essais", "scripts/mesure", "scripts/publication", "scripts/collecte", "scripts/robot"].flatMap((d) =>
+    readdirSync(path.join(RACINE, d), { recursive: true, encoding: "utf8" }).filter((f) => /\.(ts|tsx|js)$/.test(f)).map((f) => path.join(d, f)));
+  const fautes = fichiers.flatMap((f) => [...readFileSync(path.join(RACINE, f), "utf8").replace(/^\s*(?:\*|\/\/).*$/gm, "").matchAll(/process\.env\.([A-Z_]+) \?\? (?!"")[^\n]*/g)].filter((m) => REGLAGES.includes(m[1])).map((m) => `${f} : ${m[0].slice(0, 80)}`));
+  assert.deepEqual(fautes, []);
+});
+
+test("les essais ignorent le fichier .env de l’ordinateur", () => {
+  for (const nom of ["REGLE_INDEXATION", "MAIL_ENABLED", "SMTP_HOST", "INPI_PASSWORD", "SECRET_INTERNE", "ROBOT_ACTIF"]) {
+    assert.ok(REGLAGES.includes(nom), nom);
+    assert.notEqual(process.env[nom], undefined, `${nom} : Prisma ou Next iraient le lire dans .env`);
+  }
+  assert.ok(!REGLAGES.includes("DATABASE_URL"));
 });
 
 test("chaque service Render reçoit les réglages communs, et la nuit a le droit d’écrire", () => {

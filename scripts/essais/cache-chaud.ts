@@ -13,6 +13,7 @@
  * L'essai lance lui-même le site. Pour en viser un déjà lancé, sans le
  * redémarrage : SECRET_INTERNE=<le sien> npm run essai:cache -- --site=http://localhost:3310
  */
+import "./reglages";
 import { PrismaClient } from "@prisma/client";
 import { lever, retirer } from "../../src/lib/faits/retraits";
 import { purger } from "../../src/lib/publication/purge";

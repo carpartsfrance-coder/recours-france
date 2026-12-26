@@ -23,7 +23,7 @@ export async function lancerSite(port = 3310, autres: Record<string, string> = {
   const secret = randomBytes(24).toString("hex");
   const env = {
     ...process.env, NODE_ENV: "production" as const, APP_URL: site, PURGE_ADRESSE: site, SECRET_INTERNE: secret,
-    REGLE_INDEXATION: process.env.REGLE_INDEXATION ?? "services", MAIL_ENABLED: "false", ...autres,
+    REGLE_INDEXATION: process.env.REGLE_INDEXATION || "services", MAIL_ENABLED: "false", ...autres,
   };
   let serveur: ChildProcess | null = null;
 

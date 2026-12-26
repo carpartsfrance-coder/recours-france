@@ -48,9 +48,9 @@ export async function envoyer(message: Message): Promise<{ envoye: boolean; chem
   });
 
   await transport.sendMail({
-    from: process.env.MAIL_FROM ?? "Recours France <ne-pas-repondre@recours-france.fr>",
+    from: process.env.MAIL_FROM || "Recours France <ne-pas-repondre@recours-france.fr>",
     to: message.destinataire,
-    replyTo: message.repondreA ?? process.env.MAIL_REPLY_TO,
+    replyTo: message.repondreA || process.env.MAIL_REPLY_TO || undefined,
     subject: message.sujet,
     text: message.texte,
     html: message.html,

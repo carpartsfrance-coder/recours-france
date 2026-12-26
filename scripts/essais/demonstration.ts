@@ -8,6 +8,7 @@
  * La base est vidée à chaque lancement : son nom doit donc avouer qu'elle sert à
  * des essais, et la machine doit être celle-ci.
  */
+import "./reglages";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { recalculerAnnuaire } from "../../src/lib/publication/annuaire";
@@ -19,7 +20,7 @@ import { demontrer, viderBase } from "./bout-en-bout";
 import { poserVitrine } from "./vitrine";
 
 exigerBaseLocale();
-process.env.REGLE_INDEXATION ??= "services";
+process.env.REGLE_INDEXATION ||= "services";
 const prisma = new PrismaClient();
 
 async function vitrine() {

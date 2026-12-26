@@ -19,7 +19,7 @@ export type EtatPublic = {
   xml: Map<string, string>;
 };
 
-const SITE = () => (process.env.APP_URL ?? "http://localhost:3200").replace(/\/+$/, "");
+const SITE = () => (process.env.APP_URL || "http://localhost:3200").replace(/\/+$/, "");
 const cheminDe = (loc: string): string => loc.replace(/&amp;/g, "&").replace(SITE(), "") || "/";
 
 export async function parLots<T>(liste: T[], n: number, faire: (x: T) => Promise<void>): Promise<void> {

@@ -113,7 +113,7 @@ export async function etatDesTaches(): Promise<EtatTache[]> {
 
 /** Prévient la personne qui exploite le site. Muet si aucune adresse n'est configurée. */
 export async function prevenir(objet: string, lignes: string[]): Promise<void> {
-  const destinataire = process.env.ALERTE_EMAIL ?? process.env.MAIL_REPLY_TO;
+  const destinataire = process.env.ALERTE_EMAIL || process.env.MAIL_REPLY_TO;
   if (!destinataire || lignes.length === 0) return;
   const echapper = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   const html = gabarit(objet, `<ul>${lignes.map((l) => `<li>${echapper(l)}</li>`).join("")}</ul>`);
@@ -122,7 +122,7 @@ export async function prevenir(objet: string, lignes: string[]): Promise<void> {
 
 /** Alerte sur les tâches en retard, sauf celle qui vient de s'exécuter. */
 async function surveillerLesAutres(declencheur: NomTache): Promise<void> {
-  const destinataire = process.env.ALERTE_EMAIL ?? process.env.MAIL_REPLY_TO;
+  const destinataire = process.env.ALERTE_EMAIL || process.env.MAIL_REPLY_TO;
   if (!destinataire) return;
 
   const retards = (await etatDesTaches()).filter((t) => t.enRetard && t.nom !== declencheur);

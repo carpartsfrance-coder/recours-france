@@ -13,6 +13,7 @@
  * local branché sur la même base. Avec `--garder`, l'essai n'est pas arrêté : on
  * peut regarder la page « Mesure » de l'administration.
  */
+import "./reglages";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";

@@ -7,6 +7,7 @@
  *    vérifiés des douze derniers mois, et n'est publié qu'à partir du seuil.
  * Aucune note n'est ajustée manuellement.
  */
+import { reglage } from "./options";
 
 export const SEUIL_PUBLICATION_EXPERIENCE = 30;
 export const FENETRE_MOIS = 12;
@@ -24,7 +25,7 @@ export const FENETRE_MOIS = 12;
  * abaissé sans redéploiement, et ramené à 0 si la publication doit être ouverte
  * entièrement.
  */
-export const SEUIL_PUBLICATION_LITIGES = Number(process.env.SEUIL_PUBLICATION_LITIGES ?? 5);
+export const SEUIL_PUBLICATION_LITIGES = reglage("SEUIL_PUBLICATION_LITIGES", 5);
 
 /** Les données de litige de cette fiche peuvent-elles être publiées ? */
 export function litigesPubliables(total12Mois: number): boolean {

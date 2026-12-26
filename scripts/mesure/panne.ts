@@ -8,6 +8,7 @@
  * le ralentit : la base elle-même n'est jamais arrêtée. Demande un site construit
  * (`npm run build`).
  */
+import "../essais/reglages";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";

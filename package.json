@@ -42,7 +42,7 @@
     "synchro:prod": "bash scripts/synchro-prod.sh",
     "verifier:prod": "bash scripts/verifier-prod.sh",
     "avancement": "node scripts/avancement.mjs",
-    "test": "node --import tsx --test 'tests/**/*.test.ts'",
+    "test": "node --import tsx --import ./scripts/essais/reglages.ts --test 'tests/**/*.test.ts'",
     "collecte:importer": "tsx scripts/collecte/importer.ts",
     "collecte:rejouer": "tsx scripts/collecte/rejouer.ts",
     "collecte:etat": "tsx scripts/collecte/etat.ts",

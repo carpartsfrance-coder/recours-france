@@ -47,7 +47,7 @@ export async function envoyerContact(_precedent: EtatAction, donnees: FormData):
 
   // Copie interne, adressée à la boîte de réception du service.
   await envoyer({
-    destinataire: process.env.MAIL_REPLY_TO ?? "contact@recours-france.fr",
+    destinataire: process.env.MAIL_REPLY_TO || "contact@recours-france.fr",
     sujet: `[Contact] ${d.sujet} — ${d.email}`,
     html,
     texte: versTexte(html),
