@@ -27,9 +27,9 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] P2 : autres sources (médiateurs, RGE, RappelConso, registre national, SignalConso, DGCCRF, anciens noms, NAF 2025)
 - [x] Matrice des champs : source, rythme, couverture, place à l'écran ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.md), `npm run mesure:champs`)
 - [x] P2 : administration : vérifications, atelier d'une fiche, données et publication (`/admin/verifications`, `/admin/fiches`, `/admin/donnees`)
-- [ ] P2 : mesure d'impact
+- [x] P2 : mesure d'impact : groupes A/B/C/D, relevés Google, comptages, tableau de bord ([PROTOCOLE.md](PROTOCOLE.md), `/admin/mesure`)
 - [ ] Tests bloquants, démonstration, charge, captures
-- [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`, `docs/seo/PROTOCOLE.md`)
+- [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`)
 
 ## Décisions prises
 
@@ -48,7 +48,6 @@ référence ; les cases ci-dessous suivent son ordre.
 | 25 déc. | Déclaration de créance : deux mois de calendrier, et une dette « écartée des remboursements », plus « éteinte » | la loi a changé en 2005 ; un relevé de forclusion reste possible six mois |
 | 25 déc. | La nuit ne va rien chercher dehors sans `COLLECTE_AUTO` ni `ROBOT_ACTIF` | c'est au propriétaire de choisir les sources à ouvrir |
 | 25 déc. | Pages 2 et suivantes : même statut que la page 1, leur propre adresse de référence | c'est le chemin durable vers chaque fiche |
-
 | 25 déc. | Un rappel de produit reste affiché dans tous les groupes de l'essai | c'est une question de sécurité |
 | 25 déc. | Une décision DGCCRF ne paraît qu'après lecture par une personne ; SignalConso reste national et anonyme | une erreur de nom accuserait une société à tort |
 | 25 déc. | Un ancien nom est gardé dix ans, et compte cinq ans pour proposer la fiche à Google | au-delà, plus aucune facture ne se conteste |
@@ -59,6 +58,11 @@ référence ; les cases ci-dessous suivent son ordre.
 | 25 déc. | Une page gardée ne sert plus au-delà de vingt-quatre heures (`expireTime`) | une fiche peu lue montrait à Google l'état de la visite précédente |
 | 25 déc. | Une ville absente n'exclut pas une fiche qui rend service | bien des vendeurs en ligne ont leur siège à l'étranger |
 | 25 déc. | Un fichier complet plus ancien que celui en place est refusé (`--forcer` pour passer outre) | un rejeu ne doit pas ramener des fermetures annulées |
+| 25 déc. | Un essai ne change aucune date de fiche, et tous ses groupes sont refaits le même jour | sinon Google reviendrait plus vite dans un groupe que dans l'autre |
+| 25 déc. | `ESSAIS=non` suffit à rendre les pages complètes ; le retirer remet les groupes | un réglage oublié se répare seul à la nuit suivante |
+| 25 déc. | Les pages reçoivent la date de mise en ligne une seule fois (`publication mettre-en-service`) | ce jour-là, elles ont vraiment toutes changé |
+| 26 déc. | L'écart entre deux groupes est corrigé de leur point de départ (relevé J0) | le tirage ne peut pas équilibrer ce que Google n'a pas encore dit ; précision presque doublée |
+| 26 déc. | Une page ne cite jamais le jour du calcul | elle semblerait modifiée chaque nuit (`tests/stabilite.test.ts`) |
 
 ## Ce qui a été vérifié
 
@@ -67,19 +71,22 @@ référence ; les cases ci-dessous suivent son ordre.
 | Migration aller-retour, index sans blocage | 2 | `npm test` |
 | Imports, BODACC, comptes | 37 | idem |
 | Analyses, parcours, référentiels, graphique | 34 | idem |
-| Pannes, routes et disponibilité | 7 | idem |
+| Pannes, routes et disponibilité | 10 | idem |
 | Robot : réseau, lecture, enregistrement | 68 | idem |
 | Contacts et médiateur affichés | 3 | idem |
-| Composition, décision, versions, simulation, plan de site | 52 | idem |
+| Composition, décision, versions, simulation, plan de site | 53 | idem |
+| Une fiche ne change que le jour annoncé (toute la vitrine, sur quatre ans) | 2 | idem |
 | Annuaire, pages, liens, graphe | 31 | idem |
 | Alerte de procédure collective | 6 | idem |
-| Chaîne de la nuit, relecture d'une seule société | 6 | idem |
+| Chaîne de la nuit, relecture d'une seule société | 7 | idem |
 | Médiateurs, RGE, RappelConso | 24 | idem |
 | Registre national (faux registre local) | 21 | idem |
 | SignalConso, DGCCRF | 6 | idem |
 | NAF 2025, anciens noms, numéros en double | 12 | idem |
 | Matrice des champs | 7 | idem |
 | Décisions humaines, administration, masques | 34 | idem |
+| Essai A/B/C/D, relevés Google, comptages, statistiques | 59 | idem |
+| Vague complète à blanc, Google inventé : 1 000, 4 000 et 10 000 fiches | 18 contrôles chacune | `npm run essai:vague` ([rapport](releves/repetition-vague.md)) |
 | Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
 
 **Avant et après, sur le même stock** (7 053 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
