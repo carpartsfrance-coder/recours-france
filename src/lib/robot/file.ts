@@ -8,6 +8,10 @@
  * Quatre places sur cinq vont aux fiches les plus utiles — un litige déclaré,
  * des visites, un exploitant qui change. La cinquième va aux oubliées : sans
  * elle, une petite entreprise attendrait toujours derrière une grande.
+ *
+ * Un site dont les contacts vont bientôt périmer passe devant ceux que l'on n'a
+ * jamais lus. Avec cent mille sites en attente, le contraire laisserait partir
+ * de Google, au bout de quatre mois, les premières fiches enrichies.
  */
 import type { PrismaClient } from "@prisma/client";
 import { normaliserDomaine } from "../boutiques";
@@ -15,6 +19,7 @@ import { avecVerrou } from "../collecte/verrou";
 import { versJour, type Jour } from "../dates";
 import { enregistrerVisite, type BilanVisite } from "./enregistrer";
 import { extraire, type Extraction } from "./extraire";
+import { MARGE_RELECTURE_JOURS } from "./validite";
 import { visiter, type Connu, type OptionsVisite, type Visite } from "./visite";
 
 /**
@@ -74,15 +79,23 @@ export async function mettreEnFile(client: Pick<PrismaClient, "domaineWeb">, dom
   return true;
 }
 
+const DU = `("prochainPassageLe" IS NULL OR "prochainPassageLe" <= now()) AND ("suspenduJusquau" IS NULL OR "suspenduJusquau" <= now())`;
+const BIENTOT_PERIME = `"dernierPassageLe" IS NOT NULL AND EXISTS (SELECT 1 FROM "CanalContact" k WHERE k.domaine = x.domaine AND k."remplaceLe" IS NULL AND k."echeanceLe" < now() + interval '${MARGE_RELECTURE_JOURS} days')`;
+
+/** Sites à relire avant que leurs contacts ne s'effacent. S'il en reste après un passage, le robot ne suit plus. */
+export async function bientotPerimes(client: Pick<PrismaClient, "$queryRawUnsafe">): Promise<number> {
+  return (await client.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM "DomaineWeb" x WHERE ${DU} AND ${BIENTOT_PERIME}`))[0].n;
+}
+
 /** Réserve des domaines dont l'heure est venue. Deux machines n'auront pas les mêmes. */
 export async function prendre(client: PrismaClient, n: number): Promise<{ domaine: string; delaiMs: number; maxDocuments: number; profondeur: number }[]> {
   const oubliees = Math.floor(n / 5);
   const lot = (ordre: string) => `UPDATE "DomaineWeb" d SET "prochainPassageLe" = now() + interval '1 day' FROM (
-      SELECT domaine FROM "DomaineWeb" WHERE ("prochainPassageLe" IS NULL OR "prochainPassageLe" <= now()) AND ("suspenduJusquau" IS NULL OR "suspenduJusquau" <= now())
+      SELECT x.domaine FROM "DomaineWeb" x WHERE ${DU}
       ORDER BY ${ordre} LIMIT $1 FOR UPDATE SKIP LOCKED) c WHERE d.domaine = c.domaine
      RETURNING d.domaine, d."delaiMs", d."maxDocuments", d.profondeur`;
-  const utiles = await client.$queryRawUnsafe<{ domaine: string; delaiMs: number; maxDocuments: number; profondeur: number }[]>(lot(`priorite, "prochainPassageLe" NULLS FIRST, domaine`), n - oubliees);
-  const reste = oubliees ? await client.$queryRawUnsafe<typeof utiles>(lot(`"dernierPassageLe" NULLS FIRST, md5(domaine)`), oubliees) : [];
+  const utiles = await client.$queryRawUnsafe<{ domaine: string; delaiMs: number; maxDocuments: number; profondeur: number }[]>(lot(`CASE WHEN x.priorite <= 10 THEN 0 WHEN ${BIENTOT_PERIME} THEN 1 ELSE 2 END, x.priorite, x."prochainPassageLe" NULLS FIRST, x.domaine`), n - oubliees);
+  const reste = oubliees ? await client.$queryRawUnsafe<typeof utiles>(lot(`x."dernierPassageLe" NULLS FIRST, md5(x.domaine)`), oubliees) : [];
   return [...utiles, ...reste];
 }
 

@@ -28,6 +28,9 @@ function client(): PrismaClient {
   const brut = new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
     ...(url ? { datasourceUrl: url } : {}),
+    // Un retrait décidé dans l'administration attend son tour comme une page,
+    // au lieu d'échouer au bout de deux secondes un jour d'affluence.
+    transactionOptions: { maxWait: 10_000 },
   });
   return brut.$extends({
     query: {

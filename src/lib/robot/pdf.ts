@@ -17,12 +17,25 @@ const ENFANT = path.join(process.cwd(), "src/lib/robot/pdf-enfant.mjs");
 
 export type LimitesPdf = { delaiMs?: number; memoireMo?: number; pages?: number; texte?: number; octets?: number };
 
+/**
+ * Un document ouvert à la fois.
+ *
+ * Chaque lecteur est un programme de plus. Six sites lus ensemble, six conditions
+ * de vente en PDF au même instant : la petite machine de nuit n'y tiendrait pas,
+ * et l'hébergeur l'arrêterait avec tout son travail.
+ */
+let precedent: Promise<unknown> = Promise.resolve();
+
 export async function lirePdf(octets: Buffer, l: LimitesPdf = {}): Promise<TextePdf> {
-  const { delaiMs = 20_000, memoireMo = 400, pages = 60, texte = 600_000, octets: maximum = 15_000_000 } = l;
-  if (octets.length > maximum) return { motif: "document trop volumineux" };
+  if (octets.length > (l.octets ?? 15_000_000)) return { motif: "document trop volumineux" };
   if (octets.subarray(0, 1024).indexOf("%PDF-") < 0) return { motif: "ce n’est pas un PDF" };
   if (!existsSync(ENFANT)) return { motif: "lecteur de PDF absent de cette installation" };
+  const lu = precedent.then(() => ouvrir(octets, l)).catch(() => ({ motif: "lecteur de PDF indisponible" }));
+  precedent = lu;
+  return lu;
+}
 
+function ouvrir(octets: Buffer, { delaiMs = 20_000, memoireMo = 400, pages = 60, texte = 600_000 }: LimitesPdf): Promise<TextePdf> {
   const racine = process.cwd();
   const droits = process.allowedNodeEnvironmentFlags.has("--permission")
     ? ["--permission", `--allow-fs-read=${path.join(racine, "node_modules/unpdf")}`, `--allow-fs-read=${path.join(racine, "src/lib/robot")}`]

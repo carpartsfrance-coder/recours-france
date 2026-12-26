@@ -28,7 +28,7 @@ import { preparerPlan } from "./publication/plan";
 import { purger } from "./publication/purge";
 import { reconstruire, toucherTout } from "./publication/reconstruire";
 import { recalculerSelections } from "./publication/selections";
-import { alimenter, passer } from "./robot/file";
+import { alimenter, bientotPerimes, passer } from "./robot/file";
 import { executerTache, prevenir, type Bilan, type NomTache } from "./taches";
 
 export type OptionsNuit = {
@@ -88,7 +88,9 @@ export const ETAPES: Etape[] = [
       const ajoutes = await alimenter(c.client);
       const b = await passer(c.client, { limite: entier("ROBOT_PAR_NUIT", 600, 20_000), parallele: entier("ROBOT_PARALLELE", 6, 40), dureeMaxMs: entier("ROBOT_DUREE_MINUTES", 90, 600) * 60_000 });
       c.dire(`    ${nf(b.visites)} sites, ${nf(b.lues)} lus, ${nf(b.canaux)} contacts, ${nf(b.verifications)} question(s) ; ${nf(ajoutes)} domaine(s) ajouté(s) à la file`);
-      return { traites: b.visites, echecs: b.erreurs, detail: `${b.lues} lus, ${b.refusees} fermés aux robots, ${b.injoignables} injoignables` };
+      const retard = await bientotPerimes(c.client);
+      if (retard) c.dire(`    ${nf(retard)} site(s) à relire avant que leurs contacts ne s’effacent : augmentez ROBOT_PAR_NUIT et ROBOT_PARALLELE`);
+      return { traites: b.visites, echecs: b.erreurs, detail: `${b.lues} lus, ${b.refusees} fermés aux robots, ${b.injoignables} injoignables${retard ? `, ${nf(retard)} à relire vite` : ""}` };
     },
   },
   {

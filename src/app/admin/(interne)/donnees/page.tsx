@@ -43,6 +43,7 @@ export default async function Donnees() {
         <Tuile valeur={formatNombre(purge)} libelle="pages à rafraîchir" base="le cache se renouvelle seul en six heures" />
       </div>
       {robot.fermes || robot.enPanne ? <p className="rf-micro rf-mt-8">{formatNombre(robot.fermes)} sites refusent les robots, nous ne les lisons pas ; {formatNombre(robot.enPanne)} n’ont pas répondu au dernier passage.</p> : null}
+      {robot.enRetard ? <p className="rf-legende rf-mt-8" style={{ maxWidth: 820 }}><strong>{robot.enRetard > 1 ? `${formatNombre(robot.enRetard)} sites attendent` : "Un site attend"} d’être relu{robot.enRetard > 1 ? "s" : ""}.</strong> Sans cela, leurs contacts quitteront les fiches. {robot.actif ? "Augmentez ROBOT_PAR_NUIT et ROBOT_PARALLELE." : "Le robot est éteint : rallumez-le avec ROBOT_ACTIF."}</p> : null}
 
       <h2 className="rf-mt-28" style={{ fontSize: 17, fontWeight: 700 }}>Publications</h2>
       <p className="rf-legende rf-mt-4">Quand trop de fiches sortiraient d’un coup, le programme s’arrête et vous demande.</p>

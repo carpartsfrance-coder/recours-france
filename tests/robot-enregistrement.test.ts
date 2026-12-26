@@ -11,7 +11,7 @@ import { page, rcs, sirenExemple, sitePneus, siteSimple } from "../scripts/essai
 import { versJour } from "../src/lib/dates";
 import { lireFiche } from "../src/lib/publication/lire";
 import { SANS_CHANGEMENT } from "../src/lib/robot/enregistrer";
-import { alimenter, passer, prendre, sitePartage, traiterDomaine } from "../src/lib/robot/file";
+import { alimenter, bientotPerimes, passer, prendre, sitePartage, traiterDomaine } from "../src/lib/robot/file";
 import { baseNeuve, type BaseEssai } from "./aide/base";
 
 const [A, B, C, INCONNUE] = [sirenExemple(11), sirenExemple(22), sirenExemple(33), sirenExemple(44)];
@@ -315,6 +315,22 @@ describe("file d’attente", () => {
     const tous = [...x, ...y].map((d) => d.domaine);
     assert.equal(new Set(tous).size, 20);
     assert.ok(tous.some((d) => Number(d.match(/\d+/)![0]) >= 30), "une entreprise peu visitée passe aussi");
+  });
+
+  test("un contact près de sa péremption passe devant les sites jamais lus", async () => {
+    const il = (jours: number) => new Date(Date.now() - jours * 86_400_000);
+    const lu = (domaine: string, jours: number, priorite = 70) => ({ domaine, origine: "essai", priorite, dernierPassageLe: il(jours), prochainPassageLe: il(jours - 30) });
+    await p().domaineWeb.createMany({ data: [
+      ...Array.from({ length: 40 }, (_, i) => ({ domaine: `jamais-lu-${i}.fr`, origine: "essai", priorite: 25 })),
+      lu("bientot-perime.fr", 90), lu("lu-le-mois-dernier.fr", 35), lu("rien-a-perdre.fr", 90), lu("pas-encore-du.fr", 20), { domaine: "urgent.fr", origine: "signalement", priorite: 10 },
+    ] });
+    const contact = (domaine: string, jours: number, plus = {}) => ({ domaine, type: "EMAIL" as const, valeur: `sav@${domaine}`, urlSource: `https://${domaine}/contact`, preuve: "essai", extracteur: "essai", verifieLe: il(jours), echeanceLe: il(jours - 120), ...plus });
+    await p().canalContact.createMany({ data: [contact("bientot-perime.fr", 90), contact("lu-le-mois-dernier.fr", 35), contact("rien-a-perdre.fr", 90, { remplaceLe: il(60) }), contact("pas-encore-du.fr", 20)] });
+    assert.equal(await bientotPerimes(p()), 1);
+    const pris = (await prendre(p(), 5)).map((d) => d.domaine);
+    assert.ok(pris.includes("urgent.fr") && pris.includes("bientot-perime.fr"), pris.join(", "));
+    assert.equal(pris.filter((d) => d.startsWith("jamais-lu-")).length, 3, "les autres places vont aux nouveaux");
+    assert.equal(await bientotPerimes(p()), 0, "le robot suit");
   });
 
   test("un passage complet, avec un site en panne au milieu", async () => {

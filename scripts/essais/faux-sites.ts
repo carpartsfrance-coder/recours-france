@@ -20,6 +20,22 @@ export type PageFausse = string | Buffer | { statut?: number; type?: string; ent
 export type FauxSites = Record<string, Record<string, PageFausse>>;
 export type Requete = { hote: string; chemin: string; ms: number; entetes: http.IncomingHttpHeaders; methode: string };
 
+/** Le réseau du robot quand tous les sites sont sur cette machine. Un nom inconnu n'existe pas. */
+export function reseauLocal(existe: (hote: string) => boolean, essai: NonNullable<Reseau["essai"]>, adresses: Record<string, string[]> = {}): Reseau {
+  return {
+    resoudre: async (hote) => {
+      const nu = hote.replace(/^www\./, "");
+      const donnees = adresses[hote] ?? adresses[nu];
+      if (donnees) return donnees.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
+      if (existe(hote) || existe(nu)) return [{ address: "127.0.0.1", family: 4 }];
+      throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hote}`), { code: "ENOTFOUND" });
+    },
+    adresseAutorisee: (ip) => ip === "127.0.0.1",
+    portAutorise: (p) => p === "",
+    essai,
+  };
+}
+
 export type ServeurFaux = { reseau: Reseau; journal: Requete[]; sites: FauxSites; chemins: (hote?: string) => string[]; fermer: () => Promise<void> };
 
 export async function servirFauxSites(sites: FauxSites, adresses: Record<string, string[]> = {}): Promise<ServeurFaux> {
@@ -51,20 +67,8 @@ export async function servirFauxSites(sites: FauxSites, adresses: Record<string,
   await Promise.all(serveurs.map((s) => new Promise<void>((ok) => s.listen(0, "127.0.0.1", ok))));
   const [portHttp, portHttps] = serveurs.map((s) => (s.address() as AddressInfo).port);
 
-  const reseau: Reseau = {
-    resoudre: async (hote) => {
-      const nu = hote.replace(/^www\./, "");
-      const donnees = adresses[hote] ?? adresses[nu];
-      if (donnees) return donnees.map((address) => ({ address, family: address.includes(":") ? 6 : 4 }));
-      if (sites[hote] || sites[nu]) return [{ address: "127.0.0.1", family: 4 }];
-      throw Object.assign(new Error(`getaddrinfo ENOTFOUND ${hote}`), { code: "ENOTFOUND" });
-    },
-    adresseAutorisee: (ip) => ip === "127.0.0.1",
-    portAutorise: (p) => p === "",
-    essai: { http: portHttp, https: portHttps, autorite: cert },
-  };
   return {
-    reseau, journal, sites,
+    reseau: reseauLocal((h) => Boolean(sites[h]), { http: portHttp, https: portHttps, autorite: cert }, adresses), journal, sites,
     chemins: (hote) => journal.filter((j) => !hote || j.hote === hote).map((j) => j.chemin),
     fermer: async () => { await Promise.all(serveurs.map((s) => new Promise<void>((ok) => { s.closeAllConnections(); s.close(() => ok()); }))); },
   };

@@ -2,6 +2,7 @@
 import type { Lot, PrismaClient } from "@prisma/client";
 import { SOURCES, type Source } from "../connecteurs";
 import { robotActif, sourcesChoisies } from "../options";
+import { bientotPerimes } from "../robot/file";
 
 export type EtatSource = {
   nom: string;
@@ -33,14 +34,15 @@ export async function etatDesSources(client: PrismaClient, maintenant = new Date
   }));
 }
 
-export type EtatRobot = { actif: boolean; connus: number; aVisiter: number; semaine: number; fermes: number; enPanne: number };
+export type EtatRobot = { actif: boolean; connus: number; aVisiter: number; semaine: number; fermes: number; enPanne: number; /** Contacts sur le point de s'effacer, faute de relecture. */ enRetard: number };
 export async function etatDuRobot(client: PrismaClient, maintenant = new Date()): Promise<EtatRobot> {
-  const [connus, aVisiter, semaine, fermes, enPanne] = await Promise.all([
+  const [connus, aVisiter, semaine, fermes, enPanne, enRetard] = await Promise.all([
     client.domaineWeb.count(),
     client.domaineWeb.count({ where: { dernierPassageLe: null } }),
     client.domaineWeb.count({ where: { dernierPassageLe: { gte: new Date(maintenant.getTime() - 7 * 86_400_000) } } }),
     client.domaineWeb.count({ where: { motifSuspension: { contains: "robots" } } }),
     client.domaineWeb.count({ where: { echecs: { gt: 0 } } }),
+    bientotPerimes(client),
   ]);
-  return { actif: robotActif(), connus, aVisiter, semaine, fermes, enPanne };
+  return { actif: robotActif(), connus, aVisiter, semaine, fermes, enPanne, enRetard };
 }
