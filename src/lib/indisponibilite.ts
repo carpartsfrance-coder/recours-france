@@ -43,11 +43,17 @@ export function estPanneBase(erreur: unknown): boolean {
  * remplacée ou injoignable ne répond plus, sans raccrocher. Chaque connexion
  * restait alors prise, et le site ne repartait jamais seul, même une fois la base
  * revenue (mesuré par « npm run mesure:panne »). `socket_timeout` la rend.
+ *
+ * Sans délai, c'est une tâche de fond : aucune limite, et une minute pour
+ * attendre une connexion libre. Personne n'attend sa réponse, et échouer au bout
+ * de dix secondes perdait une visite de site déjà faite.
  */
 export function borner(adresse: string | undefined, delaiMs: number): string | undefined {
-  if (!adresse || delaiMs <= 0) return adresse;
+  if (!adresse) return adresse;
   try {
     const u = new URL(adresse);
+    // Ajouté au bout, sans rien réécrire : l'adresse peut porter la lecture seule de « sur-production.sh ».
+    if (delaiMs <= 0) return u.searchParams.has("pool_timeout") ? adresse : `${adresse}${u.search ? "&" : "?"}pool_timeout=60`;
     // `options` est transmis tel quel au serveur ; on n'écrase pas un réglage voulu.
     if (!u.searchParams.has("options")) u.searchParams.set("options", `-c statement_timeout=${delaiMs}`);
     // Un peu plus long : quand la base est là, c'est elle qui abandonne, et elle dit pourquoi.

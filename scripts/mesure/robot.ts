@@ -23,6 +23,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import { PrismaClient } from "@prisma/client";
+import { borner } from "../../src/lib/indisponibilite";
 import { passer } from "../../src/lib/robot/file";
 import type { Reseau } from "../../src/lib/robot/reseau";
 import { nombre, options } from "../collecte/garde";
@@ -123,7 +124,8 @@ async function main() {
   try {
     await avecBaseJetable("robot", async ({ url, taille }) => {
       const relais = await ouvrirRelais(url);
-      const client = new PrismaClient({ datasourceUrl: relais.url });
+      // Les réglages de `src/lib/db.ts`, avec lesquels tourne la nuit.
+      const client = new PrismaClient({ datasourceUrl: borner(relais.url, 0), transactionOptions: { maxWait: 10_000 } });
       try {
         await client.entreprise.createMany({ data: societes.map((s) => ({ siren: s.siren, slug: `${s.nom.toLowerCase().replaceAll(" ", "-")}-${s.siren}`, denomination: s.nom, secteur: "vente-distance", departement: "59" })) });
         await client.domaineWeb.createMany({ data: societes.map((s) => ({ domaine: s.domaine, origine: "mesure" })) });

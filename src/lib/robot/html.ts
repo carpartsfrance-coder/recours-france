@@ -6,7 +6,7 @@
  *
  *  — une page hostile peut faire exploser une expression régulière ; l'analyseur
  *    normalisé, lui, avance toujours. Il peut encore être lent, ou gourmand : le
- *    nombre d'éléments est plafonné ici, le temps l'est par `borner` ;
+ *    nombre d'éléments est plafonné ici, le temps l'est par `chronometrer` ;
  *  — savoir si un titre ou un `noindex` est réellement dans le `<head>` n'a de
  *    sens qu'après la construction de l'arbre. Une balise écrite trop tard dans
  *    le flux finit dans le `<body>`, et tous les moteurs ne l'y lisent pas.
@@ -15,7 +15,7 @@
  * visiteur sans JavaScript.
  */
 import { defaultTreeAdapter, parse, type DefaultTreeAdapterTypes as T } from "parse5";
-import { TropComplexe } from "./borne";
+import { TropComplexe } from "./chronometre";
 
 export type Element = T.Element;
 type Noeud = T.Node;

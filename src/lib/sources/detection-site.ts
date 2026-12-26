@@ -18,7 +18,7 @@
  * lui, est chronométré : il se fait dans le serveur du site, et une page écrite
  * pour l'occuper arrêterait toutes les autres.
  */
-import { borner } from "../robot/borne";
+import { chronometrer } from "../robot/chronometre";
 import { analyserPage, texteDe } from "../robot/html";
 import { recuperer } from "../robot/reseau";
 import { reglesDepuis, type Regles } from "../robot/robots-txt";
@@ -137,7 +137,7 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
       if (!regles.get(u.origin)!.autorise(u.pathname + u.search)) return null;
       const r = await appeler(url, delaiMs);
       if (r.statut !== 200 || r.corps.length === 0 || !memeSite(domaine, r.url)) return null;
-      return borner(() => { const p = analyserPage(r.corps.toString("utf8"), r.url); return { texte: texteDe(p.racine), liens: p.liens }; }, CALCUL_MS);
+      return chronometrer(() => { const p = analyserPage(r.corps.toString("utf8"), r.url); return { texte: texteDe(p.racine), liens: p.liens }; }, CALCUL_MS);
     } catch {
       return null;
     }

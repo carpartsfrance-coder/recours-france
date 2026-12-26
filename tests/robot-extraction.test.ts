@@ -10,7 +10,7 @@ import { pdf } from "../scripts/essais/pdf";
 import { page, rcs, sirenExemple } from "../scripts/essais/sites-exemples";
 import { sirenPlausible } from "../src/lib/referentiels/siren";
 import { courrielPublic, extraire, versionDe, type Extraction } from "../src/lib/robot/extraire";
-import { borner, TropComplexe } from "../src/lib/robot/borne";
+import { chronometrer, TropComplexe } from "../src/lib/robot/chronometre";
 import { analyserPage, NOEUDS_MAX, retenir } from "../src/lib/robot/html";
 import { lirePdf } from "../src/lib/robot/pdf";
 import { rattacher } from "../src/lib/robot/rattachement";
@@ -224,14 +224,14 @@ describe("pages démesurées", () => {
   test("des balises vides à perte de vue sont abandonnées avant de remplir la mémoire", () => {
     const piege = `<body>${"<b>".repeat(NOEUDS_MAX + 1)}`;
     assert.throws(() => analyserPage(piege, url), TropComplexe);
-    assert.equal(borner(() => analyserPage(piege, url)), null);
-    assert.equal(borner(() => analyserPage(`<body>${"<!-- -->".repeat(NOEUDS_MAX + 1)}`, url)), null, "les commentaires comptent aussi");
+    assert.equal(chronometrer(() => analyserPage(piege, url)), null);
+    assert.equal(chronometrer(() => analyserPage(`<body>${"<!-- -->".repeat(NOEUDS_MAX + 1)}`, url)), null, "les commentaires comptent aussi");
   });
 
   test("un calcul sans fin est interrompu, et le suivant se fait normalement", () => {
-    assert.equal(borner(() => { for (;;); }, 50), null);
-    assert.equal(borner(() => 12), 12);
-    assert.throws(() => borner(() => { throw new RangeError("autre chose"); }), RangeError, "une vraie erreur n’est pas cachée");
+    assert.equal(chronometrer(() => { for (;;); }, 50), null);
+    assert.equal(chronometrer(() => 12), 12);
+    assert.throws(() => chronometrer(() => { throw new RangeError("autre chose"); }), RangeError, "une vraie erreur n’est pas cachée");
   });
 
   test("un gros catalogue se lit en entier, et il n’en reste que l’utile", () => {

@@ -14,7 +14,7 @@ import { ajouterJours, jourValide, lireDateFr, type Jour } from "../dates";
 import { offreDominante } from "../parcours/offres";
 import type { MotifTunnel, ServiceConstate } from "../parcours/parcours";
 import { sirenPlausible } from "../referentiels/siren";
-import { borner } from "./borne";
+import { chronometrer } from "./chronometre";
 import type { Formulaire } from "./html";
 import { phrases, sectionsDe, texteSection, type Section } from "./sections";
 import { memeSite, TROP_COMPLEXE, type DocumentLu, type Visite } from "./visite";
@@ -478,7 +478,7 @@ export function extraire(v: Visite, aujourdhui: Jour): Extraction {
   let corpus = "";
   for (const d of v.documents) {
     if (d.inchange || !d.lisible) continue;
-    const x = borner(() => lireDocument(d, v.domaine, aujourdhui));
+    const x = chronometrer(() => lireDocument(d, v.domaine, aujourdhui));
     // Pas lue jusqu'au bout : elle ne prouve rien, et ne dément rien non plus.
     if (!x) { d.lisible = false; d.motif = TROP_COMPLEXE; continue; }
     corpus += `\n${x.corpus}`;

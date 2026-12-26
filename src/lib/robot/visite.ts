@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { normaliserDomaine } from "../boutiques";
-import { borner } from "./borne";
+import { chronometrer } from "./chronometre";
 import { analyserPage, retenir, sansSession, texteDe, type Lien, type PageHtml, type PageLue } from "./html";
 import { lirePdf } from "./pdf";
 import { DestinationInterdite, recuperer, ReponseExcessive, RESEAU_PUBLIC, type Reseau, type ReponseHttp } from "./reseau";
@@ -288,7 +288,7 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
       v.documents.push({ ...commun, format: "pdf", titre: lu?.pages[0]?.split("\n").map((l) => l.trim()).find((l) => l.length > 8)?.slice(0, 150) ?? null, page: null, pages: lu?.pages ?? [], empreinte, inchange: false, lisible: lu !== null, motif: "motif" in t ? t.motif : null });
       return;
     }
-    const lue = borner(() => { const page = analyserPage(decoder(r), r.url); return { page, texte: texteDe(page.racine), retenu: retenir(page, utile) }; });
+    const lue = chronometrer(() => { const page = analyserPage(decoder(r), r.url); return { page, texte: texteDe(page.racine), retenu: retenir(page, utile) }; });
     if (!lue) {
       complexes++;
       v.documents.push({ ...commun, format: "html", titre: null, page: null, pages: [], empreinte: createHash("sha256").update(r.corps).digest("hex"), inchange: false, lisible: false, motif: TROP_COMPLEXE });

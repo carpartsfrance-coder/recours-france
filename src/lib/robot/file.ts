@@ -15,7 +15,7 @@
  */
 import type { PrismaClient } from "@prisma/client";
 import { normaliserDomaine } from "../boutiques";
-import { avecVerrou } from "../collecte/verrou";
+import { avecVerrou, VerrouPerdu } from "../collecte/verrou";
 import { versJour, type Jour } from "../dates";
 import { enregistrerVisite, type BilanVisite } from "./enregistrer";
 import { extraire, type Extraction } from "./extraire";
@@ -128,6 +128,16 @@ export async function passer(client: PrismaClient, { limite = 50, parallele = 6,
     const debut = Date.now();
     const b: BilanPassage = { visites: 0, lues: 0, refusees: 0, injoignables: 0, occupees: 0, documents: 0, octets: 0, requetes: 0, canaux: 0, verifications: 0, erreurs: 0, dureeMs: 0 };
     const file = await prendre(client, limite);
+    let tenuLe = Date.now();
+    const garder = async () => {
+      if (Date.now() - tenuLe < 60_000) return;
+      tenuLe = Date.now();
+      try { await verrou.prolonger(); } catch (e) {
+        // Le verrou tient une heure : une base un instant trop occupée pour le
+        // noter n'arrête pas la tournée. Repris par une autre machine, si.
+        if (e instanceof VerrouPerdu) { file.length = 0; throw e; }
+      }
+    };
     const ouvrier = async () => {
       for (let d = file.shift(); d && Date.now() - debut < dureeMaxMs; d = file.shift()) {
         try {
@@ -141,7 +151,7 @@ export async function passer(client: PrismaClient, { limite = 50, parallele = 6,
           b.erreurs++;
           surVisite?.(d.domaine, null, e as Error);
         }
-        await verrou.prolonger();
+        await garder();
       }
     };
     await Promise.all(Array.from({ length: Math.min(parallele, limite) }, ouvrier));

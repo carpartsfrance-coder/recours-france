@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import { servirFauxSites, type ServeurFaux } from "../scripts/essais/faux-sites";
 import { page, rcs, sirenExemple, sitePneus, siteSimple } from "../scripts/essais/sites-exemples";
+import { VerrouPerdu } from "../src/lib/collecte/verrou";
 import { versJour } from "../src/lib/dates";
 import { lireFiche } from "../src/lib/publication/lire";
 import { SANS_CHANGEMENT } from "../src/lib/robot/enregistrer";
@@ -340,5 +341,28 @@ describe("file d’attente", () => {
     assert.equal(await p().domaineWeb.count({ where: { dernierPassageLe: null } }), 0);
     const encore = await passer(p(), { limite: 20, reseau: s.reseau, attendre: async () => undefined });
     assert.equal(encore.visites, 0, "rien n’est dû avant un mois");
+  });
+
+  test("la base débordée un instant n’arrête pas la tournée ; une autre machine qui la reprend, si", async (t) => {
+    // Les attentes du robot font avancer l'horloge au lieu de durer.
+    const horloge = Date.now;
+    t.after(() => { Date.now = horloge; });
+    let avance = 0;
+    Date.now = () => horloge() + avance;
+    const attendre = async (ms: number) => { avance += ms; };
+    const surveiller = (prolonger: () => Promise<number>) => new Proxy(p(), {
+      get: (c, cle) => cle === "$executeRawUnsafe" ? (sql: string, ...v: unknown[]) => (sql.startsWith("UPDATE \"VerrouTache\"") ? prolonger() : c.$executeRawUnsafe(sql, ...v)) : Reflect.get(c, cle),
+    });
+
+    await p().domaineWeb.createMany({ data: Array.from({ length: 12 }, (_, i) => ({ domaine: `petit-${i}.fr`, origine: "essai" })) });
+    let refus = 0;
+    const b = await passer(surveiller(async () => { refus++; throw Object.assign(new Error("Timed out fetching a new connection"), { code: "P2024" }); }), { limite: 20, parallele: 2, reseau: s.reseau, attendre });
+    assert.deepEqual([b.visites, b.erreurs], [12, 0]);
+    assert.ok(refus >= 2 && refus < 12, `${refus} prolongations tentées, une par minute au plus`);
+
+    await p().domaineWeb.updateMany({ data: { prochainPassageLe: null, dernierPassageLe: null } });
+    await assert.rejects(passer(surveiller(async () => 0), { limite: 20, parallele: 1, reseau: s.reseau, attendre }), VerrouPerdu);
+    const lus = await p().domaineWeb.count({ where: { dernierPassageLe: { not: null } } });
+    assert.ok(lus > 0 && lus < 12, `${lus} sites lus avant de s’arrêter`);
   });
 });

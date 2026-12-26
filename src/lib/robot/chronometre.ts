@@ -22,7 +22,7 @@ let contexte: vm.Context | undefined;
  * Fait le travail, ou rend `null` s'il était trop long ou trop lourd. Aucun code
  * extérieur n'est exécuté : seul le chronomètre de ce module de Node sert ici.
  */
-export function borner<T>(travail: () => T, ms = CALCUL_MS): T | null {
+export function chronometrer<T>(travail: () => T, ms = CALCUL_MS): T | null {
   contexte ??= vm.createContext({});
   let rendu: T | null = null;
   contexte.travail = () => { rendu = travail(); };
