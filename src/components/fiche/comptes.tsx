@@ -181,7 +181,7 @@ function UnePosition({ p, nom }: { p: Position; nom: string }) {
   const place = p.valeur > p.q3 ? "au-dessus de la plupart" : p.valeur < p.q1 ? "en dessous de la plupart" : "dans la moyenne du groupe";
   return (
     <li>
-      <p className="rff-fort">{typo(i.titre)}<span className="rff-petit">{typo(i.aide)}</span></p>
+      <p className="rff-fort">{typo(i.titre)} <span className="rff-petit">{typo(i.aide)}</span></p>
       <div className="rff-situe" role="img" aria-label={typo(`${i.titre} : ${i.dire(p.valeur)} pour ${nom}, ${i.dire(p.mediane)} au milieu du groupe, la moitié du groupe est entre ${i.dire(p.q1)} et ${i.dire(p.q3)}.`)}>
         <i className="rff-situe__b" style={{ left: `${x(p.q1)}%`, width: `${x(p.q3) - x(p.q1)}%` }} />
         <i className="rff-situe__m" style={{ left: `${x(p.mediane)}%` }} />

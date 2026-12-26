@@ -10,6 +10,7 @@ import type { ProcedureCollective } from "@prisma/client";
 import { LIBELLES_PHASE, estTerminee, suiteAttendue, type EtapeProcedure, type Phase, type Procedure, type Professionnel } from "../connecteurs/procedures";
 import { ajouterJours, ecartJours, jourLong, versJour, type Jour } from "../dates";
 import type { EvenementImportant, Preuve, ProcedurePublique, RappelPublic, RelaisPublic, Societe } from "./types";
+import { de } from "../accords";
 import { nommer } from "./commun";
 
 /** Au-delà, une procédure close ou une cession n'oriente plus grand monde. */
@@ -119,7 +120,7 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
       cle: "cessation", titre: "Entreprise fermée", texte: `Le répertoire Sirene la déclare cessée${d.cesseeLe ? ` depuis le ${jourLong(d.cesseeLe)}` : ""}.${suite}`,
       consequence: cession ? "Pour un achat fait avant la reprise, le nouveau propriétaire n’est pas forcément tenu de répondre : regardez la date et le SIREN de votre facture." : "Elle ne peut plus traiter une réclamation. Regardez sur votre facture si un autre vendeur, un repreneur ou un assureur est indiqué.",
       le: d.cesseeLe ?? cession?.le ?? null, preuve: cession?.preuve ?? { source: "Sirene (Insee)", texte: "État administratif de l’unité légale", url: "https://www.sirene.fr/", le: d.cesseeLe, vuLe: null },
-      lien: cession?.acheteur.chemin ? { libelle: `Voir la fiche de ${nommer(cession.acheteur, "la société")}`, url: cession.acheteur.chemin } : null,
+      lien: cession?.acheteur.chemin ? { libelle: `Voir la fiche ${de(nommer(cession.acheteur, "la société"))}`, url: cession.acheteur.chemin } : null,
     };
   }
   if (cession) {
@@ -127,7 +128,7 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
     return {
       cle: "cession", titre: "Activité vendue", texte: `${cession.objet ? `« ${cession.objet} »` : "Un fonds de commerce"} a été vendu à ${acheteur} le ${jourLong(cession.le)}.`,
       consequence: `Pour un achat fait avant cette date, écrivez à ${d.nom}. Pour un achat fait après, ${cession.acheteur.siren ? `écrivez à ${acheteur}` : "écrivez à la société nommée sur votre facture"}.`, le: cession.le!, preuve: cession.preuve,
-      lien: cession.acheteur.chemin ? { libelle: `Voir la fiche de ${acheteur}`, url: cession.acheteur.chemin } : null,
+      lien: cession.acheteur.chemin ? { libelle: `Voir la fiche ${de(acheteur)}`, url: cession.acheteur.chemin } : null,
     };
   }
   const site = d.sites.filter((s) => recent(s.au)).sort((a, b) => b.au!.localeCompare(a.au!))[0];
@@ -139,7 +140,7 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
         ? { titre: "Un site a changé de vendeur", texte: `${site.domaine} est désormais tenu par ${suivant}. ${d.nom} y figurait jusqu’au ${jourLong(site.au)}.` }
         : { titre: "Un site ne cite plus cette société", texte: `Les mentions de ${site.domaine} ne nomment plus ${d.nom}. Ce nom y figurait encore le ${jourLong(site.au)}.` }),
       consequence: "Votre interlocuteur dépend de la date de votre achat : fiez-vous au SIREN de votre facture.", le: site.au!, preuve: site.preuve,
-      lien: site.suivant?.chemin ? { libelle: `Voir la fiche de ${suivant}`, url: site.suivant.chemin } : null,
+      lien: suivant && site.suivant?.chemin ? { libelle: `Voir la fiche ${de(suivant)}`, url: site.suivant.chemin } : null,
     };
   }
   // Une grande enseigne est citée par des dizaines de fiches : aucune n'est

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, Fragment, type ReactNode } from "react";
 import { jourLong } from "@/lib/dates";
 import type { Geste } from "@/lib/mesure/comptages";
 import type { Preuve } from "@/lib/publication/types";
@@ -28,6 +28,15 @@ export function LienSortant({ href, children, className, geste }: { href: string
       <span className="rff-sr"> (nouvel onglet)</span>
     </a>
   );
+}
+
+/**
+ * De courtes mentions sur une ligne, séparées par un point. Le séparateur est
+ * écrit dans la page, avec ses espaces : la ligne se coupe là où il faut sur un
+ * téléphone, et ses mots restent séparés pour qui la lit, la copie ou l'indexe.
+ */
+export function Mentions({ children }: { children: ReactNode }) {
+  return <p className="rff-ligne">{Children.toArray(children).map((m, k) => <Fragment key={k}>{k ? " · " : null}{m}</Fragment>)}</p>;
 }
 
 /** « Source : BODACC, 28 juin 2026 ». Le lien mène au document lui-même quand il existe. */

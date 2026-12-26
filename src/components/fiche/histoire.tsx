@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { de } from "@/lib/accords";
 import { jourLong } from "@/lib/dates";
 import type { ContenuEntreprise, DecisionPublique, Etape, ProcedurePublique } from "@/lib/publication/types";
 import { typo } from "@/lib/typographie";
@@ -25,7 +26,7 @@ function Frise({ etapes, liens }: { etapes: Etape[]; liens: Map<string, { chemin
             <div>
               <p className="rff-fort">{typo(e.titre)}</p>
               {e.texte ? <p>{typo(e.texte)}</p> : null}
-              {l ? <p><Link href={l.chemin}>{typo(`Voir la fiche de ${l.nom}`)}</Link></p> : null}
+              {l ? <p><Link href={l.chemin}>{typo(`Voir la fiche ${de(l.nom)}`)}</Link></p> : null}
               <Source preuve={e.preuve} sansPrefixe />
             </div>
           </li>
@@ -66,7 +67,7 @@ function Decisions({ liste, note }: { liste: DecisionPublique[]; note: string })
         {liste.map((d, i) => (
           <li key={`${d.le}${d.objet}${i}`}>
             <div>
-              <p className="rff-fort">{typo(maj(d.juridiction))}<span className="rff-petit">{typo([d.le ? jourLong(d.le) : null, d.objet].filter(Boolean).join(", "))}</span></p>
+              <p className="rff-fort">{typo(maj(d.juridiction))} <span className="rff-petit">{typo([d.le ? jourLong(d.le) : null, d.objet].filter(Boolean).join(", "))}</span></p>
               <p>{typo(`L’entreprise ${d.role}. Issue : ${d.issue}.`)}</p>
               {d.suites ? <p>{typo(d.suites)}</p> : null}
             </div>

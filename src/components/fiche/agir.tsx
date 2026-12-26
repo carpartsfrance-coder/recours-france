@@ -27,16 +27,16 @@ const GUIDES: Record<string, string> = {
 };
 export const libelleGuide = (chemin: string): string => GUIDES[chemin] ?? "Lire le guide";
 
-type Cadre = { nom: string; tunnel: string; mediateur: MediateurProuve | null; fini: boolean };
+type Cadre = { nom: string; tunnel: string; mediateur: MediateurProuve | null; fini: boolean; boutique: boolean };
 
-function UnMotif({ m, nom, ouvert, tunnel, mediateur, fini }: Cadre & { m: MotifResolu; ouvert: boolean }) {
+function UnMotif({ m, nom, ouvert, tunnel, mediateur, fini, boutique }: Cadre & { m: MotifResolu; ouvert: boolean }) {
   const chezLui = m.interlocuteur === nom;
   const lien = `${tunnel}${tunnel.includes("?") ? "&" : "?"}motif=${m.tunnel}`;
   return (
     <details className="rff-motif" name="motif" id={`motif-${m.cle}`} open={ouvert}>
       <summary>
         <span className="rff-motif__t">{typo(m.libelle)}</span>
-        <span className="rff-motif__q">{typo(chezLui ? "Cette entreprise répond" : m.interlocuteur)}</span>
+        <span className="rff-motif__q">{typo(!chezLui ? m.interlocuteur : boutique ? "C’est au vendeur de répondre" : "C’est à cette entreprise de répondre")}</span>
       </summary>
       <ol className="rff-etapes">
         <li>
@@ -91,11 +91,11 @@ function UnMotif({ m, nom, ouvert, tunnel, mediateur, fini }: Cadre & { m: Motif
 }
 
 /** `fini` : l'entreprise ne répond plus elle-même, elle est fermée ou en liquidation. */
-export function CommentAgir({ motifs, nom, tunnel, mediateur, fini = false }: Omit<Cadre, "fini"> & { motifs: MotifResolu[]; fini?: boolean }) {
+export function CommentAgir({ motifs, nom, tunnel, mediateur, fini = false, boutique = false }: Omit<Cadre, "fini" | "boutique"> & { motifs: MotifResolu[]; fini?: boolean; boutique?: boolean }) {
   return (
     <>
       <div className="rff-motifs">
-        {motifs.map((m, i) => <UnMotif key={m.cle} m={m} nom={nom} ouvert={i === 0} tunnel={tunnel} mediateur={mediateur} fini={fini} />)}
+        {motifs.map((m, i) => <UnMotif key={m.cle} m={m} nom={nom} ouvert={i === 0} tunnel={tunnel} mediateur={mediateur} fini={fini} boutique={boutique} />)}
       </div>
       <PrivePublic />
     </>

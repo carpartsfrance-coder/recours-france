@@ -42,7 +42,7 @@ function Tableau({ liste, titre }: { liste: EtablissementPublic[]; titre: string
         <tbody>
           {liste.map((e) => (
             <tr key={e.siret}>
-              <th scope="row">{e.enseigne ?? e.commune ?? "Établissement"}<span className="rff-petit">{typo([e.siege ? "Siège" : null, e.adresse ?? (e.enseigne ? e.commune : null)].filter(Boolean).join(", "))}</span></th>
+              <th scope="row">{e.enseigne ?? e.commune ?? "Établissement"} <span className="rff-petit">{typo([e.siege ? "Siège" : null, e.adresse ?? (e.enseigne ? e.commune : null)].filter(Boolean).join(", "))}</span></th>
               <td data-l="SIRET : ">{formatSiret(e.siret)}</td>
               <td>{typo(e.actif ? (e.creeLe ? `ouvert depuis le ${jourLong(e.creeLe)}` : "ouvert") : e.fermeLe ? `fermé depuis le ${jourLong(e.fermeLe)}` : "fermé")}</td>
             </tr>

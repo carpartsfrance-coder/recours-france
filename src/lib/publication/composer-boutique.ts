@@ -7,7 +7,7 @@
  * restent sur la fiche de la société, à laquelle elle renvoie.
  */
 import type { RelationActeur } from "@prisma/client";
-import { aCommune } from "../accords";
+import { aCommune, de } from "../accords";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
 import { RATTACHEMENTS_PROUVES, RATTACHEMENT_EN_DOUTE, nomAffiche } from "../boutiques";
 import { VALIDITE_MEDIATEUR_JOURS } from "../contacts";
@@ -137,7 +137,7 @@ function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: 
       texte: `${apres} vend sur ${nom}${vendeur.du ? ` depuis le ${jourLong(vendeur.du)}` : ""}. ${date ? `Avant cette date, c’était ${avant}.` : `Avant, c’était ${avant}, que le site citait encore le ${jourLong(ancien.au)}.`}`,
       consequence: "Votre interlocuteur dépend de la date de votre achat. Le SIREN écrit sur votre facture désigne le bon.", le: vendeur.du ?? ancien.au!,
       preuve: vente ? preuveBodacc(vente.annonce, vente.url, versJour(vente.publieeLe)) : vendeur.preuve ?? ancien.preuve!,
-      lien: ancien.chemin ? { libelle: `Voir la fiche de ${avant}`, url: ancien.chemin } : null,
+      lien: ancien.chemin ? { libelle: `Voir la fiche ${de(avant)}`, url: ancien.chemin } : null,
     };
   }
   return null;
@@ -152,12 +152,12 @@ function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
   if (c.placeDeMarche) faits.push({ cle: "plateforme", texte: `${c.nom} accueille aussi des vendeurs tiers : le vendeur de votre commande peut être une autre entreprise.`, preuve: null });
   if (!c.commerce) return faits;
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
-  if (partenaire) faits.push({ cle: "partenaire", texte: `Le ${partenaire.service} est facturé par un partenaire, pas par la boutique.`, preuve: { source: `Conditions de ${c.domaine}`, texte: partenaire.preuve, url: partenaire.url, le: partenaire.versionDu, vuLe: null } });
+  if (partenaire) faits.push({ cle: "partenaire", texte: `Le ${partenaire.service} est facturé par un partenaire, pas par la boutique.`, preuve: { source: `Conditions ${de(c.domaine)}`, texte: partenaire.preuve, url: partenaire.url, le: partenaire.versionDu, vuLe: null } });
   const [delai, frais] = ["retractation.delai", "retour.frais"].map((cle) => c.regles.find((r) => r.cle === cle));
   const regle = delai ?? frais;
   if (regle && !c.relais) {
     const texte = !delai ? `D’après le site, les frais de retour sont ${frais!.valeur}.` : `Pour changer d’avis, le site annonce ${delai.valeur}${frais ? ` ; les frais de retour sont ${frais.valeur}` : ""}.`;
-    faits.push({ cle: "regle", texte, preuve: { source: `Conditions de ${c.domaine}`, texte: regle.libelle, url: regle.url, le: regle.versionDu, vuLe: regle.vuLe } });
+    faits.push({ cle: "regle", texte, preuve: { source: `Conditions ${de(c.domaine)}`, texte: regle.libelle, url: regle.url, le: regle.versionDu, vuLe: regle.vuLe } });
   }
   if (c.dossiers.total) faits.push({ cle: "dossiers", texte: `${c.dossiers.total} dossier${c.dossiers.total > 1 ? "s" : ""} public${c.dossiers.total > 1 ? "s" : ""} sur Recours France.`, preuve: null });
   return faits.slice(0, 3);
@@ -170,7 +170,7 @@ function questionsResolues(c: ContenuBoutique): Question[] {
   if (v?.prouve && v.nom && !memeNom(v.nom, c.domaine.split(".")[0])) q.push({ question: `Pourquoi ma facture ${c.nom} porte-t-elle le nom ${v.nom} ?`, reponse: `Parce que ${v.nom} est la société qui vend sur ce site. C’est à elle, sous le SIREN ${formatSiren(v.siren)}, qu’il faut adresser une réclamation.` });
   if (c.choix.length) q.push({ question: `Quelle société m’a vendu ma commande sur ${c.nom} ?`, reponse: `Plusieurs le peuvent : ${c.choix.slice(0, 4).map((x) => nommer(x, "une société")).join(", ")}${c.choix.length > 4 ? "…" : ""}. Le SIREN écrit sur la facture ou la confirmation de commande désigne la bonne.` });
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
-  if (partenaire) q.push({ question: `À qui écrire si le ${partenaire.service} pose problème ?`, reponse: `Au professionnel qui a facturé le ${partenaire.service}. Les conditions de ${c.domaine}${partenaire.versionDu ? ` du ${jourLong(partenaire.versionDu)}` : ""} indiquent que ce service est facturé par lui, pas par la boutique.` });
+  if (partenaire) q.push({ question: `À qui écrire si le ${partenaire.service} pose problème ?`, reponse: `Au professionnel qui a facturé le ${partenaire.service}. Les conditions ${de(c.domaine)}${partenaire.versionDu ? ` du ${jourLong(partenaire.versionDu)}` : ""} indiquent que ce service est facturé par lui, pas par la boutique.` });
   if (c.placeDeMarche) q.push({ question: `${c.nom} est-elle responsable de ma commande ?`, reponse: "Pas toujours. Si la facture porte le nom d’un autre vendeur, c’est lui qui doit répondre en premier ; la plateforme peut vous aider à le joindre." });
   return q.slice(0, 3);
 }

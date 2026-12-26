@@ -4,7 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache, type ReactNode } from "react";
 import { DonneesStructurees, ficheEntrepriseJsonLd, filAlianeJsonLd } from "@/components/donnees-structurees";
 import { CommentAgir, DeuxGestes, EcrireAuRelais, Encadre, Mediateur, OrienterAilleurs, libelleGuide } from "@/components/fiche/agir";
-import { Section, Source } from "@/components/fiche/commun";
+import { Mentions, Section, Source } from "@/components/fiche/commun";
 import { CompteurVue } from "@/components/fiche/compteur-vue";
 import { Comptes } from "@/components/fiche/comptes";
 import { ListeContacts, ReleveLe, pourJoindre } from "@/components/fiche/contacts";
@@ -21,7 +21,7 @@ import { Sommaire } from "@/components/fiche-entreprise/sommaire";
 import { Fleche, Info } from "@/components/refonte/icones";
 import { jourLong, versJour, type Jour } from "@/lib/dates";
 import { prisma } from "@/lib/db";
-import { aCommune } from "@/lib/accords";
+import { aCommune, de } from "@/lib/accords";
 import { formatSiren, sirenDepuisSlug } from "@/lib/format";
 import { cheminCommune, cheminDepartement, cheminSecteur, libelleSecteur, nomDepartement } from "@/lib/maillage";
 import { orientation, type MotifResolu, type Orientation } from "@/lib/parcours/parcours";
@@ -142,11 +142,11 @@ function Identification({ c }: { c: ContenuEntreprise }) {
         </span>
         {c.relais ? <Source preuve={c.relais.preuve} /> : i.etatVuLe ? <span className="rff-source">{typo(`selon Sirene, le ${jourLong(i.etatVuLe)}`)}</span> : null}
       </div>
-      <p className="rff-ligne">
-        <span>SIREN <strong>{formatSiren(i.siren)}</strong> <BoutonCopier valeur={i.siren} libelle="le SIREN" /></span>
-        {i.commune ? <span className="rff-bloc">{i.commune}</span> : null}
+      <Mentions>
+        <span className="rff-bloc">SIREN <strong>{formatSiren(i.siren)}</strong> <BoutonCopier valeur={i.siren} libelle="le SIREN" /></span>
+        {i.commune ? <span>{i.commune}</span> : null}
         {i.activite ? <span>{typo(i.activite)}</span> : null}
-      </p>
+      </Mentions>
       {c.homonymes.length ? (
         <p className="rff-homonymes">
           {typo("À ne pas confondre avec ")}
@@ -186,7 +186,7 @@ function Action({ c, ailleurs, tunnel }: { c: ContenuEntreprise; ailleurs: Orien
         <>
           <ListeContacts contacts={contacts} bref />
           <ReleveLe contacts={contacts} />
-          {boutique ? <Link href={boutique.chemin!} className="rff-lien">{typo(`Retours et conditions de ${boutique.domaine}`)} <Fleche taille={13} /></Link> : null}
+          {boutique ? <Link href={boutique.chemin!} className="rff-lien">{typo(`Retours et conditions ${de(boutique.domaine)}`)} <Fleche taille={13} /></Link> : null}
         </>
       ) : !i.active ? (
         <p>{typo("Elle ne répond plus à une réclamation. Le numéro SIREN de votre facture dit si un autre vendeur ou un repreneur est concerné.")}</p>
@@ -243,7 +243,7 @@ function connuesDe(c: ContenuEntreprise): SocieteConnue[] {
   const l: SocieteConnue[] = c.successions.filter((s) => s.societe.siren).map((s) => {
     const qui = nommer(s.societe, "une autre société");
     const quand = s.le ? ` le ${jourLong(s.le)}` : "";
-    return { siren: s.societe.siren, texte: s.sens === "cede" ? `C’est ${qui}, qui a repris une activité de ${c.nom}${quand}.` : `C’est ${qui}, à qui ${c.nom} a racheté une activité${quand}.` };
+    return { siren: s.societe.siren, texte: s.sens === "cede" ? `C’est ${qui}, qui a repris une activité ${de(c.nom)}${quand}.` : `C’est ${qui}, à qui ${c.nom} a racheté une activité${quand}.` };
   });
   for (const h of c.homonymes) l.push({ siren: h.siren, texte: `C’est ${h.nom ?? "une autre société"} : un nom voisin, mais une autre entreprise.` });
   return l;

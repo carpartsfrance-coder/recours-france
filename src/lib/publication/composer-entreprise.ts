@@ -7,7 +7,7 @@
  */
 import type { RelationActeur } from "@prisma/client";
 import type { ActeRne } from "../connecteurs/rne";
-import { aCommune } from "../accords";
+import { aCommune, de } from "../accords";
 import { situer } from "../analyse/comparaison";
 import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type SyntheseFinances } from "../analyse/finances";
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
@@ -328,7 +328,7 @@ function questionsResolues(c: ContenuEntreprise, aujourdhui: Jour): Question[] {
   if (site && vendAuxParticuliers(c.famille)) q.push({ question: `Qui vend sur ${site.domaine} ?`, reponse: `${c.raisonSociale ?? c.nom}, SIREN ${siren}. Le site l’indique lui-même. Si votre facture porte un autre numéro, le vendeur est quelqu’un d’autre.` });
   if (c.raisonSociale) q.push({ question: `${c.nom} et ${c.raisonSociale}, est-ce la même entreprise ?`, reponse: `Oui : ${c.nom} est le nom commercial, ${c.raisonSociale} le nom officiel de la société. C’est ce second nom, avec le SIREN ${siren}, qui doit figurer sur un courrier recommandé.` });
   const ancien = ancienNomUtile(c, aujourdhui);
-  if (ancien) q.push({ question: `Ma facture est au nom de ${ancien.nom} : à qui écrire ?`, reponse: `À ${c.raisonSociale ?? c.nom}. La société a changé de nom le ${jourLong(ancien.jusquAu)}, pas de numéro : vérifiez que le SIREN ${siren} figure sur la facture, et rappelez l’ancien nom dans votre courrier.` });
+  if (ancien) q.push({ question: `Ma facture est au nom ${de(ancien.nom)} : à qui écrire ?`, reponse: `À ${c.raisonSociale ?? c.nom}. La société a changé de nom le ${jourLong(ancien.jusquAu)}, pas de numéro : vérifiez que le SIREN ${siren} figure sur la facture, et rappelez l’ancien nom dans votre courrier.` });
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
   if (partenaire) q.push({ question: `Le ${partenaire.service} s’est mal passé : est-ce à ${c.nom} de répondre ?`, reponse: `D’après les conditions publiées sur ${partenaire.domaine}, ce service est facturé par le partenaire qui le réalise. Écrivez d’abord à l’entreprise dont le nom figure sur la facture du ${partenaire.service}.` });
   const p = c.procedures.find((x) => x.enCours && !x.sansNouvelle && x.declarationAvant && x.declarationAvant >= aujourdhui);

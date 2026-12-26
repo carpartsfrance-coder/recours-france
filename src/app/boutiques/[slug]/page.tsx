@@ -6,7 +6,7 @@ import { NavSections } from "@/components/boutique/nav-sections";
 import { Page } from "@/components/chrome";
 import { DonneesStructurees, ficheBoutiqueJsonLd, filAlianeJsonLd } from "@/components/donnees-structurees";
 import { CommentAgir, DeuxGestes, EcrireAuRelais, Encadre, Mediateur, OrienterAilleurs, libelleGuide } from "@/components/fiche/agir";
-import { LienSortant, Source } from "@/components/fiche/commun";
+import { LienSortant, Mentions, Source } from "@/components/fiche/commun";
 import { CompteurVue } from "@/components/fiche/compteur-vue";
 import { ListeContacts, ReleveLe, pourJoindre } from "@/components/fiche/contacts";
 import { DossiersPublics } from "@/components/fiche/dossiers-publics";
@@ -16,7 +16,7 @@ import { ComparerNumero } from "@/components/fiche/numero";
 import { Questions, Renvois, Sources, type Renvoi } from "@/components/fiche/sources";
 import { BonVendeur, Exploitants, Rappels, Regles } from "@/components/fiche/vendeur";
 import { Fleche, Info } from "@/components/refonte/icones";
-import { aCommune } from "@/lib/accords";
+import { aCommune, de } from "@/lib/accords";
 import { boutiqueParSlug } from "@/lib/boutiques";
 import { ajouterJours, jourLong, versJour, type Jour } from "@/lib/dates";
 import { prisma } from "@/lib/db";
@@ -149,13 +149,13 @@ function Identification({ c }: { c: ContenuBoutique }) {
           {c.relais ? <Source preuve={c.relais.preuve} /> : null}
         </div>
       ) : null}
-      <p className="rff-ligne">
+      <Mentions>
         {v?.prouve && v.nom ? <span>{typo(c.commerce ? "Vendeur : " : "Éditeur : ")}{v.chemin ? <Link href={v.chemin}>{v.nom}</Link> : <strong>{v.nom}</strong>}</span> : null}
         {v?.prouve && v.siren ? <span className="rff-bloc">SIREN <strong>{formatSiren(v.siren)}</strong></span> : null}
         {/* On n'ouvre pas la porte d'un site dont on ne connaît pas le vendeur. */}
         {v?.prouve ? <span><LienSortant href={c.adresse}>{typo("Ouvrir le site")}</LienSortant></span> : null}
         {!v?.prouve && c.commerce ? <span>{typo(c.choix.length ? "Plusieurs sociétés vendent sous ce nom" : "Vendeur non confirmé à ce jour")}</span> : null}
-      </p>
+      </Mentions>
     </div>
   );
 }
@@ -190,7 +190,7 @@ function Action({ c, ailleurs, tunnel }: { c: ContenuBoutique; ailleurs: Orienta
       ) : v?.prouve && v.chemin ? (
         <>
           <p>{typo("Nous n’avons pas encore relevé de service client sur ce site. Écrivez au siège de la société qui vend, en recommandé.")}</p>
-          <Link href={v.chemin} className="rff-lien">{typo(`Adresse de ${nommer(v, "la société")}`)} <Fleche taille={13} /></Link>
+          <Link href={v.chemin} className="rff-lien">{typo(`Adresse ${de(nommer(v, "la société"))}`)} <Fleche taille={13} /></Link>
         </>
       ) : (
         <p>{typo("Nous n’avons pas encore relevé de service client. Regardez votre confirmation de commande et les mentions légales du site : le nom et l’adresse du vendeur doivent y figurer.")}</p>
@@ -214,13 +214,13 @@ function partiesDe(c: ContenuBoutique, x: Contexte): Partie[] {
   const parties: (Partie | null)[] = [
     x.motifs.length ? {
       id: "agir", menu: "Réclamation", titre: "Que faire en cas de problème", intro: "Choisissez ce qui vous arrive : à qui écrire, avec quoi, et la suite.",
-      contenu: <><CommentAgir motifs={x.motifs} nom={interlocuteurDe(c)} tunnel={x.tunnel} mediateur={c.mediateur} fini={fini} />{fini ? null : <Mediateur m={c.mediateur} contradictoire={c.mediateurContradictoire} />}</>,
+      contenu: <><CommentAgir motifs={x.motifs} nom={interlocuteurDe(c)} tunnel={x.tunnel} mediateur={c.mediateur} fini={fini} boutique />{fini ? null : <Mediateur m={c.mediateur} contradictoire={c.mediateurContradictoire} />}</>,
     } : null,
     { id: "vendeur", menu: x.ailleurs ? "Éditeur" : "Vendeur", titre: x.ailleurs ? `Qui publie ${c.nom} ?` : `Qui vend sur ${c.nom} ?`, intro: null, contenu: <><Vendeur c={c} commerce={!x.ailleurs} />{c.regles.length || pratiques.length ? null : <LesConditions x={c.conditions} />}</> },
     c.regles.length || pratiques.length ? { id: "conditions", menu: "Retours et conditions", titre: "Retours, délais et conditions", intro: "Ce que le site écrit lui-même. La loi peut vous donner davantage de droits.", contenu: <Conditions c={c} pratiques={pratiques} /> } : null,
     x.ailleurs && !c.dossiers.total ? null : {
       id: "dossiers", menu: "Dossiers", titre: "Dossiers publics", intro: c.dossiers.total ? "Ce que des clients ont déclaré sur Recours France." : null,
-      contenu: <DossiersPublics d={c.dossiers} nom={c.nom} tunnel={x.tunnel} tous={v?.prouve && v.chemin ? { href: `${v.chemin}/dossiers`, libelle: `Voir tous les dossiers de ${nommer(v, "la société")}` } : null} />,
+      contenu: <DossiersPublics d={c.dossiers} nom={c.nom} tunnel={x.tunnel} tous={v?.prouve && v.chemin ? { href: `${v.chemin}/dossiers`, libelle: `Voir tous les dossiers ${de(nommer(v, "la société"))}` } : null} />,
     },
     c.rappels.length ? { id: "rappels", menu: "Rappels", titre: "Produits rappelés", intro: "Les fiches officielles de rappel citent ce site parmi les points de vente.", contenu: <Rappels liste={c.rappels} autres={c.rappelsAutres} aujourdhui={x.aujourdhui} /> } : null,
     {
@@ -265,7 +265,7 @@ function Vendeur({ c, commerce }: { c: ContenuBoutique; commerce: boolean }) {
       {v?.prouve && v.siren && v.nom ? (
         <>
           <BonVendeur siren={v.siren} nom={v.nom} officiel={v.nom} connues={connues} />
-          {v.chemin ? <p className="rff-suite"><Link href={v.chemin} className="rff-lien">{typo(`Comptes, annonces légales et établissements de ${v.nom}`)} <Fleche taille={13} /></Link></p> : null}
+          {v.chemin ? <p className="rff-suite"><Link href={v.chemin} className="rff-lien">{typo(`Comptes, annonces légales et établissements ${de(v.nom)}`)} <Fleche taille={13} /></Link></p> : null}
         </>
       ) : (
         <div className="rff-vendeur">
@@ -309,7 +309,7 @@ function Vendeur({ c, commerce }: { c: ContenuBoutique; commerce: boolean }) {
         <div key={s.service}>
           <h3 className="rff-h3">{typo(`${s.service.charAt(0).toUpperCase()}${s.service.slice(1)} par un partenaire`)}</h3>
           <p>{typo(`D’après ses conditions, ${c.nom} ne facture pas ce service : c’est le professionnel qui l’a facturé qui doit répondre de son travail.`)}</p>
-          <p className="rff-source">{typo("Source : ")}<LienSortant href={s.url}>{typo(`conditions de ${s.domaine}`)}</LienSortant>{s.versionDu ? `, ${jourLong(s.versionDu)}` : ""}</p>
+          <p className="rff-source">{typo("Source : ")}<LienSortant href={s.url}>{typo(`conditions ${de(s.domaine)}`)}</LienSortant>{s.versionDu ? `, ${jourLong(s.versionDu)}` : ""}</p>
         </div>
       ))}
     </>

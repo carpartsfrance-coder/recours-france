@@ -7,6 +7,7 @@
  * vient des faits relevés chez elle — ses contacts, ses conditions datées, qui
  * facture quoi — et porte leur preuve.
  */
+import { de } from "../accords";
 import { type Jour, jourLong } from "../dates";
 import { vendAuxParticuliers, type Famille } from "../referentiels/familles";
 import { offreParCle } from "./offres";
@@ -219,12 +220,12 @@ function repondant(modele: Modele, nom: string, constat: ServiceConstate | undef
       if (constat?.facturePar === "partenaire") {
         return {
           interlocuteur: "Celui qui a facturé la prestation",
-          precision: `Selon les conditions de ${constat.domaine}, ce service est facturé par le partenaire qui le réalise. Le nom et le SIREN écrits sur la facture de ce service disent à qui écrire.`,
+          precision: `Selon les conditions ${de(constat.domaine)}, ce service est facturé par le partenaire qui le réalise. Le nom et le SIREN écrits sur la facture de ce service disent à qui écrire.`,
           source,
         };
       }
       if (constat?.facturePar === "vendeur") {
-        return { interlocuteur: nom, precision: `Selon les conditions de ${constat.domaine}, ce service est facturé par le vendeur.`, source };
+        return { interlocuteur: nom, precision: `Selon les conditions ${de(constat.domaine)}, ce service est facturé par le vendeur.`, source };
       }
       return {
         interlocuteur: modele.service === "montage" || modele.service === "installation" ? "Celui qui a facturé la prestation" : nom,

@@ -38,7 +38,7 @@ function Ligne({ d }: { d: DossierPublic }) {
   return (
     <li>
       <div>
-        <p className="rff-fort">{typo(LIBELLES_CATEGORIE[d.categorie] ?? "Autre motif")}<span className="rff-petit">{typo(`Faits du ${jourLong(d.faitsLe)}`)}</span></p>
+        <p className="rff-fort">{typo(LIBELLES_CATEGORIE[d.categorie] ?? "Autre motif")} <span className="rff-petit">{typo(`Faits du ${jourLong(d.faitsLe)}`)}</span></p>
         <p>{typo(suite.charAt(0).toUpperCase() + suite.slice(1))}</p>
       </div>
       <span className={`rff-etat${resolu ? " rff-etat--sur" : ""}`}>{typo(resolu ? "Résolu selon le client" : LIBELLES_STATUT[d.statut] ?? "En cours")}</span>

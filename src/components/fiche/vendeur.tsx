@@ -65,7 +65,7 @@ export function Exploitants({ liste, titre }: { liste: ExploitantBoutique[]; tit
         <tbody>
           {liste.map((x, i) => (
             <tr key={x.siren || i}>
-              <th scope="row">{x.chemin && x.nom ? <Link href={x.chemin}>{x.nom}</Link> : typo(x.nom ?? "Société qui a demandé à ne pas être nommée")}<span className="rff-petit">{typo([ROLES[x.role], x.commune].filter(Boolean).join(", "))}</span></th>
+              <th scope="row">{x.chemin && x.nom ? <Link href={x.chemin}>{x.nom}</Link> : typo(x.nom ?? "Société qui a demandé à ne pas être nommée")} <span className="rff-petit">{typo([ROLES[x.role], x.commune].filter(Boolean).join(", "))}</span></th>
               <td data-l="SIREN : ">{x.siren ? formatSiren(x.siren) : "—"}</td>
               <td data-l={typo("Période : ")}>{typo(periode(x.du, x.au) ?? (x.vuAu ? `vu le ${jourLong(x.vuAu)}` : "non datée"))}</td>
             </tr>
@@ -103,9 +103,9 @@ function TableauQualifications({ liste, titre, aujourdhui }: { liste: Qualificat
             const finie = q.au < aujourdhui;
             return (
               <tr key={`${q.siret}${q.nom}${q.domaine}${q.du}`}>
-                <th scope="row">{typo(q.domaine)}<span className="rff-petit">{q.url ? <LienSortant href={q.url}>{typo(`${q.nom}, ${q.organisme}`)}</LienSortant> : typo(`${q.nom}, ${q.organisme}`)}</span></th>
+                <th scope="row">{typo(q.domaine)} <span className="rff-petit">{q.url ? <LienSortant href={q.url}>{typo(`${q.nom}, ${q.organisme}`)}</LienSortant> : typo(`${q.nom}, ${q.organisme}`)}</span></th>
                 <td data-l={typo("Valable : ")}>{typo(`du ${jourLong(q.du)} au ${jourLong(q.au)}`)}{finie ? <span className="rff-petit">{typo("Terminée")}</span> : null}</td>
-                <td>{q.commune ?? typo("Commune non précisée")}<span className="rff-petit">{formatSiret(q.siret)}</span></td>
+                <td>{q.commune ?? typo("Commune non précisée")} <span className="rff-petit">{formatSiret(q.siret)}</span></td>
               </tr>
             );
           })}
