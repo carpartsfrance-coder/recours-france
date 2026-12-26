@@ -176,7 +176,7 @@ Render, jamais dans le dépôt.
 | `COLLECTE_AUTO` | vide | Sources lues chaque nuit |
 | `ROBOT_ACTIF` | vide | Visite des sites des professionnels |
 | `ROBOT_CONTACT` | votre adresse de contact | Le robot dit qui il est |
-| `ALERTE_EMAIL` et `SMTP_*` | les vôtres | Sans elles, une nuit en échec ne prévient personne |
+| `ALERTE_EMAIL` et `SMTP_*` | les vôtres ; plusieurs adresses se séparent par une virgule | Sans elles, une nuit en échec ne prévient personne |
 | `MEMOIRE_PAGES_MO` | `48`, ou `300` sur une machine de 2 Go | Fiches gardées prêtes à servir |
 | `PAGES_A_LA_FOIS` | `12` | Pages préparées en même temps. Un jour de foule, les autres visiteurs patientent au lieu de faire tomber le site |
 
@@ -191,7 +191,7 @@ git push origin main
 
 Render relance `prisma db push`, qui ne trouve plus rien à faire, puis bascule. Regardez ensuite : l'accueil, une société
 connue, une boutique, un rayon de l'annuaire, un numéro inventé (il doit répondre « introuvable », plus « erreur »), et
-déposez un dossier d'essai avec votre propre adresse.
+déposez un dossier d'essai avec votre propre adresse : son lien privé doit vous arriver par courriel.
 
 **Si vous fusionnez sans avoir fait l'étape 3**, le site démarre quand même (essayé) : toutes les pages répondent, et le plan
 de site reste l'ancien. Mais les listes de l'annuaire et de l'accueil sont vides jusqu'à la première nuit. Lancez-la aussitôt,
