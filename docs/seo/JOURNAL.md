@@ -209,8 +209,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.
-- **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4` refuse les neuf
-  liens créés avant : prêt, à publier sur accord. `npm run liens-prives` n'est plus nécessaire.
+- **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié
+  le même jour avec accord, refuse les neuf liens créés avant. `npm run liens-prives` n'est plus nécessaire.
 - Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
   « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.

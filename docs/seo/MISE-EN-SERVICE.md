@@ -1,7 +1,7 @@
 # Mettre en service, pas à pas
 
-Au 26 décembre 2026, deux petits correctifs sont partis vers la production, avec votre accord : la fuite des liens privés et les
-erreurs des grandes villes (étape 1). Tout le reste attend votre décision, et chaque étape se défait.
+Au 26 décembre 2026, trois petits correctifs sont partis vers la production, avec votre accord : la fuite des liens privés, la
+fermeture des anciens liens et les erreurs des grandes villes (étape 1). Tout le reste attend votre décision, et chaque étape se défait.
 
 Les commandes ont été répétées en local sur une copie de l'ancienne base, 120 053 sociétés fictives, **l'ancien site
 allumé pendant toute la préparation**. Les durées indiquées viennent de cette répétition.
@@ -10,7 +10,7 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 
 | Quand | Étape | Ce qui change pour le public |
 |---|---|---|
-| Tout de suite | 1. Les réparations urgentes : la fuite des liens privés, les erreurs des grandes villes et les courriels, déjà faites ; les neuf anciens liens, à publier | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
+| Tout de suite | 1. Les réparations urgentes : la fuite des liens privés, les erreurs des grandes villes, les courriels et les anciens liens, toutes faites | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
 | Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
@@ -66,8 +66,8 @@ dans le journal de Render (cherchez `mail-outbox`), pendant trente jours.
 **À vérifier : la boîte `contact@recours-france.fr`.** Elle reçoit les messages du formulaire et les réponses aux courriels. Si vous ne la
 lisez pas, mettez dans `MAIL_REPLY_TO`, sur Render, une adresse que vous lisez vraiment.
 
-**Les neuf liens créés avant le correctif** ouvrent encore un dossier pour qui les aurait vus. Le correctif `5de91d4` les refuse, sans
-rien écrire en base : la personne lit que son lien a été remplacé, et en reçoit un nouveau par courriel. Il est prêt, sur la branche.
+**Les neuf liens créés avant le correctif** ouvraient encore un dossier pour qui les aurait vus. Le correctif `5de91d4`, sur `main` depuis
+le 26 décembre, les refuse sans rien écrire en base : la personne lit que son lien a été remplacé, et en demande un nouveau par courriel.
 Essayé de bout en bout sur une copie de la version en ligne : ancien lien refusé partout, lien neuf reçu et ouvert.
 
 ### Les erreurs des grandes villes
