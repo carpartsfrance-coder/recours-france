@@ -55,6 +55,7 @@
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
     "essai:vague": "tsx scripts/essais/vague.ts",
     "essai:cache": "tsx scripts/essais/cache-chaud.ts",
+    "essai:navigateur": "tsx scripts/essais/navigateur.ts",
     "demo": "tsx scripts/essais/demonstration.ts",
     "mesure:champs": "tsx scripts/mesure/champs.ts",
     "mesure:relever": "tsx scripts/mesure/relever.ts",
