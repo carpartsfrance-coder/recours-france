@@ -12,11 +12,11 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 |---|---|---|
 | Tout de suite | 1. Les réparations urgentes : la fuite des liens privés, les erreurs des grandes villes, les courriels et les anciens liens, toutes faites | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
-| Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
+| Fait le 26 décembre 2026 | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
 | Facultatif | 5. Préparer l'essai A/B/C/D ([PROTOCOLE.md](PROTOCOLE.md)) | Rien |
-| Un jour calme | 6. Remplacer l'ancien site | Les nouvelles pages |
-| Le même jour | 7. Dater les pages, brancher la nuit | Le plan de site est à jour |
+| Fait le 26 décembre 2026 | 6. Remplacer l'ancien site | Les nouvelles pages |
+| Fait le même jour | 7. Dater les pages, brancher la nuit | Le plan de site est à jour |
 | Une par semaine | 8. Ouvrir les sources, une par une | Des fiches se remplissent |
 | Après lecture des chiffres | 9. Changer la règle, par paliers | De nouvelles fiches vont vers Google |
 
@@ -142,7 +142,7 @@ Les dossiers, boutiques, décisions et comptes d'origine sont au même nombre av
 L'annuaire est lent parce que la table des sociétés n'a jamais été nettoyée. La nuit le fait maintenant d'elle-même, avant de compter ;
 la durée reste à relever après ce changement.
 
-**Entre cette étape et l'étape 6, ne redéployez pas l'ancien site**, et ne changez pas ses réglages dans Render. Sa commande de préparation
+**Entre cette étape et l'étape 6, on ne redéploie pas l'ancien site**, et on ne change pas ses réglages dans Render. Sa commande de préparation
 ne connaît pas les nouvelles tables : elle s'arrête sans rien effacer, l'ancien site reste en ligne, mais le déploiement échoue.
 
 <details><summary>Les mêmes gestes à la main, depuis un ordinateur</summary>
@@ -206,6 +206,29 @@ Pour savoir ce qui fait vraiment la différence, préparez l'essai **avant** de 
 
 ## 6. Remplacer l'ancien site
 
+**Fait le 26 décembre 2026 à 20 h 05 (heure universelle)**, avec votre accord : fusion `8368a4d`. La base était déjà conforme, Render n'a rien eu à y
+changer, et le site répondait à chaque contrôle fait pendant la construction.
+
+| Contrôlé en ligne, juste après | Relevé |
+|---|---|
+| 61 adresses relues avant et après | mêmes réponses, mêmes consignes d'indexation ; le numéro inventé dit « introuvable » (404) au lieu d'« erreur » (500) |
+| Page la plus lente du même relevé | 0,6 s, contre 12,4 s |
+| Mémoire du site | 264 Mo, contre 434 Mo juste avant ; l'ancien tournait depuis plusieurs heures |
+| Plan de site, adresse par adresse | 82 432 : les mêmes, moins la société dont la page dit déjà « ne pas indexer » |
+| Vrai navigateur, grand et petit écran | six pages, aucune erreur |
+| Recherche, message de contact | bons ; le message est arrivé en une seconde |
+| 34 pages de sociétés ayant un dossier public | aucun lien privé, aucune adresse personnelle |
+
+**Pas essayé en ligne** : un dépôt complet, qui aurait publié un faux dossier sur une vraie société. Le formulaire s'ouvre, sans plus.
+
+**Réglages posés** : `REGLE_INDEXATION`, `OUVERTURE_FICHES`, `MEMOIRE_PAGES_MO`, `PAGES_A_LA_FOIS` et `SECRET_INTERNE`, directement sur le site ; la
+tâche de nuit les reprend. **Après un changement sur le site, changez aussi la tâche** (`recours-compteurs-jn2p`).
+
+**Reste à faire dans Render** : « Health Check Path » = `/api/vivant`, et les tâches `recours-relances` et `recours-contestations`. Tant que la
+seconde n'existe pas, aucune contestation arrivée à échéance n'est traitée.
+
+Le reste de cette étape décrit la marche suivie, pour mémoire.
+
 Le site et la tâche de nuit doivent lire les mêmes réglages. `render.yaml` décrit pour cela un groupe commun,
 `recours-reglages`, relié à toutes les tâches. **Render ne suit pas ce fichier pour ce site** (relevé le 26 décembre) : créez ce groupe
 à la main (Environment Groups), puis les tâches `recours-relances` et `recours-contestations` telles que `render.yaml` les décrit (New,
@@ -255,7 +278,7 @@ les fiches préparées portent déjà la date du 26.
 bash scripts/sur-production.sh npm run publication -- mettre-en-service
 ```
 
-La tâche de nuit, `recours-compteurs`, existe depuis l'étape 3. Faites-la passer sur la branche `main`, et vérifiez le lendemain dans Render
+**Fait :** la tâche de nuit suit maintenant `main`, et se reconstruit à chaque nouvelle version du site. Vérifiez le lendemain dans Render
 qu'elle a tourné.
 
 ## 8. Ouvrir les sources, une par une
