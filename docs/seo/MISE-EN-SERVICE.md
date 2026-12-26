@@ -63,8 +63,8 @@ arrivé en une seconde, dans la boîte de réception.
 Trois messages du formulaire de contact se sont perdus avant cela, le 17 et le 23 décembre. L'adresse de ces personnes se lit encore
 dans le journal de Render (cherchez `mail-outbox`), pendant trente jours.
 
-**À vérifier : la boîte `contact@recours-france.fr`.** Elle reçoit les messages du formulaire et les réponses aux courriels. Si vous ne la
-lisez pas, mettez dans `MAIL_REPLY_TO`, sur Render, une adresse que vous lisez vraiment.
+Les messages du formulaire et les réponses aux courriels arrivent dans `contact@recours-france.fr`, que vous lisez. Pour en changer un
+jour : `MAIL_REPLY_TO`, sur Render.
 
 **Les neuf liens créés avant le correctif** ouvraient encore un dossier pour qui les aurait vus. Le correctif `5de91d4`, sur `main` depuis
 le 26 décembre, les refuse sans rien écrire en base : la personne lit que son lien a été remplacé, et en demande un nouveau par courriel.

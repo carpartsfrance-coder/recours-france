@@ -197,7 +197,7 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 ## Reste à signaler au propriétaire
 
 - Courriels du site : rallumés le 26 décembre à 13 h 39 UTC, avec accord (`MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT` dans Render). Essai
-  reçu en une seconde. Reste à savoir si quelqu'un lit `contact@recours-france.fr`. Trois messages de contact perdus avant cela.
+  reçu en une seconde. La boîte `contact@recours-france.fr` est lue par le propriétaire. Trois messages de contact perdus avant cela.
 - **Render ne suit pas `render.yaml`** pour ce site : aucune des trois tâches n'existe, « Health Check Path » est vide. Les documents
   disaient les tâches arrêtées faute d'`APP_URL` : c'était déduit du fichier, et faux.
 - Relevé en lecture seule, en nombres : 22 dossiers de 20 personnes, 9 liens de suivi ouverts, aucune contestation, aucune adresse mal
