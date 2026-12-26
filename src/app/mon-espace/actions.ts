@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { creerJetonSuivi } from "@/lib/auth";
+import { creerJetonSuivi, lienOuvert } from "@/lib/auth";
 import { envoyerLiensSuivi } from "@/lib/emails";
 
 export type EtatAcces = { message?: string; erreur?: string; envoye?: boolean };
@@ -30,7 +30,7 @@ export async function demanderLiens(_precedent: EtatAcces, donnees: FormData): P
     const dossiers = [];
     for (const s of signalements) {
       const existant = await prisma.jetonAcces.findFirst({
-        where: { signalementId: s.id, type: "SUIVI_SIGNALEMENT", expireLe: { gt: new Date() } },
+        where: { signalementId: s.id, type: "SUIVI_SIGNALEMENT", ...lienOuvert() },
         orderBy: { creeLe: "desc" },
       });
       const jeton = existant?.jeton ?? (await creerJetonSuivi(s.id, email));
