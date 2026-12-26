@@ -477,6 +477,16 @@ test("déposer, suivre, écrire : le dossier paraît aussitôt, et rien de priv�
   const PRIVE = new RegExp(`RECIT-SECRET|Camille|exemple\\.invalid|${jeton}`, "i");
   assert.deepEqual([...surfaces].filter(([, x]) => PRIVE.test(x)).map(([a]) => a), []);
 
+  // Les liens privés d'avant le correctif se ferment en une fois ; le dossier reste, un autre lien se demande.
+  const { fermerLiensPrives } = await import("../src/lib/liens-prives");
+  const demain = new Date(Date.now() + 86_400_000);
+  assert.deepEqual(await fermerLiensPrives(base.prisma, new Date(Date.now() - 86_400_000), true), { liens: 0, dossiers: 0 }, "seuls les liens plus anciens que la date donnée");
+  assert.deepEqual([await fermerLiensPrives(base.prisma, demain, false), (await ouvrir(depose.suivi)).document.includes("RECIT-SECRET")], [{ liens: 1, dossiers: 1 }, true], "compter ne ferme rien");
+  await fermerLiensPrives(base.prisma, demain, true);
+  const ferme = await ouvrir(depose.suivi);
+  assert.ok(!ferme.document.includes("RECIT-SECRET") && /Ce lien de suivi a expiré/.test(ferme.document) && /Recevoir un nouveau lien/.test(ferme.document));
+  assert.equal((await ouvrir(`${depose.suivi}/courrier`)).status, 404);
+
   // Un dossier retiré par son auteur, ou par la modération, ne répond plus sous aucune de ses adresses publiques.
   await base.prisma.signalement.update({ where: { reference: depose.reference }, data: { moderation: "RETIRE" } });
   assert.equal((await ouvrir(`/signaler/droguerie-exemple-000001255/publie/${depose.reference}`)).status, 404);

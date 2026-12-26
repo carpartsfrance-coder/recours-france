@@ -50,6 +50,7 @@
     "publication": "tsx scripts/publication/fiches.ts",
     "plan": "tsx scripts/publication/plan.ts",
     "retraits": "tsx scripts/publication/retraits.ts",
+    "liens-prives": "tsx scripts/liens-prives.ts",
     "essai:faits": "tsx scripts/essais/faits.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
     "essai:vague": "tsx scripts/essais/vague.ts",

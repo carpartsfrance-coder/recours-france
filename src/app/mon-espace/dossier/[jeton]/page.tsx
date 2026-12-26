@@ -57,7 +57,7 @@ export default async function Dossier({
           <div className="rfx-tunnel" style={{ padding: "48px 20px 64px" }}>
             <h1 className="rfx-h2">Ce lien de suivi a expiré</h1>
             <p className="rfx-texte" style={{ marginTop: 12 }}>
-              Les liens de suivi restent valables douze mois et se prolongent à chaque visite.
+              Les liens de suivi restent valables 90 jours et se prolongent à chaque visite.
               Celui-ci a dépassé sa durée de validité le {formatDateLongue(connu.expireLe)}.
             </p>
             <p className="rfx-texte" style={{ marginTop: 12 }}>
@@ -122,7 +122,7 @@ export default async function Dossier({
           <div className="rfx-bloc rfx-bloc--alt" style={{ marginTop: 20, padding: "12px 16px" }}>
             <p className="rfx-source" style={{ margin: 0 }}>
               Vous consultez votre signalement par un lien sécurisé, sans compte ni mot de passe.
-              Conservez ce lien : il reste valable douze mois et se prolonge à chaque visite.
+              Conservez ce lien : il reste valable 90 jours et se prolonge à chaque visite.
             </p>
           </div>
 
