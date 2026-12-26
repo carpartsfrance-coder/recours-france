@@ -1,6 +1,6 @@
-# La tâche de nuit, seule. À créer dans Render AVANT de remplacer l'ancien site :
-# au premier passage elle pose les nouvelles tables et prépare les fiches, sans que
-# rien ne se voie en ligne. Ensuite, elle tient tout à jour chaque nuit.
+# La tâche de nuit, seule. Créée dans Render AVANT de remplacer l'ancien site : au
+# premier passage, le 26 décembre 2026, elle a posé les nouvelles tables et préparé les
+# fiches. Depuis, elle tient tout à jour chaque nuit.
 #
 # Ce fichier ne décrit pas le site, et ne le modifie donc pas. Les accès sont repris
 # du site par Render : personne ne les recopie, et ils ne figurent nulle part ici.
@@ -10,9 +10,10 @@ services:
     runtime: node
     plan: starter
     region: frankfurt
-    # « main » dès que le nouveau site est en ligne.
-    branch: claude/amazing-bohr-voiras
-    autoDeployTrigger: "off"
+    # Même branche que le site, et reconstruite en même temps que lui : la page et le
+    # plan de site doivent suivre la même règle.
+    branch: main
+    autoDeployTrigger: commit
     schedule: "15 3 * * *"
     # Prisma et tsx sont des outils de développement : on les demande toujours.
     buildCommand: npm ci --include=dev && npx prisma generate
@@ -23,11 +24,14 @@ services:
       # Sans cet accord explicite, aucune tâche n'écrit dans une base distante.
       - key: COLLECTE_ECRITURE
         value: "oui"
-      # Les mêmes valeurs que le site, qui n'a pas encore ces réglages.
+      # Les mêmes valeurs que le site. Après un changement là-bas, vérifiez-les ici.
       - key: REGLE_INDEXATION
-        value: origine
+        fromService: { type: web, name: recours-france, envVarKey: REGLE_INDEXATION }
       - key: OUVERTURE_FICHES
-        value: "100"
+        fromService: { type: web, name: recours-france, envVarKey: OUVERTURE_FICHES }
+      # Pour effacer de la mémoire du site les pages que la nuit vient de changer.
+      - key: SECRET_INTERNE
+        fromService: { type: web, name: recours-france, envVarKey: SECRET_INTERNE }
       - key: DATABASE_URL
         fromService: { type: web, name: recours-france, envVarKey: DATABASE_URL }
       - key: APP_URL
