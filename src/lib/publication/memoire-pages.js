@@ -25,8 +25,13 @@ const zlib = require("node:zlib");
 
 const comprimer = promisify(zlib.brotliCompress);
 const decomprimer = promisify(zlib.brotliDecompress);
-/** Niveau 3 : aussi rapide que gzip au plus vite, et un tiers plus petit. */
-const COMPRESSION = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 3 } };
+/**
+ * Niveau 3 : aussi rapide que gzip au plus vite, et un tiers plus petit. Avec une
+ * fenêtre de 256 Ko, plus grande qu'une fiche : celle d'origine, quatre mégaoctets
+ * réservés pour chaque page, obligeait une petite machine à faire le ménage complet
+ * de sa mémoire toutes les huit fiches.
+ */
+const COMPRESSION = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 3, [zlib.constants.BROTLI_PARAM_LGWIN]: 18 } };
 
 const PLACE = Math.max(1, Number(process.env.MEMOIRE_PAGES_MO) || 48) * 1024 * 1024;
 /** Une page met bien moins à se préparer, même sous la charge : passé ce délai, elle date d'après l'effacement. */

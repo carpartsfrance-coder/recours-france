@@ -68,9 +68,9 @@ export async function lireFiche(client: Client, type: TypeSuivi, cle: string, ma
       decision: { etat: l.etat, motifs: l.motifs, services: l.services as Decision["services"], robots: { index: l.indexable, follow: true }, dansPlan: l.dansPlan, modifieeLe: l.modifieeLe, version: l.numero, raisons: l.raisons ?? [], sursisJusquau: l.sursisJusquau, aEnrichir: false },
     };
   }
-  const [fiches, avant, contexte] = await Promise.all([composer(client, type, [cle], maintenant), precedentes(client, type, [cle]), contexteCourant(client, maintenant)]);
+  const [fiches, avant, contexte] = await Promise.all([composer(client, type, [cle], maintenant), l ? precedentes(client, type, [cle]) : null, contexteCourant(client, maintenant)]);
   const fiche = fiches.get(cle) ?? null;
-  const jugee = deciderPublication(fiche, { ...contexte, precedente: avant.get(cle) ?? null });
+  const jugee = deciderPublication(fiche, { ...contexte, precedente: avant?.get(cle) ?? null });
   if (!fiche || jugee.statutHttp !== 200) return null;
   // Déjà proposée, ou montrée par l'ancienne règle : elle garde sa place sans attendre.
   const attend = jugee.robots.index && !(l ? l.indexable : selonRegleOrigine(fiche));

@@ -104,9 +104,65 @@ const regrouper = <T>(lignes: T[], cle: (l: T) => string): Map<string, T[]> => {
   return m;
 };
 
-export async function sourcesLe(client: Client): Promise<SourcesLe> {
-  const lignes = await client.lot.groupBy({ by: ["source"], where: { etat: "APPLIQUE" }, _max: { finLe: true } });
-  return new Map(lignes.flatMap((l) => (l._max.finLe ? [[l.source, l._max.finLe] as const] : [])));
+const enLecture = new WeakMap<object, Promise<SourcesLe>>();
+/** Deux demandes au même instant n'en font qu'une : une page la posait deux fois. Rien n'est gardé ensuite. */
+export function sourcesLe(client: Client): Promise<SourcesLe> {
+  const deja = enLecture.get(client);
+  if (deja) return deja;
+  const lecture = client.lot.groupBy({ by: ["source"], where: { etat: "APPLIQUE" }, _max: { finLe: true } })
+    .then((lignes) => new Map(lignes.flatMap((l) => (l._max.finLe ? [[l.source, l._max.finLe] as const] : []))))
+    .finally(() => enLecture.delete(client));
+  enLecture.set(client, lecture);
+  return lecture;
+}
+
+/**
+ * Quelles tables parlent de cette fiche ? Une seule question, au lieu de vingt.
+ *
+ * Neuf sociétés sur dix ne sont connues que par leur identité : leur page posait
+ * vingt questions à la base pour vingt réponses vides. C'est ce qui occupait le
+ * plus le serveur quand un robot en ouvre des milliers.
+ *
+ * On compte, sans s'arrêter à la première ligne : PostgreSQL passe ainsi toujours
+ * par l'index, même dans une table qu'il n'a pas encore mesurée. Et seulement
+ * pour une fiche seule : un paquet de deux cents a presque toujours un peu de tout.
+ */
+const PARLENT_D_UNE_SOCIETE = {
+  retraits: `"RetraitDiffusion" WHERE "sujetType" = 'ENTREPRISE' AND "sujetCle" = $1`,
+  etablissements: `"Etablissement" WHERE "entrepriseId" = $2`,
+  exercices: `"ExerciceComptable" WHERE siren = $1`,
+  comptes: `"CompteAnnuel" WHERE "entrepriseId" = $2`,
+  annonces: `"PartieAnnonce" WHERE siren = $1`,
+  evenements: `"Evenement" WHERE "entrepriseId" = $2`,
+  procedures: `"ProcedureCollective" WHERE siren = $1`,
+  relations: `"RelationActeur" WHERE ("versType" = 'ENTREPRISE' AND "versCle" = $1) OR ("deType" = 'ENTREPRISE' AND "deCle" = $1)`,
+  faits: `"Fait" WHERE "sujetType" = 'ENTREPRISE' AND "sujetCle" = $1`,
+  qualifications: `"Qualification" WHERE siren = $1`,
+  rappels: `"RappelLien" WHERE "sujetType" = 'ENTREPRISE' AND "sujetCle" = $1`,
+  decisions: `"DecisionJustice" WHERE "entrepriseId" = $2`,
+  sanctions: `"DecisionAdministrative" WHERE siren = $1`,
+  dossiers: `"Signalement" WHERE "entrepriseId" = $2`,
+  canaux: `"CanalContact" WHERE siren = $1`,
+  designations: `"DesignationMediateur" WHERE siren = $1`,
+  questions: `"Verification" WHERE "sujetType" = 'ENTREPRISE' AND "sujetCle" = $1`,
+};
+const PARLENT_D_UN_SITE = {
+  retraits: `"RetraitDiffusion" WHERE "sujetType" = 'BOUTIQUE' AND "sujetCle" = $1`,
+  questions: `"Verification" WHERE "sujetType" IN ('DOMAINE', 'BOUTIQUE') AND "sujetCle" = $1`,
+  relations: `"RelationActeur" WHERE "deType" = 'DOMAINE' AND "deCle" = $1`,
+  canaux: `"CanalContact" WHERE domaine = $1`,
+  designations: `"DesignationMediateur" WHERE domaine = $1`,
+  conditions: `"VersionCgv" WHERE domaine = $1`,
+  faits: `"Fait" WHERE "sujetType" IN ('DOMAINE', 'BOUTIQUE') AND "sujetCle" = $1`,
+  dossiers: `"Signalement" WHERE "boutiqueId" = $2`,
+  rappels: `"RappelLien" WHERE "sujetType" = 'DOMAINE' AND "sujetCle" = $1`,
+};
+
+async function quiParle<T extends string>(client: Client, tables: Record<T, string>, lignes: { cle: string; id: string }[]): Promise<(table: T) => boolean> {
+  if (lignes.length !== 1) return () => true;
+  const questions = Object.entries<string>(tables).map(([nom, ou]) => `(SELECT count(*) FROM ${ou}) > 0 AS "${nom}"`);
+  const [r] = await client.$queryRawUnsafe<Record<T, boolean>[]>(`SELECT ${questions.join(", ")}`, lignes[0].cle, lignes[0].id);
+  return (table) => r[table];
 }
 
 async function societesCitees(client: Client, sirens: Iterable<string>): Promise<Map<string, SocieteCitee>> {
@@ -164,12 +220,13 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const ids = lignes.map((l) => l.id);
   // Une personne physique porte son propre nom : on ne dresse pas la liste de ses homonymes.
   const societes = lignes.filter((l) => l.categorieJuridique !== "1000");
+  const parle = await quiParle(client, PARLENT_D_UNE_SOCIETE, lignes.map((l) => ({ cle: l.siren, id: l.id })));
 
   const [
-    limites, etablissements, exercices, anciensComptes, annonces, anciensEvenements, procedures, toutesRelations, corrections, qualifications, rappels, decisions, sanctions, dossiers, homonymes, dates, comptesOrigine,
+    limites, etablissements, exercices, anciensComptes, annonces, anciensEvenements, procedures, toutesRelations, corrections, qualifications, rappels, decisions, sanctions, dossiers, homonymes, dates,
   ] = await Promise.all([
-    restrictions(client, "ENTREPRISE", cles),
-    client.$queryRawUnsafe<EtablissementBrut[]>(
+    parle("retraits") ? restrictions(client, "ENTREPRISE", cles) : new Map<string, Restrictions>(),
+    !parle("etablissements") ? [] : client.$queryRawUnsafe<EtablissementBrut[]>(
       `SELECT * FROM (
          SELECT x."entrepriseId", x.siret, x."estSiege", x.enseigne, x.enseignes, x.adresse, x."codePostal", x.commune, x.actif, x."dateCreation", x."dateFermeture", x."statutDiffusion",
            row_number() OVER (PARTITION BY x."entrepriseId" ORDER BY x."estSiege" DESC, x.actif DESC, x."dateFermeture" DESC NULLS LAST, x.commune, x.siret) AS rang,
@@ -178,24 +235,24 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
        ) t WHERE rang <= ${ETABLISSEMENTS_MONTRES} ORDER BY t."entrepriseId", rang`,
       ids,
     ),
-    client.exerciceComptable.findMany({ where: { siren: { in: cles } }, orderBy: { dateCloture: "desc" } }),
-    client.compteAnnuel.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { exercice: "desc" } }),
-    client.$queryRawUnsafe<AnnonceBrute[]>(
+    !parle("exercices") ? [] : client.exerciceComptable.findMany({ where: { siren: { in: cles } }, orderBy: { dateCloture: "desc" } }),
+    !parle("comptes") ? [] : client.compteAnnuel.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { exercice: "desc" } }),
+    !parle("annonces") ? [] : client.$queryRawUnsafe<AnnonceBrute[]>(
       `SELECT s.siren, t.* FROM unnest($1::text[]) AS s(siren) CROSS JOIN LATERAL (
          SELECT a.id, a.bulletin, a.numero, a."datePublication", a."typeAvis", a.famille, a.nature, a."dateEffet", a.tribunal, a."viseId", a.contenu, a.etat, a.url, p.role
          FROM "PartieAnnonce" p JOIN "AnnonceLegale" a ON a.id = p."annonceId" WHERE p.siren = s.siren ORDER BY a."datePublication" DESC, a.id DESC LIMIT ${ANNONCES_LUES}
        ) t`,
       cles,
     ),
-    client.evenement.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 60 * ids.length }),
-    client.procedureCollective.findMany({ where: { siren: { in: cles } }, orderBy: { derniereEtapeLe: "desc" } }),
-    client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
-    client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, remplaceLe: null, OR: [{ source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE" }, { source: { in: ["RNE", "SIRENE"] }, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } }] } }),
-    client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
-    rappelsDe(client, "ENTREPRISE", cles),
-    client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
-    client.decisionAdministrative.findMany({ where: { siren: { in: cles }, rapprochement: "CONFIRMEE", controle: "VALIDE" }, orderBy: { publieeLe: "desc" } }),
-    client.signalement.findMany({ where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, entrepriseId: true }, orderBy: { creeLe: "desc" } }),
+    !parle("evenements") ? [] : client.evenement.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 60 * ids.length }),
+    !parle("procedures") ? [] : client.procedureCollective.findMany({ where: { siren: { in: cles } }, orderBy: { derniereEtapeLe: "desc" } }),
+    !parle("relations") ? [] : client.relationActeur.findMany({ where: { OR: [{ versType: "ENTREPRISE", versCle: { in: cles } }, { deType: "ENTREPRISE", deCle: { in: cles } }] } }),
+    !parle("faits") ? [] : client.fait.findMany({ where: { sujetType: "ENTREPRISE", sujetCle: { in: cles }, remplaceLe: null, OR: [{ source: "RECOURS_FRANCE", sourceRef: "correction", controle: "VALIDE" }, { source: { in: ["RNE", "SIRENE"] }, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } }] } }),
+    !parle("qualifications") ? [] : client.qualification.findMany({ where: { siren: { in: cles }, etat: "CONNU" }, orderBy: [{ au: "desc" }, { nom: "asc" }] }),
+    parle("rappels") ? rappelsDe(client, "ENTREPRISE", cles) : new Map<string, RappelProduit[]>(),
+    !parle("decisions") ? [] : client.decisionJustice.findMany({ where: { entrepriseId: { in: ids } }, orderBy: { date: "desc" }, take: 25 * ids.length }),
+    !parle("sanctions") ? [] : client.decisionAdministrative.findMany({ where: { siren: { in: cles }, rapprochement: "CONFIRMEE", controle: "VALIDE" }, orderBy: { publieeLe: "desc" } }),
+    !parle("dossiers") ? [] : client.signalement.findMany({ where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, entrepriseId: true }, orderBy: { creeLe: "desc" } }),
     societes.length === 0 ? [] : client.$queryRawUnsafe<{ pour: string; siren: string; denomination: string; commune: string | null; slug: string; active: boolean }[]>(
       `SELECT s.siren AS pour, h.* FROM unnest($1::text[], $2::text[]) AS s(siren, nom) CROSS JOIN LATERAL (
          SELECT * FROM (SELECT siren, denomination, commune, slug, "etatAdministratif" = 'ACTIVE' AS active FROM "Entreprise" WHERE denomination = s.nom AND siren <> s.siren LIMIT 200) t
@@ -203,7 +260,6 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
       societes.map((l) => l.siren), societes.map((l) => l.denomination),
     ),
     sourcesLe(client),
-    client.signalement.groupBy({ by: ["entrepriseId"], where: { entrepriseId: { in: ids }, moderation: "PUBLIE" }, _count: { _all: true } }),
   ]);
 
   // ── Les sites de ces sociétés ──────────────────────────────────────────────
@@ -233,14 +289,14 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
   const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren), ...corrections.flatMap((x) => (x.champ === "numero_double" ? [String(x.valeur)] : []))];
   const [canaux, toutesDesignations, faitsDesSites, boutiques, citees, groupes, sirets, enControle] = await Promise.all([
-    client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
-    designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
+    !parle("canaux") && !domaines.length ? [] : client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
+    !parle("designations") && !domaines.length ? [] : designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
     domaines.length ? client.fait.findMany({ where: { sujetType: "DOMAINE", sujetCle: { in: domaines }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }) : [],
     domaines.length ? client.boutique.findMany({ where: { domaine: { in: domaines } }, select: { domaine: true, slug: true } }) : [],
     societesCitees(client, cites),
     groupesDe(client, lignes.map((l) => ({ naf: l.naf, exercices: exercices.filter((x) => x.siren === l.siren) }))),
     restrictions(client, "ETABLISSEMENT", etablissements.map((x) => x.siret)),
-    questionsOuvertes(client, [{ sujetType: "ENTREPRISE", sujetCle: { in: cles } }, ...(domaines.length ? [{ sujetType: "DOMAINE" as const, sujetCle: { in: domaines } }] : [])]),
+    !parle("questions") && !domaines.length ? [] : questionsOuvertes(client, [{ sujetType: "ENTREPRISE", sujetCle: { in: cles } }, ...(domaines.length ? [{ sujetType: "DOMAINE" as const, sujetCle: { in: domaines } }] : [])]),
   ]);
   // Un contact masqué sur la page du site l'est aussi sur celle de la société.
   const contacts = canaux.filter((c) => montrable(c.domaine) && !limitesDesSites.get(c.domaine)?.champs.has(masqueDuContact(c.type)));
@@ -268,7 +324,6 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const sanctionsPar = parSiren(sanctions);
   const dossiersPar = parEntreprise(dossiers);
   const homonymesPar = regrouper(homonymes, (x) => x.pour);
-  const compte = new Map(comptesOrigine.map((c) => [c.entrepriseId, c._count._all]));
   const boutiquePar = new Map(boutiques.map((b) => [b.domaine, b]));
 
   return new Map(lignes.map((e) => {
@@ -279,7 +334,7 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
     return [e.siren, {
       e,
       restrictions: limites.get(e.siren) ?? LIBRE,
-      origine: { signalements: compte.get(e.id) ?? 0, decisions: decisionsPar.get(e.id)?.length ?? 0, comptes: comptesPar.get(e.id)?.length ?? 0, evenements: evenementsPar.get(e.id)?.length ?? 0, rattachee: true },
+      origine: { signalements: dossiersPar.get(e.id)?.length ?? 0, decisions: decisionsPar.get(e.id)?.length ?? 0, comptes: comptesPar.get(e.id)?.length ?? 0, evenements: evenementsPar.get(e.id)?.length ?? 0, rattachee: true },
       etablissements: etablissementsPar.get(e.id) ?? [],
       siretsMasques: new Set([...sirets].filter(([, r]) => r.fiche || r.adresse).map(([s]) => s)),
       exercices: sesExercices,
@@ -320,16 +375,16 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
   const lignes = await client.boutique.findMany({ where: { domaine: { in: [...new Set(domaines)] } }, include: { entreprise: { include: { mediateur: true } } } });
   if (lignes.length === 0) return new Map();
   const cles = lignes.map((l) => l.domaine);
-  const [limites, enControle, relations, canaux, designations, conditions, faits, dossiers, comptes] = await Promise.all([
-    restrictions(client, "BOUTIQUE", cles),
-    questionsOuvertes(client, [{ sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles } }]),
-    client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: cles }, versType: "ENTREPRISE" } }),
-    client.canalContact.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
-    designationsDe(client as Parameters<typeof designationsDe>[0], [{ domaine: { in: cles } }]),
-    client.versionCgv.findMany({ where: { domaine: { in: cles }, remplaceLe: null } }),
-    client.fait.findMany({ where: { sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }),
-    client.signalement.findMany({ where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, boutiqueId: true }, orderBy: { creeLe: "desc" } }),
-    client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),
+  const parle = await quiParle(client, PARLENT_D_UN_SITE, lignes.map((l) => ({ cle: l.domaine, id: l.id })));
+  const [limites, enControle, relations, canaux, designations, conditions, faits, dossiers] = await Promise.all([
+    parle("retraits") ? restrictions(client, "BOUTIQUE", cles) : new Map<string, Restrictions>(),
+    !parle("questions") ? [] : questionsOuvertes(client, [{ sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles } }]),
+    !parle("relations") ? [] : client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: cles }, versType: "ENTREPRISE" } }),
+    !parle("canaux") ? [] : client.canalContact.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
+    !parle("designations") ? [] : designationsDe(client as Parameters<typeof designationsDe>[0], [{ domaine: { in: cles } }]),
+    !parle("conditions") ? [] : client.versionCgv.findMany({ where: { domaine: { in: cles }, remplaceLe: null } }),
+    !parle("faits") ? [] : client.fait.findMany({ where: { sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }),
+    !parle("dossiers") ? [] : client.signalement.findMany({ where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, boutiqueId: true }, orderBy: { creeLe: "desc" } }),
   ]);
   const sirens = [...new Set([...relations.map((r) => r.versCle), ...lignes.flatMap((l) => (l.entreprise ? [l.entreprise.siren] : []))])];
   const [societes, limitesDesSocietes, cessions, procedures, rappels, dates] = await Promise.all([
@@ -337,7 +392,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     restrictions(client, "ENTREPRISE", sirens),
     relations.some((r) => r.au) ? cessionsEntre(client, sirens) : [],
     sirens.length ? client.procedureCollective.findMany({ where: { siren: { in: sirens } }, orderBy: { derniereEtapeLe: "desc" } }) : [],
-    rappelsDe(client, "DOMAINE", cles),
+    parle("rappels") ? rappelsDe(client, "DOMAINE", cles) : new Map<string, RappelProduit[]>(),
     sourcesLe(client),
   ]);
   const relationsPar = regrouper(relations, (r) => r.deCle);
@@ -346,7 +401,6 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
   const conditionsPar = regrouper(conditions, (c) => c.domaine);
   const faitsPar = regrouper(faits, (f) => f.sujetCle);
   const dossiersPar = regrouper(dossiers, (d) => d.boutiqueId ?? "");
-  const compte = new Map(comptes.map((c) => [c.boutiqueId, c._count._all]));
 
   return new Map(lignes.map((b) => {
     const siens = new Set([...(relationsPar.get(b.domaine) ?? []).map((r) => r.versCle), ...(b.entreprise ? [b.entreprise.siren] : [])]);
@@ -356,7 +410,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     return [b.domaine, {
       b,
       restrictions: limites.get(b.domaine) ?? LIBRE,
-      origine: { signalements: compte.get(b.id) ?? 0, decisions: 0, comptes: 0, evenements: 0, rattachee: b.entrepriseId !== null },
+      origine: { signalements: dossiersPar.get(b.id)?.length ?? 0, decisions: 0, comptes: 0, evenements: 0, rattachee: b.entrepriseId !== null },
       relations: relationsPar.get(b.domaine) ?? [],
       canaux: (canauxPar.get(b.domaine) ?? []).filter((c) => !tenants.some((s) => limitesDesSocietes.get(s)?.champs.has(masqueDuContact(c.type)))),
       designations: designationsPar.get(b.domaine) ?? [],

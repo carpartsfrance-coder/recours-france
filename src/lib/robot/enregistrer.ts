@@ -29,7 +29,7 @@ export async function enregistrerVisite(client: PrismaClient, v: Visite, e: Extr
   // La lecture a pris une demi-minute au site comme au robot. Base occupée, on
   // attend son tour : par défaut, Prisma abandonne au bout de deux secondes, la
   // visite serait perdue et le site ne serait revu que le lendemain.
-  return client.$transaction((tx) => ecrire(tx, v, e, maintenant, lotId), { timeout: 60_000, maxWait: 60_000 });
+  return client.$transaction((tx) => ecrire(tx, v, e, maintenant, lotId), { timeout: 180_000, maxWait: 180_000 });
 }
 
 /** Ce que l'on sait d'un domaine à cet instant, sans les dates de contrôle. */

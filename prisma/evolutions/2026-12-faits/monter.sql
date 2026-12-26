@@ -963,6 +963,9 @@ CREATE UNIQUE INDEX "ExerciceComptable_siren_dateCloture_perimetre_key" ON "Exer
 CREATE INDEX "DomaineWeb_prochainPassageLe_priorite_idx" ON "DomaineWeb"("prochainPassageLe", "priorite");
 
 -- CreateIndex
+CREATE INDEX "DomaineWeb_dernierPassageLe_idx" ON "DomaineWeb"("dernierPassageLe");
+
+-- CreateIndex
 CREATE INDEX "DocumentPublic_domaine_type_idx" ON "DocumentPublic"("domaine", "type");
 
 -- CreateIndex
@@ -1054,6 +1057,9 @@ CREATE INDEX "ConsultationJour_jour_idx" ON "ConsultationJour"("jour");
 
 -- CreateIndex
 CREATE INDEX "Verification_etat_priorite_creeLe_idx" ON "Verification"("etat", "priorite", "creeLe");
+
+-- CreateIndex
+CREATE INDEX "Verification_sujetType_sujetCle_idx" ON "Verification"("sujetType", "sujetCle");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "Verification_type_sujetType_sujetCle_champ_cibleId_key" ON "Verification"("type", "sujetType", "sujetCle", "champ", "cibleId");

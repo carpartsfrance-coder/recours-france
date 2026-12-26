@@ -14,7 +14,7 @@ import { avecVerrou } from "../collecte/verrou";
 import { ANCIEN_NOM_UTILE_ANS } from "../connecteurs/sirene-historique";
 import type { Client } from "../faits/retraits";
 import { reglage } from "../options";
-import { chargerBoutiques, chargerEntreprises, type DonneesBoutique, type DonneesEntreprise } from "./charger";
+import { chargerBoutiques, chargerEntreprises, sourcesLe, type DonneesBoutique, type DonneesEntreprise } from "./charger";
 import { composerBoutique } from "./composer-boutique";
 import { composerEntreprise } from "./composer-entreprise";
 import { deciderPublication, ouvertureActive, politiqueActive, type Contexte, type Decision, type Politique, type Precedente } from "./decider";
@@ -43,8 +43,9 @@ const FRAICHEUR_JOURS: Record<string, { lots: string[]; jours: number }> = {
 };
 
 export async function sourcesEnPanne(client: Client, maintenant: Date): Promise<Set<string>> {
-  const [lots, visite] = await Promise.all([client.lot.groupBy({ by: ["source"], where: { etat: "APPLIQUE" }, _max: { finLe: true } }), client.domaineWeb.aggregate({ _max: { dernierPassageLe: true } })]);
-  const dernier = new Map(lots.map((l) => [l.source, l._max.finLe]));
+  // La dernière visite se lit au bout de son index. La chercher parmi tous les
+  // sites connus relisait 185 000 lignes à chaque fiche ouverte.
+  const [dernier, visite] = await Promise.all([sourcesLe(client), client.domaineWeb.findFirst({ where: { dernierPassageLe: { not: null } }, orderBy: { dernierPassageLe: "desc" }, select: { dernierPassageLe: true } })]);
   const vieux = (d: Date | null | undefined, jours: number) => Boolean(d) && maintenant.getTime() - d!.getTime() > jours * 86_400_000;
   const pannes = new Set<string>();
   // Une source qui n'a jamais servi n'est pas en panne : elle n'est pas branchée.
@@ -52,7 +53,7 @@ export async function sourcesEnPanne(client: Client, maintenant: Date): Promise<
     const dates = noms.map((n) => dernier.get(n)).filter((d): d is Date => Boolean(d));
     if (dates.length && vieux(new Date(Math.max(...dates.map((d) => d.getTime()))), jours)) pannes.add(nom);
   }
-  if (vieux(visite._max.dernierPassageLe, 21)) pannes.add("SITE");
+  if (vieux(visite?.dernierPassageLe, 21)) pannes.add("SITE");
   return pannes;
 }
 

@@ -1490,6 +1490,8 @@ model DomaineWeb {
   creeLe            DateTime  @default(now())
 
   @@index([prochainPassageLe, priorite])
+  /// La dernière visite de toutes : lue à chaque fiche composée à la demande.
+  @@index([dernierPassageLe])
 }
 
 enum TypeDocument {
@@ -2031,6 +2033,7 @@ model Verification {
 
   @@unique([type, sujetType, sujetCle, champ, cibleId])
   @@index([etat, priorite, creeLe])
+  @@index([sujetType, sujetCle])
 }
 
 // ── Mesure d'impact ──────────────────────────────────────────────────────────
