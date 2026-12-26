@@ -61,6 +61,8 @@ Parcours complet depuis l'accueil, sans JavaScript.
 | Clics depuis l'accueil, société : moitié, 95 %, au plus | 4, 5, 5 | 3, 4, 4 |
 | Clics depuis l'accueil, boutique : moitié, 95 %, au plus | 2, 2, 2 | 3, 4, 4 |
 | Numéro de page inventé, servi quand même en 200 | oui | jamais, 1 548 essayés |
+| Ancienne adresse d'une société, toute première visite | renvoi temporaire, destination écrite deux fois | renvoi définitif, une seule destination |
+| Même page pour un visiteur, Googlebot et l'outil d'inspection | 28 adresses sur 29 | 29 sur 29, et rien ne change après les scripts |
 | Toutes les sociétés actives, atteintes par un lien | 2 581 sur 6 841 | 2 000 sur 6 841 |
 
 La dernière ligne baisse, exprès : une fiche sans rien d'autre que son identité se trouve par la recherche, plus par

@@ -85,7 +85,7 @@ deux pages, ne remplit aucun formulaire et ne peut pas atteindre un réseau inte
 | `src/lib/analyse`, `src/lib/parcours` | Comptes expliqués, comparaisons, démarches par secteur |
 | `src/lib/publication` | La règle d'indexation (`decider.ts`), les versions des fiches, les liens, le plan de site, le cache |
 | `src/lib/mesure` | L'essai, les relevés Google, les comptages anonymes |
-| `src/lib/affluence.ts`, `src/lib/indisponibilite.ts`, `src/lib/extinction.ts`, `src/lib/db.ts` | Tenir la foule, tenir une panne de la base, changer de version sans coupure |
+| `src/lib/affluence.ts`, `src/lib/indisponibilite.ts`, `src/lib/extinction.ts`, `src/lib/redirection.ts`, `src/lib/db.ts` | Tenir la foule, tenir une panne de la base, changer de version sans coupure, renvoyer les anciennes adresses |
 | `src/components/fiche`, `src/components/annuaire` | Les blocs des pages |
 | `scripts/` | Les commandes ; `scripts/essais` et `scripts/mesure` ne visent qu'une base locale |
 | `tests/` | Les essais automatiques |

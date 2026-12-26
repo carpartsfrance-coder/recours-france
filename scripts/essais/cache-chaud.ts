@@ -59,6 +59,10 @@ async function main() {
 
       // La première demande fabrique la page, la seconde la prend en mémoire.
       if (c.type === "BOUTIQUE") await memoireNeuve();
+      // Un moteur ne repasse souvent qu'une fois sur une ancienne adresse : la toute première réponse doit être la bonne.
+      const ancienne = c.type === "BOUTIQUE" ? c.chemin.toUpperCase().replace("/BOUTIQUES/", "/boutiques/") : `/entreprises/ancien-nom-${c.cle}`;
+      const renvoi = await ouvrir(ancienne);
+      dire(renvoi.statut === 308 && renvoi.entetes.location === c.chemin, `une ancienne adresse renvoie à la fiche, et à elle seule, dès la première visite (${renvoi.statut} vers ${renvoi.entetes.location})`);
       const avant = new Map<string, Visite>();
       for (const f of fiches) { await ouvrir(f); avant.set(f, await ouvrir(f)); }
       const pages = fiches.filter((f) => avant.get(f)!.statut === 200);

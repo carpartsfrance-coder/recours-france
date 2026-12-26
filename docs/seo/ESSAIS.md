@@ -6,12 +6,13 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 51 fichiers, 494 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
+| `npm test` | 52 fichiers, 495 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
 | `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
-| `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 22 contrôles | 12 s |
+| `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 24 contrôles | 12 s |
 | `npm run essai:navigateur` | Premier visiteur et 15 situations, au téléphone et à l'ordinateur ; 64 contrôles et les captures | 32 s |
 | `npm run essai:vague` | Répétition de l'essai A/B/C/D avec des données Google inventées | 1 min 48 s |
+| `npm run mesure:relever -- --navigateur` | 29 adresses, dont les cas réels, demandées comme un visiteur, Googlebot et l'outil d'inspection, puis relues dans un navigateur une fois les scripts passés : chacun reçoit-il la même page ? | 48 s |
 | `npm run mesure:explorer` | Parcours de tout le site par les seuls liens HTML | 18 min pour 120 000 sociétés |
 | `npm run mesure:panne` | La base coupée, puis muette, puis lente, avec 20 visiteurs sur le site | 2 min |
 | `npm run mesure:charge` | Un robot pressé, une foule de 100 visiteurs ou plus (`--foule=100,600`), mille adresses inventées | 2 min |
@@ -21,8 +22,8 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 | `npm run essai:grand-stock` | Une base fictive de dix millions de sociétés, pour lancer dessus la nuit et le site ([CHARGE.md](CHARGE.md)) | 4 min 32 s |
 
 Les essais ne prennent dans votre fichier `.env` que l'adresse de la base. `essai:cache`, `essai:navigateur` et
-`mesure:panne` demandent un site construit (`npm run build`) ; ils le lancent et l'arrêtent eux-mêmes. `essai:vague` et
-`mesure:explorer` visent un site déjà lancé (`npm start`). Tous refusent une base qui n'est pas locale et nommée comme une
+`mesure:panne` demandent un site construit (`npm run build`) ; ils le lancent et l'arrêtent eux-mêmes. `essai:vague`,
+`mesure:relever` et `mesure:explorer` visent un site déjà lancé (`npm start`). Tous refusent une base qui n'est pas locale et nommée comme une
 base d'essai.
 
 ## Les douze exigences bloquantes

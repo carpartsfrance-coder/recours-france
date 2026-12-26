@@ -152,7 +152,14 @@ Même défaut sur les fiches : `src/app/api/vue/route.ts:33` change `majLe`, qui
 Next 16.3.1 est concerné par des failles publiées, dont GHSA-mcj8-r9mp-w47p et GHSA-4jqv-mc3x-m676 : une page en
 cache peut être remplacée durablement. Rien n'indique que cela s'est produit. Corrigé par le passage en 16.4.6.
 
-### 3.9 Autres défauts relevés
+### 3.9 Une ancienne adresse donne deux fois sa destination, à la première visite — établi
+
+Quand le nom d'une société change, son ancienne adresse doit renvoyer vers la nouvelle. À la toute première visite,
+l'en-tête `Location` part en double (Next 16, avant comme après la mise à jour). Un navigateur s'en sort. Un programme qui
+colle les deux valeurs demande une adresse qui n'existe pas et reçoit une 404 : `fetch` de Node le fait. Comment Google
+réagit n'est pas documenté. La redirection était aussi « temporaire » (307) ; elle est maintenant permanente (308).
+
+### 3.10 Autres défauts relevés
 
 | Défaut | Où | Certitude |
 |---|---|---|

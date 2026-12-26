@@ -6,10 +6,15 @@
  *
  * Le même script, sur le même inventaire, sert avant et après les travaux :
  * c'est ce qui rend la comparaison honnête.
+ *
+ * À la fin, il compare : chacun reçoit-il la même page ? Avec `--navigateur`, il
+ * ouvre aussi chaque adresse dans un vrai navigateur, au format d'un téléphone,
+ * et vérifie que les scripts n'y changent rien d'important. Playwright n'est pas
+ * une dépendance du projet : voir `scripts/essais/navigateur.ts`.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { constater, visiter, type Constat, type Identite } from "./visiteur";
+import { constater, IDENTITES, visiter, type Constat, type Identite } from "./visiteur";
 
 const args = process.argv.slice(2);
 const option = (nom: string) => args.find((a) => a.startsWith(`--${nom}=`))?.slice(nom.length + 3);
@@ -49,7 +54,35 @@ export const PAGES: { chemin: string; pourquoi: string }[] = [
   { chemin: "/boutiques/inconnue-example", pourquoi: "boutique inconnue" },
 ];
 
-const IDENTITES: Identite[] = ["visiteur", "googlebot", "inspection"];
+const NOMS: Identite[] = ["visiteur", "googlebot", "inspection"];
+
+/** Ce qu'un moteur retient d'une page. Sa durée et son poids n'en font pas partie. */
+const RETENU = ["statut", "redirections", "titre", "nbTitres", "titreDansHead", "canonique", "nbCanoniques", "canoniqueDansHead", "robots", "robotsDansHead", "xRobots", "noindex", "h1", "mots", "liens", "ldInvalides"] as const;
+const ecarts = (a: Constat, b: Constat): string[] => RETENU.filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map((k) => `${k} : ${JSON.stringify(a[k])} puis ${JSON.stringify(b[k])}`);
+
+/** La page une fois ses scripts exécutés, lue avec la même règle que le HTML reçu. */
+async function apresScripts(lignes: Releve[]): Promise<string[]> {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const { chromium } = require("playwright");
+  const nav = await chromium.launch();
+  const differences: string[] = [];
+  try {
+    for (const identite of NOMS) {
+      const contexte = await nav.newContext({ userAgent: IDENTITES[identite], viewport: { width: 412, height: 915 }, isMobile: true, hasTouch: true, locale: "fr-FR" });
+      const page = await contexte.newPage();
+      for (const l of lignes) {
+        const recu = l.parIdentite[identite];
+        if (recu.statut !== 200) continue;
+        await page.goto(BASE + l.chemin, { waitUntil: "load" });
+        await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => undefined); // une page qui bavarde n'arrête pas le relevé
+        const { constat } = constater({ adresse: BASE + l.chemin, statut: recu.statut, redirections: recu.redirections, finale: page.url(), entetes: recu.xRobots ? { "x-robots-tag": recu.xRobots } : {}, type: "text/html", corps: await page.content(), octets: 0, ms: 0 });
+        differences.push(...ecarts(recu, constat).map((x) => `${l.chemin} (${identite}) ${x}`));
+      }
+      await contexte.close();
+    }
+  } finally { await nav.close(); }
+  return differences;
+}
 
 export type Releve = { chemin: string; pourquoi: string; parIdentite: Record<Identite, Constat>; liensFiches: number; liensFichesDistincts: number };
 
@@ -59,7 +92,7 @@ async function main() {
     const parIdentite = {} as Record<Identite, Constat>;
     let liensFiches = 0;
     let distincts = 0;
-    for (const identite of IDENTITES) {
+    for (const identite of NOMS) {
       const { constat, page } = constater(await visiter(BASE + p.chemin, identite));
       parIdentite[identite] = constat;
       if (identite === "googlebot" && page) {
@@ -86,6 +119,10 @@ async function main() {
     };
   });
   console.table(tableau);
+
+  const dire = (quoi: string, differences: string[]) => console.log(differences.length ? `${quoi} : ${differences.length} écart(s)\n${differences.map((d) => `  ${d}`).join("\n")}` : `${quoi} : identiques.`);
+  dire(`Visiteur, Googlebot et outil d’inspection, sur ${lignes.length} adresses`, lignes.flatMap((l) => (["googlebot", "inspection"] as const).flatMap((i) => ecarts(l.parIdentite.visiteur, l.parIdentite[i]).map((x) => `${l.chemin} (${i}) ${x}`))));
+  if (args.includes("--navigateur")) dire(`Avant et après les scripts, sur ${lignes.filter((l) => l.parIdentite.visiteur.statut === 200).length} pages ouvertes au téléphone`, await apresScripts(lignes));
 
   if (SORTIE) {
     await mkdir(path.dirname(SORTIE), { recursive: true });

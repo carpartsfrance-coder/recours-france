@@ -94,6 +94,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Douze pages préparées à la fois, les autres attendent, trente secondes au plus (`PAGES_A_LA_FOIS`) | six cents visiteurs remplissaient la mémoire, et l'hébergeur tuait le site |
 | 26 déc. | Avant de commencer une page, le site laisse entrer tous ceux qui frappent | Node n'ouvre qu'une fois entre deux pages : la foule attendait cinquante secondes dehors, où notre limite ne la voyait pas |
 | 26 déc. | `npm start` garde ses connexions deux minutes ; en s'éteignant, le site ferme chacune dès sa réponse partie | Render les réutilise, et une connexion fermée au mauvais moment donne une erreur 502 ; sans l'extinction, changer de version prenait deux minutes |
+| 26 déc. | Une redirection n'écrit sa destination qu'une fois (`src/lib/redirection.ts`) | Next l'écrit deux fois à la première visite, et c'est souvent la seule que fait un moteur sur une ancienne adresse |
 | 26 déc. | La nuit, le robot, les imports et le site se mesurent dans une vraie machine de 512 Mo et un demi-processeur | c'est celle de l'hébergeur ; les chiffres d'un ordinateur de bureau ne prouvent rien |
 
 ## Ce qui a été vérifié
@@ -125,7 +126,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 | Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
 | Essais bloquants du cahier des charges | 7 parcours complets | `npm test` ([ESSAIS.md](ESSAIS.md)) |
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
-| Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 22 contrôles | `npm run essai:cache` |
+| Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 24 contrôles | `npm run essai:cache` |
 | Premier visiteur et 15 situations, téléphone et ordinateur | 64 contrôles | `npm run essai:navigateur` |
 | Recherche : nom exact, site, faute de frappe, affluence | 4 | `npm test` |
 | Accessibilité (axe, WCAG A et AA), téléphone et ordinateur | 34 pages publiques, 14 écrans d'administration, aucun défaut | à la main |
@@ -135,7 +136,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 | Site, nuit, première publication, imports et robot dans une machine de 512 Mo et un demi-processeur | relevé | idem |
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 51 fichiers d'essai, 494 essais, tous réussis en 1 min 50 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 52 fichiers d'essai, 495 essais, tous réussis en 1 min 50 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant

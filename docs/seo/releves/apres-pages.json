@@ -1,6 +1,6 @@
 {
  "base": "http://localhost:3311",
- "releveLe": "2026-12-26T03:52:22.642Z",
+ "releveLe": "2026-12-26T11:24:40.229Z",
  "pages": [
   {
    "chemin": "/",
@@ -25,8 +25,8 @@
      "mots": 474,
      "liens": 51,
      "ldInvalides": 0,
-     "octets": 57429,
-     "ms": 82
+     "octets": 57728,
+     "ms": 152
     },
     "googlebot": {
      "statut": 200,
@@ -47,8 +47,8 @@
      "mots": 474,
      "liens": 51,
      "ldInvalides": 0,
-     "octets": 57429,
-     "ms": 38
+     "octets": 57728,
+     "ms": 24
     },
     "inspection": {
      "statut": 200,
@@ -69,8 +69,8 @@
      "mots": 474,
      "liens": 51,
      "ldInvalides": 0,
-     "octets": 57429,
-     "ms": 31
+     "octets": 57728,
+     "ms": 21
     }
    },
    "liensFiches": 0,
@@ -96,11 +96,11 @@
      "h1": [
       "ALLOPNEUS"
      ],
-     "mots": 992,
-     "liens": 58,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 93098,
-     "ms": 146
+     "octets": 76661,
+     "ms": 99
     },
     "googlebot": {
      "statut": 200,
@@ -118,11 +118,11 @@
      "h1": [
       "ALLOPNEUS"
      ],
-     "mots": 992,
-     "liens": 58,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 93098,
-     "ms": 12
+     "octets": 76661,
+     "ms": 10
     },
     "inspection": {
      "statut": 200,
@@ -140,14 +140,14 @@
      "h1": [
       "ALLOPNEUS"
      ],
-     "mots": 992,
-     "liens": 58,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 93098,
-     "ms": 11
+     "octets": 76661,
+     "ms": 10
     }
    },
-   "liensFiches": 2,
+   "liensFiches": 1,
    "liensFichesDistincts": 1
   },
   {
@@ -157,7 +157,7 @@
     "visiteur": {
      "statut": 200,
      "redirections": [],
-     "titre": "Allopneus.com – service client et réclamation — Recours France",
+     "titre": "Allopneus.com – préparer une réclamation — Recours France",
      "nbTitres": 1,
      "titreDansHead": true,
      "canonique": "http://localhost:3311/boutiques/allopneus-com",
@@ -170,16 +170,16 @@
      "h1": [
       "Allopneus.com"
      ],
-     "mots": 939,
-     "liens": 65,
+     "mots": 651,
+     "liens": 55,
      "ldInvalides": 0,
-     "octets": 82113,
-     "ms": 85
+     "octets": 64052,
+     "ms": 43
     },
     "googlebot": {
      "statut": 200,
      "redirections": [],
-     "titre": "Allopneus.com – service client et réclamation — Recours France",
+     "titre": "Allopneus.com – préparer une réclamation — Recours France",
      "nbTitres": 1,
      "titreDansHead": true,
      "canonique": "http://localhost:3311/boutiques/allopneus-com",
@@ -192,16 +192,16 @@
      "h1": [
       "Allopneus.com"
      ],
-     "mots": 939,
-     "liens": 65,
+     "mots": 651,
+     "liens": 55,
      "ldInvalides": 0,
-     "octets": 82113,
-     "ms": 16
+     "octets": 64052,
+     "ms": 8
     },
     "inspection": {
      "statut": 200,
      "redirections": [],
-     "titre": "Allopneus.com – service client et réclamation — Recours France",
+     "titre": "Allopneus.com – préparer une réclamation — Recours France",
      "nbTitres": 1,
      "titreDansHead": true,
      "canonique": "http://localhost:3311/boutiques/allopneus-com",
@@ -214,15 +214,15 @@
      "h1": [
       "Allopneus.com"
      ],
-     "mots": 939,
-     "liens": 65,
+     "mots": 651,
+     "liens": 55,
      "ldInvalides": 0,
-     "octets": 82113,
-     "ms": 12
+     "octets": 64052,
+     "ms": 10
     }
    },
-   "liensFiches": 2,
-   "liensFichesDistincts": 1
+   "liensFiches": 7,
+   "liensFichesDistincts": 7
   },
   {
    "chemin": "/entreprises/fnac-darty-055800296",
@@ -247,8 +247,8 @@
      "mots": 191,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 48751,
-     "ms": 57
+     "octets": 48912,
+     "ms": 38
     },
     "googlebot": {
      "statut": 200,
@@ -269,8 +269,8 @@
      "mots": 191,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 48751,
-     "ms": 17
+     "octets": 48912,
+     "ms": 6
     },
     "inspection": {
      "statut": 200,
@@ -291,8 +291,8 @@
      "mots": 191,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 48751,
-     "ms": 9
+     "octets": 48912,
+     "ms": 8
     }
    },
    "liensFiches": 0,
@@ -321,8 +321,8 @@
      "mots": 725,
      "liens": 39,
      "ldInvalides": 0,
-     "octets": 69769,
-     "ms": 38
+     "octets": 69990,
+     "ms": 29
     },
     "googlebot": {
      "statut": 200,
@@ -343,8 +343,8 @@
      "mots": 725,
      "liens": 39,
      "ldInvalides": 0,
-     "octets": 69769,
-     "ms": 10
+     "octets": 69990,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -365,8 +365,8 @@
      "mots": 725,
      "liens": 39,
      "ldInvalides": 0,
-     "octets": 69769,
-     "ms": 8
+     "octets": 69990,
+     "ms": 7
     }
    },
    "liensFiches": 0,
@@ -395,8 +395,8 @@
      "mots": 715,
      "liens": 43,
      "ldInvalides": 0,
-     "octets": 74137,
-     "ms": 34
+     "octets": 74358,
+     "ms": 31
     },
     "googlebot": {
      "statut": 200,
@@ -417,8 +417,8 @@
      "mots": 715,
      "liens": 43,
      "ldInvalides": 0,
-     "octets": 74137,
-     "ms": 9
+     "octets": 74358,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -439,8 +439,8 @@
      "mots": 715,
      "liens": 43,
      "ldInvalides": 0,
-     "octets": 74137,
-     "ms": 11
+     "octets": 74358,
+     "ms": 8
     }
    },
    "liensFiches": 0,
@@ -469,8 +469,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62398,
-     "ms": 56
+     "octets": 62606,
+     "ms": 31
     },
     "googlebot": {
      "statut": 200,
@@ -491,8 +491,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62398,
-     "ms": 9
+     "octets": 62606,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -513,8 +513,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62398,
-     "ms": 9
+     "octets": 62606,
+     "ms": 8
     }
    },
    "liensFiches": 0,
@@ -543,8 +543,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62572,
-     "ms": 50
+     "octets": 62793,
+     "ms": 33
     },
     "googlebot": {
      "statut": 200,
@@ -565,8 +565,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62572,
-     "ms": 8
+     "octets": 62793,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -587,8 +587,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62572,
-     "ms": 9
+     "octets": 62793,
+     "ms": 6
     }
    },
    "liensFiches": 0,
@@ -617,8 +617,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62514,
-     "ms": 48
+     "octets": 62735,
+     "ms": 29
     },
     "googlebot": {
      "statut": 200,
@@ -639,8 +639,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62514,
-     "ms": 11
+     "octets": 62735,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -661,8 +661,8 @@
      "mots": 521,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62514,
-     "ms": 9
+     "octets": 62735,
+     "ms": 6
     }
    },
    "liensFiches": 0,
@@ -691,8 +691,8 @@
      "mots": 532,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62862,
-     "ms": 53
+     "octets": 63083,
+     "ms": 29
     },
     "googlebot": {
      "statut": 200,
@@ -713,8 +713,8 @@
      "mots": 532,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62862,
-     "ms": 11
+     "octets": 63083,
+     "ms": 7
     },
     "inspection": {
      "statut": 200,
@@ -735,8 +735,8 @@
      "mots": 532,
      "liens": 37,
      "ldInvalides": 0,
-     "octets": 62862,
-     "ms": 9
+     "octets": 63083,
+     "ms": 7
     }
    },
    "liensFiches": 0,
@@ -765,8 +765,8 @@
      "mots": 204,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 49466,
-     "ms": 50
+     "octets": 49614,
+     "ms": 30
     },
     "googlebot": {
      "statut": 200,
@@ -787,7 +787,7 @@
      "mots": 204,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 49466,
+     "octets": 49614,
      "ms": 6
     },
     "inspection": {
@@ -809,8 +809,8 @@
      "mots": 204,
      "liens": 34,
      "ldInvalides": 0,
-     "octets": 49466,
-     "ms": 7
+     "octets": 49614,
+     "ms": 6
     }
    },
    "liensFiches": 0,
@@ -837,10 +837,10 @@
       "Annuaire des entreprises"
      ],
      "mots": 296,
-     "liens": 52,
+     "liens": 51,
      "ldInvalides": 0,
-     "octets": 38576,
-     "ms": 31
+     "octets": 38408,
+     "ms": 16
     },
     "googlebot": {
      "statut": 200,
@@ -859,10 +859,10 @@
       "Annuaire des entreprises"
      ],
      "mots": 296,
-     "liens": 52,
+     "liens": 51,
      "ldInvalides": 0,
-     "octets": 38576,
-     "ms": 24
+     "octets": 38408,
+     "ms": 11
     },
     "inspection": {
      "statut": 200,
@@ -881,10 +881,10 @@
       "Annuaire des entreprises"
      ],
      "mots": 296,
-     "liens": 52,
+     "liens": 51,
      "ldInvalides": 0,
-     "octets": 38576,
-     "ms": 18
+     "octets": 38408,
+     "ms": 13
     }
    },
    "liensFiches": 0,
@@ -911,10 +911,10 @@
       "Automobile et deux-roues"
      ],
      "mots": 140,
-     "liens": 68,
+     "liens": 67,
      "ldInvalides": 0,
-     "octets": 45091,
-     "ms": 29
+     "octets": 44894,
+     "ms": 22
     },
     "googlebot": {
      "statut": 200,
@@ -933,10 +933,10 @@
       "Automobile et deux-roues"
      ],
      "mots": 140,
-     "liens": 68,
+     "liens": 67,
      "ldInvalides": 0,
-     "octets": 45091,
-     "ms": 25
+     "octets": 44894,
+     "ms": 22
     },
     "inspection": {
      "statut": 200,
@@ -955,10 +955,10 @@
       "Automobile et deux-roues"
      ],
      "mots": 140,
-     "liens": 68,
+     "liens": 67,
      "ldInvalides": 0,
-     "octets": 45091,
-     "ms": 19
+     "octets": 44894,
+     "ms": 14
     }
    },
    "liensFiches": 0,
@@ -987,8 +987,8 @@
      "mots": 975,
      "liens": 149,
      "ldInvalides": 0,
-     "octets": 94821,
-     "ms": 28
+     "octets": 95059,
+     "ms": 22
     },
     "googlebot": {
      "statut": 200,
@@ -1009,8 +1009,8 @@
      "mots": 975,
      "liens": 149,
      "ldInvalides": 0,
-     "octets": 94821,
-     "ms": 29
+     "octets": 95059,
+     "ms": 23
     },
     "inspection": {
      "statut": 200,
@@ -1031,8 +1031,8 @@
      "mots": 975,
      "liens": 149,
      "ldInvalides": 0,
-     "octets": 94821,
-     "ms": 30
+     "octets": 95059,
+     "ms": 18
     }
    },
    "liensFiches": 100,
@@ -1061,8 +1061,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 33
+     "octets": 94114,
+     "ms": 20
     },
     "googlebot": {
      "statut": 200,
@@ -1083,8 +1083,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 27
+     "octets": 94114,
+     "ms": 19
     },
     "inspection": {
      "statut": 200,
@@ -1105,8 +1105,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 22
+     "octets": 94114,
+     "ms": 16
     }
    },
    "liensFiches": 100,
@@ -1135,8 +1135,8 @@
      "mots": 359,
      "liens": 70,
      "ldInvalides": 0,
-     "octets": 53563,
-     "ms": 23
+     "octets": 53801,
+     "ms": 14
     },
     "googlebot": {
      "statut": 200,
@@ -1157,8 +1157,8 @@
      "mots": 359,
      "liens": 70,
      "ldInvalides": 0,
-     "octets": 53563,
-     "ms": 19
+     "octets": 53801,
+     "ms": 14
     },
     "inspection": {
      "statut": 200,
@@ -1179,7 +1179,7 @@
      "mots": 359,
      "liens": 70,
      "ldInvalides": 0,
-     "octets": 53563,
+     "octets": 53801,
      "ms": 15
     }
    },
@@ -1209,8 +1209,8 @@
      "mots": 512,
      "liens": 92,
      "ldInvalides": 0,
-     "octets": 60441,
-     "ms": 22
+     "octets": 60666,
+     "ms": 30
     },
     "googlebot": {
      "statut": 200,
@@ -1231,8 +1231,8 @@
      "mots": 512,
      "liens": 92,
      "ldInvalides": 0,
-     "octets": 60441,
-     "ms": 20
+     "octets": 60666,
+     "ms": 16
     },
     "inspection": {
      "statut": 200,
@@ -1253,8 +1253,8 @@
      "mots": 512,
      "liens": 92,
      "ldInvalides": 0,
-     "octets": 60441,
-     "ms": 17
+     "octets": 60666,
+     "ms": 14
     }
    },
    "liensFiches": 49,
@@ -1283,8 +1283,8 @@
      "mots": 156,
      "liens": 42,
      "ldInvalides": 0,
-     "octets": 38212,
-     "ms": 19
+     "octets": 38476,
+     "ms": 20
     },
     "googlebot": {
      "statut": 200,
@@ -1305,8 +1305,8 @@
      "mots": 156,
      "liens": 42,
      "ldInvalides": 0,
-     "octets": 38212,
-     "ms": 25
+     "octets": 38476,
+     "ms": 15
     },
     "inspection": {
      "statut": 200,
@@ -1327,8 +1327,8 @@
      "mots": 156,
      "liens": 42,
      "ldInvalides": 0,
-     "octets": 38212,
-     "ms": 19
+     "octets": 38476,
+     "ms": 13
     }
    },
    "liensFiches": 3,
@@ -1362,8 +1362,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 38
+     "octets": 94114,
+     "ms": 30
     },
     "googlebot": {
      "statut": 200,
@@ -1389,8 +1389,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 34
+     "octets": 94114,
+     "ms": 26
     },
     "inspection": {
      "statut": 200,
@@ -1416,8 +1416,8 @@
      "mots": 977,
      "liens": 145,
      "ldInvalides": 0,
-     "octets": 93889,
-     "ms": 48
+     "octets": 94114,
+     "ms": 31
     }
    },
    "liensFiches": 100,
@@ -1446,8 +1446,8 @@
      "mots": 573,
      "liens": 105,
      "ldInvalides": 0,
-     "octets": 70993,
-     "ms": 29
+     "octets": 71244,
+     "ms": 14
     },
     "googlebot": {
      "statut": 200,
@@ -1468,8 +1468,8 @@
      "mots": 573,
      "liens": 105,
      "ldInvalides": 0,
-     "octets": 70993,
-     "ms": 27
+     "octets": 71244,
+     "ms": 15
     },
     "inspection": {
      "statut": 200,
@@ -1490,8 +1490,8 @@
      "mots": 573,
      "liens": 105,
      "ldInvalides": 0,
-     "octets": 70993,
-     "ms": 21
+     "octets": 71244,
+     "ms": 17
     }
    },
    "liensFiches": 59,
@@ -1518,8 +1518,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15548,
-     "ms": 17
+     "octets": 15584,
+     "ms": 10
     },
     "googlebot": {
      "statut": 404,
@@ -1538,8 +1538,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15548,
-     "ms": 20
+     "octets": 15584,
+     "ms": 9
     },
     "inspection": {
      "statut": 404,
@@ -1558,8 +1558,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15548,
-     "ms": 12
+     "octets": 15584,
+     "ms": 9
     }
    },
    "liensFiches": 0,
@@ -1586,10 +1586,10 @@
       "Boutiques en ligne"
      ],
      "mots": 73,
-     "liens": 38,
+     "liens": 37,
      "ldInvalides": 0,
-     "octets": 33202,
-     "ms": 18
+     "octets": 33020,
+     "ms": 11
     },
     "googlebot": {
      "statut": 200,
@@ -1608,10 +1608,10 @@
       "Boutiques en ligne"
      ],
      "mots": 73,
-     "liens": 38,
+     "liens": 37,
      "ldInvalides": 0,
-     "octets": 33202,
-     "ms": 17
+     "octets": 33020,
+     "ms": 9
     },
     "inspection": {
      "statut": 200,
@@ -1630,10 +1630,10 @@
       "Boutiques en ligne"
      ],
      "mots": 73,
-     "liens": 38,
+     "liens": 37,
      "ldInvalides": 0,
-     "octets": 33202,
-     "ms": 19
+     "octets": 33020,
+     "ms": 10
     }
    },
    "liensFiches": 0,
@@ -1662,8 +1662,8 @@
      "mots": 515,
      "liens": 48,
      "ldInvalides": 0,
-     "octets": 54678,
-     "ms": 21
+     "octets": 54815,
+     "ms": 15
     },
     "googlebot": {
      "statut": 200,
@@ -1684,8 +1684,8 @@
      "mots": 515,
      "liens": 48,
      "ldInvalides": 0,
-     "octets": 54678,
-     "ms": 16
+     "octets": 54815,
+     "ms": 10
     },
     "inspection": {
      "statut": 200,
@@ -1706,8 +1706,8 @@
      "mots": 515,
      "liens": 48,
      "ldInvalides": 0,
-     "octets": 54678,
-     "ms": 17
+     "octets": 54815,
+     "ms": 11
     }
    },
    "liensFiches": 0,
@@ -1733,11 +1733,11 @@
      "h1": [
       "Vérifier une entreprise"
      ],
-     "mots": 1125,
+     "mots": 1087,
      "liens": 82,
      "ldInvalides": 0,
-     "octets": 92421,
-     "ms": 41
+     "octets": 92241,
+     "ms": 37
     },
     "googlebot": {
      "statut": 200,
@@ -1755,11 +1755,11 @@
      "h1": [
       "Vérifier une entreprise"
      ],
-     "mots": 1125,
+     "mots": 1087,
      "liens": 82,
      "ldInvalides": 0,
-     "octets": 92421,
-     "ms": 36
+     "octets": 92241,
+     "ms": 30
     },
     "inspection": {
      "statut": 200,
@@ -1777,11 +1777,11 @@
      "h1": [
       "Vérifier une entreprise"
      ],
-     "mots": 1125,
+     "mots": 1087,
      "liens": 82,
      "ldInvalides": 0,
-     "octets": 92421,
-     "ms": 26
+     "octets": 92241,
+     "ms": 27
     }
    },
    "liensFiches": 50,
@@ -1792,31 +1792,31 @@
    "pourquoi": "ancien slug",
    "parIdentite": {
     "visiteur": {
-     "statut": 404,
+     "statut": 200,
      "redirections": [
       {
        "statut": 308,
-       "vers": "http://localhost:3311/entreprises/allopneus-327125878,%20/entreprises/allopneus-327125878"
+       "vers": "http://localhost:3311/entreprises/allopneus-327125878"
       }
      ],
-     "titre": "Recours France — signaler gratuitement un litige de consommation",
+     "titre": "ALLOPNEUS à Aix-en-Provence – identité et démarches — Recours France",
      "nbTitres": 1,
      "titreDansHead": true,
-     "canonique": null,
-     "nbCanoniques": 0,
+     "canonique": "http://localhost:3311/entreprises/allopneus-327125878",
+     "nbCanoniques": 1,
      "canoniqueDansHead": true,
-     "robots": "noindex",
+     "robots": "noindex, follow",
      "robotsDansHead": true,
      "xRobots": null,
      "noindex": true,
      "h1": [
-      "Cette page n’existe pas"
+      "ALLOPNEUS"
      ],
-     "mots": 32,
-     "liens": 33,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 27595,
-     "ms": 100
+     "octets": 76661,
+     "ms": 52
     },
     "googlebot": {
      "statut": 200,
@@ -1839,11 +1839,11 @@
      "h1": [
       "ALLOPNEUS"
      ],
-     "mots": 992,
-     "liens": 58,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 93098,
-     "ms": 17
+     "octets": 76661,
+     "ms": 12
     },
     "inspection": {
      "statut": 200,
@@ -1866,14 +1866,14 @@
      "h1": [
       "ALLOPNEUS"
      ],
-     "mots": 992,
-     "liens": 58,
+     "mots": 772,
+     "liens": 46,
      "ldInvalides": 0,
-     "octets": 93098,
-     "ms": 19
+     "octets": 76661,
+     "ms": 11
     }
    },
-   "liensFiches": 2,
+   "liensFiches": 1,
    "liensFichesDistincts": 1
   },
   {
@@ -1897,8 +1897,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14685,
-     "ms": 39
+     "octets": 14734,
+     "ms": 17
     },
     "googlebot": {
      "statut": 404,
@@ -1917,8 +1917,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14685,
-     "ms": 33
+     "octets": 14734,
+     "ms": 16
     },
     "inspection": {
      "statut": 404,
@@ -1937,8 +1937,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14685,
-     "ms": 22
+     "octets": 14734,
+     "ms": 14
     }
    },
    "liensFiches": 0,
@@ -1967,8 +1967,8 @@
      "mots": 104,
      "liens": 35,
      "ldInvalides": 0,
-     "octets": 32324,
-     "ms": 26
+     "octets": 32475,
+     "ms": 19
     },
     "googlebot": {
      "statut": 200,
@@ -1989,8 +1989,8 @@
      "mots": 104,
      "liens": 35,
      "ldInvalides": 0,
-     "octets": 32324,
-     "ms": 27
+     "octets": 32475,
+     "ms": 15
     },
     "inspection": {
      "statut": 200,
@@ -2011,8 +2011,8 @@
      "mots": 104,
      "liens": 35,
      "ldInvalides": 0,
-     "octets": 32324,
-     "ms": 29
+     "octets": 32475,
+     "ms": 13
     }
    },
    "liensFiches": 2,
@@ -2039,8 +2039,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15300,
-     "ms": 22
+     "octets": 15336,
+     "ms": 14
     },
     "googlebot": {
      "statut": 404,
@@ -2059,8 +2059,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15300,
-     "ms": 19
+     "octets": 15336,
+     "ms": 13
     },
     "inspection": {
      "statut": 404,
@@ -2079,8 +2079,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 15300,
-     "ms": 33
+     "octets": 15336,
+     "ms": 13
     }
    },
    "liensFiches": 0,
@@ -2107,8 +2107,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14684,
-     "ms": 16
+     "octets": 14720,
+     "ms": 14
     },
     "googlebot": {
      "statut": 404,
@@ -2127,8 +2127,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14684,
-     "ms": 15
+     "octets": 14720,
+     "ms": 12
     },
     "inspection": {
      "statut": 404,
@@ -2147,8 +2147,8 @@
      "mots": 0,
      "liens": 0,
      "ldInvalides": 0,
-     "octets": 14684,
-     "ms": 20
+     "octets": 14720,
+     "ms": 11
     }
    },
    "liensFiches": 0,

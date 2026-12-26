@@ -83,7 +83,7 @@ marchands ne sont joignables depuis la machine d'essai.
 | Contrôler le plan de site et ses pages | `npm run plan -- controler --adresse=http://localhost:3000` | 2,4 s |
 | Mesurer les liens internes d'après la base | `npm run mesure:graphe` | 0,6 s |
 | Suivre tous les liens du site, page par page | `npm run mesure:explorer -- --base=http://localhost:3000` | 7,8 s |
-| Relever un échantillon de pages : statut, titre, consigne, canonique | `npm run mesure:relever -- --base=http://localhost:3000 --sortie=pages.json` | 2,1 s |
+| Relever un échantillon de pages : statut, titre, consigne, canonique, et si Googlebot reçoit la même page qu'un visiteur | `npm run mesure:relever -- --base=http://localhost:3000 --sortie=pages.json` | 2,1 s |
 | Refaire la matrice des champs avec la couverture de la base | `npm run mesure:champs -- --sortie=matrice.md` | 0,7 s |
 
 « L'échantillon autorisé » de Google passe par votre propre compte, en lecture seule : `npm run mesure:google --
