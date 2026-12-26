@@ -1,8 +1,8 @@
 # Ce qui est livré
 
-Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf trois petits correctifs publiés le 26 décembre 2026 avec votre
-accord : la fuite des liens privés (`a9d08a3`), la fermeture des anciens liens (`5de91d4`) et les erreurs des grandes villes
-(`0a3ea98`). Pour le reste, c'est vous qui
+Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf quatre petits correctifs publiés le 26 décembre 2026 avec votre
+accord : la fuite des liens privés (`a9d08a3`), la fermeture des anciens liens (`5de91d4`), les messages du
+formulaire (`dfdb6ee`) et les erreurs des grandes villes (`0a3ea98`). Pour le reste, c'est vous qui
 décidez, étape par étape.
 
 ## Quel document pour quelle question
