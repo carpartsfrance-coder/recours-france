@@ -48,7 +48,7 @@ export function MenuSite() {
       </button>
 
       <div id="rfh-menu-panneau" className="rfh-menu__panneau" hidden={!ouvert}>
-        <form action="/entreprises" className="rfh-recherche rfh-recherche--menu" role="search">
+        <form action="/entreprises" className="rfh-recherche rfh-recherche--menu" role="search" aria-label="Recherche rapide">
           <Loupe taille={17} />
           <input
             type="search"

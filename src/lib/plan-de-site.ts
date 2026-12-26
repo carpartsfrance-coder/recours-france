@@ -1,5 +1,10 @@
 /**
- * Découpage du plan de site.
+ * Le plan de site calculé à la demande, tel qu'il existait avant.
+ *
+ * Il ne sert plus que tant qu'aucun ensemble préparé n'est en ligne (voir
+ * `lib/publication/plan.ts`) : entre la mise en ligne du code et le premier
+ * calcul, et si l'on désactive le nouveau. Il n'annonce plus de date : la
+ * sienne changeait à chaque visite.
  *
  * Le protocole plafonne un fichier à 50 000 adresses, et les rangs vivent ici
  * plutôt que dans `app/sitemap.ts` parce que deux routes s'en servent — les
@@ -24,7 +29,8 @@
 
 import { prisma } from "@/lib/db";
 import { OU_BOUTIQUE_PLAN_DE_SITE, clausesPlanDeSite } from "@/lib/indexation";
-import { ADRESSE } from "./adresse";
+import { cheminDepartement, cheminSecteur, SECTEURS } from "@/lib/maillage";
+import { PAGES_FIXES } from "./publication/plan";
 
 export const PAR_FICHIER = 50_000;
 
@@ -34,10 +40,6 @@ export const DUREE_CACHE = 86_400;
 export const RANG_STATIQUES = 0;
 export const RANG_DEPARTEMENTS = 1;
 export const RANG_ENTREPRISES = 2;
-
-export function base(): string {
-  return ADRESSE;
-}
 
 type Fiche = { slug: string; majLe: Date };
 let memoire: { liste: Fiche[]; le: number } | null = null;
@@ -103,4 +105,28 @@ export async function nombreDeTranches(): Promise<number> {
     prisma.boutique.count({ where: OU_BOUTIQUE_PLAN_DE_SITE }),
   ]);
   return RANG_ENTREPRISES + fiches + Math.max(1, Math.ceil(nbBoutiques / PAR_FICHIER));
+}
+
+/** Les adresses d'une tranche, dans l'ordre où elles ont toujours été servies. */
+export async function adressesDeTranche(rangDemande: number): Promise<string[]> {
+  if (!Number.isInteger(rangDemande) || rangDemande < 0) return [];
+  if (rangDemande === RANG_STATIQUES) return [...PAGES_FIXES, ...SECTEURS.map((s) => cheminSecteur(s.code))];
+
+  // Les couples secteur × département sont lus, non recomptés : l'agrégation
+  // des treize millions de lignes prenait dix secondes, et Google abandonne un
+  // plan de site qui répond si lentement. Elle reste en secours, sur une base
+  // fraîchement installée.
+  if (rangDemande === RANG_DEPARTEMENTS) {
+    const compteurs = await prisma.compteurAnnuaire.findMany({ where: { departement: { not: "" } }, select: { secteur: true, departement: true } });
+    const couples = compteurs.length > 0
+      ? compteurs
+      : await prisma.entreprise.groupBy({ by: ["secteur", "departement"], where: { etatAdministratif: "ACTIVE", departement: { not: null } }, _count: { _all: true } });
+    return couples.flatMap((d) => (d.secteur && d.departement ? cheminDepartement(d.secteur, d.departement) ?? [] : []));
+  }
+
+  const tranches = await tranchesFiches();
+  const rang = rangDemande - RANG_ENTREPRISES;
+  if (rang < tranches) return (await fichesIndexables()).slice(rang * PAR_FICHIER, (rang + 1) * PAR_FICHIER).map((e) => `/entreprises/${e.slug}`);
+  const boutiques = await prisma.boutique.findMany({ where: OU_BOUTIQUE_PLAN_DE_SITE, select: { slug: true }, orderBy: { id: "asc" }, skip: (rang - tranches) * PAR_FICHIER, take: PAR_FICHIER });
+  return boutiques.map((x) => `/boutiques/${x.slug}`);
 }

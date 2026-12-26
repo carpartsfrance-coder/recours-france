@@ -1,0 +1,159 @@
+{
+ "base": "http://localhost:3310",
+ "faitLe": "2026-12-25T20:46:08.186Z",
+ "dureeS": 1099,
+ "parcours": "complet",
+ "pagesDecouvertes": 202529,
+ "pagesVisitees": 38751,
+ "fichesNonOuvertes": 0,
+ "statuts": {
+  "200": 38751
+ },
+ "parFamille": {
+  "accueil": {
+   "visitees": 1,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "annuaire": {
+   "visitees": 1214,
+   "noindex": 62,
+   "erreurs": 0
+  },
+  "autre": {
+   "visitees": 8,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "boutique": {
+   "visitees": 1952,
+   "noindex": 61,
+   "erreurs": 0
+  },
+  "entreprise": {
+   "visitees": 35564,
+   "noindex": 8073,
+   "erreurs": 0
+  },
+  "guide": {
+   "visitees": 11,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "recherche": {
+   "visitees": 1,
+   "noindex": 0,
+   "erreurs": 0
+  }
+ },
+ "liensCasses": [],
+ "canoniquesDifferentes": {
+  "nombre": 0,
+  "exemples": []
+ },
+ "entreprisesActives": {
+  "attendues": 110383,
+  "atteintes": 34892,
+  "nonAtteintes": 75491,
+  "part": 31.6,
+  "profondeur": {
+   "mediane": 3,
+   "p90": 4,
+   "p95": 4,
+   "max": 7
+  },
+  "liensEntrants": {
+   "mediane": 8,
+   "p10": 1,
+   "max": 52
+  },
+  "exemplesNonAtteintes": [
+   "/entreprises/centre-des-alpilles-498-000000003",
+   "/entreprises/passage-du-lac-419-000000004",
+   "/entreprises/chantiers-de-l-etoile-72-000000007",
+   "/entreprises/agence-du-moulin-755-000000008",
+   "/entreprises/groupe-de-la-place-893-000000009"
+  ]
+ },
+ "entreprisesEligibles": {
+  "attendues": 27491,
+  "atteintes": 27491,
+  "nonAtteintes": 0,
+  "part": 100,
+  "profondeur": {
+   "mediane": 3,
+   "p90": 4,
+   "p95": 4,
+   "max": 5
+  },
+  "liensEntrants": {
+   "mediane": 8,
+   "p10": 8,
+   "max": 52
+  },
+  "exemplesNonAtteintes": []
+ },
+ "boutiquesEligibles": {
+  "attendues": 1891,
+  "atteintes": 1891,
+  "nonAtteintes": 0,
+  "part": 100,
+  "profondeur": {
+   "mediane": 4,
+   "p90": 4,
+   "p95": 4,
+   "max": 5
+  },
+  "liensEntrants": {
+   "mediane": 29,
+   "p10": 9,
+   "max": 105
+  },
+  "exemplesNonAtteintes": []
+ },
+ "listes": {
+  "ouvertes": 1045,
+  "aPlusieursPages": 103,
+  "plusLongue": 13,
+  "avecDefaut": 0,
+  "exemples": []
+ },
+ "horsBornes": {
+  "listesEssayees": 369,
+  "adressesEssayees": 1476,
+  "statuts": {
+   "404": 1476
+  },
+  "rendues": []
+ },
+ "adressesAParametres": {
+  "motif": 88743,
+  "page": 151
+ },
+ "parSecteur": {
+  "automobile": "4884/13726",
+  "banque-assurance": "1187/4146",
+  "vente-distance": "2413/6553",
+  "numerique": "1976/6616",
+  "autre": "4342/20426",
+  "commerce-detail": "3573/9650",
+  "reparation": "904/3075",
+  "sante-bienetre": "1797/6220",
+  "travaux": "4388/11449",
+  "immobilier": "1505/5323",
+  "energie": "755/798",
+  "formation": "1519/5465",
+  "restauration": "2878/9715",
+  "logistique": "913/3042",
+  "voyage": "907/3040",
+  "telecom": "951/1139"
+ },
+ "planDeSite": {
+  "adresses": 30405,
+  "doublons": 0,
+  "atteintesParLiens": 30405,
+  "horsParcours": [],
+  "noindexDansLePlan": 0
+ },
+ "vocabulaire": "Parcours complet : une fiche non atteinte est orpheline."
+}

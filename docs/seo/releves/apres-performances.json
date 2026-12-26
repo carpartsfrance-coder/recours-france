@@ -1,0 +1,102 @@
+{
+ "base": "http://localhost:3310",
+ "faitLe": "2026-12-26T10:01:35.999Z",
+ "parModele": [
+  {
+   "modele": "accueil",
+   "1re demande (médiane ms)": 154,
+   "1re demande (P95 ms)": 154,
+   "suivantes (médiane ms)": 25,
+   "SQL 1re demande": 24,
+   "SQL suivantes": 12.5,
+   "20 à la fois (médiane ms)": 215,
+   "20 à la fois (P95 ms)": 347,
+   "poids HTML (Ko)": 64,
+   "erreurs": {}
+  },
+  {
+   "modele": "société avec des comptes",
+   "1re demande (médiane ms)": 31,
+   "1re demande (P95 ms)": 52,
+   "suivantes (médiane ms)": 7,
+   "SQL 1re demande": 4,
+   "SQL suivantes": 0,
+   "20 à la fois (médiane ms)": 60,
+   "20 à la fois (P95 ms)": 104,
+   "poids HTML (Ko)": 81,
+   "erreurs": {}
+  },
+  {
+   "modele": "société sans donnée",
+   "1re demande (médiane ms)": 33,
+   "1re demande (P95 ms)": 47,
+   "suivantes (médiane ms)": 6,
+   "SQL 1re demande": 12.2,
+   "SQL suivantes": 0,
+   "20 à la fois (médiane ms)": 58,
+   "20 à la fois (P95 ms)": 101,
+   "poids HTML (Ko)": 73,
+   "erreurs": {}
+  },
+  {
+   "modele": "boutique",
+   "1re demande (médiane ms)": 28,
+   "1re demande (P95 ms)": 43,
+   "suivantes (médiane ms)": 7,
+   "SQL 1re demande": 7.2,
+   "SQL suivantes": 0,
+   "20 à la fois (médiane ms)": 45,
+   "20 à la fois (P95 ms)": 121,
+   "poids HTML (Ko)": 77,
+   "erreurs": {}
+  },
+  {
+   "modele": "secteur",
+   "1re demande (médiane ms)": 15,
+   "1re demande (P95 ms)": 24,
+   "suivantes (médiane ms)": 13,
+   "SQL 1re demande": 10.8,
+   "SQL suivantes": 7.3,
+   "20 à la fois (médiane ms)": 187,
+   "20 à la fois (P95 ms)": 258,
+   "poids HTML (Ko)": 46,
+   "erreurs": {}
+  },
+  {
+   "modele": "commune",
+   "1re demande (médiane ms)": 18,
+   "1re demande (P95 ms)": 26,
+   "suivantes (médiane ms)": 19,
+   "SQL 1re demande": 9,
+   "SQL suivantes": 7.5,
+   "20 à la fois (médiane ms)": 249,
+   "20 à la fois (P95 ms)": 372,
+   "poids HTML (Ko)": 92,
+   "erreurs": {}
+  },
+  {
+   "modele": "liste des boutiques",
+   "1re demande (médiane ms)": 21,
+   "1re demande (P95 ms)": 21,
+   "suivantes (médiane ms)": 11,
+   "SQL 1re demande": 3,
+   "SQL suivantes": 3,
+   "20 à la fois (médiane ms)": 143,
+   "20 à la fois (P95 ms)": 245,
+   "poids HTML (Ko)": 39,
+   "erreurs": {}
+  },
+  {
+   "modele": "recherche",
+   "1re demande (médiane ms)": 24,
+   "1re demande (P95 ms)": 39,
+   "suivantes (médiane ms)": 26,
+   "SQL 1re demande": 5.7,
+   "SQL suivantes": 4.3,
+   "20 à la fois (médiane ms)": 298,
+   "20 à la fois (P95 ms)": 390,
+   "poids HTML (Ko)": 90,
+   "erreurs": {}
+  }
+ ]
+}

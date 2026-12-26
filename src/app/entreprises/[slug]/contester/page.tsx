@@ -3,16 +3,17 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
-import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { contesterSignalement } from "../actions";
 import { formatSiren } from "@/lib/format";
 import { DELAI_REPONSE_JOURS } from "@/lib/contestations";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Contester un signalement — ${entreprise.denomination}` : "Contester un signalement",
     robots: { index: false, follow: true },
@@ -28,7 +29,7 @@ export default async function Contester({
 }) {
   const { slug } = await params;
   const { reference } = await searchParams;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   return (
@@ -44,7 +45,7 @@ export default async function Contester({
           <div className="rf-min0">
             <h1 className="rf-h1 rf-h1--moyen">Contester un signalement</h1>
             <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 680 }}>
-              Fiche concernée : <strong>{entreprise.denomination}</strong>, SIREN {formatSiren(entreprise.siren)}.
+              Fiche concernée : <strong>{entreprise.denomination}</strong>, {typo(`SIREN ${formatSiren(entreprise.siren)}`)}.
               Cette démarche est gratuite et ouverte à toute personne habilitée à représenter l’entreprise.
             </p>
 

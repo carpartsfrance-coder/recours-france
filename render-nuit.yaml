@@ -1,0 +1,54 @@
+# La tâche de nuit, seule. Créée dans Render AVANT de remplacer l'ancien site : au
+# premier passage, le 26 décembre 2026, elle a posé les nouvelles tables et préparé les
+# fiches. Depuis, elle tient tout à jour chaque nuit.
+#
+# Ce fichier ne décrit pas le site, et ne le modifie donc pas. Les accès sont repris
+# du site par Render : personne ne les recopie, et ils ne figurent nulle part ici.
+services:
+  - type: cron
+    name: recours-compteurs
+    runtime: node
+    plan: starter
+    region: frankfurt
+    # Même branche que le site, et reconstruite en même temps que lui : la page et le
+    # plan de site doivent suivre la même règle.
+    branch: main
+    autoDeployTrigger: commit
+    schedule: "15 3 * * *"
+    # Prisma et tsx sont des outils de développement : on les demande toujours.
+    buildCommand: npm ci --include=dev && npx prisma generate
+    startCommand: bash scripts/preparer-base.sh && npm run nuit
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Sans cet accord explicite, aucune tâche n'écrit dans une base distante.
+      - key: COLLECTE_ECRITURE
+        value: "oui"
+      # Les mêmes valeurs que le site. Après un changement là-bas, vérifiez-les ici.
+      - key: REGLE_INDEXATION
+        fromService: { type: web, name: recours-france, envVarKey: REGLE_INDEXATION }
+      - key: OUVERTURE_FICHES
+        fromService: { type: web, name: recours-france, envVarKey: OUVERTURE_FICHES }
+      # Pour effacer de la mémoire du site les pages que la nuit vient de changer.
+      - key: SECRET_INTERNE
+        fromService: { type: web, name: recours-france, envVarKey: SECRET_INTERNE }
+      - key: DATABASE_URL
+        fromService: { type: web, name: recours-france, envVarKey: DATABASE_URL }
+      - key: APP_URL
+        fromService: { type: web, name: recours-france, envVarKey: APP_URL }
+      # Une nuit en échec prévient par courriel, dans la boîte qui reçoit déjà les
+      # messages du formulaire : celle-là est lue.
+      - key: ALERTE_EMAIL
+        fromService: { type: web, name: recours-france, envVarKey: CONTACT_EMAIL }
+      - key: MAIL_ENABLED
+        fromService: { type: web, name: recours-france, envVarKey: MAIL_ENABLED }
+      - key: MAIL_FROM
+        fromService: { type: web, name: recours-france, envVarKey: MAIL_FROM }
+      - key: SMTP_HOST
+        fromService: { type: web, name: recours-france, envVarKey: SMTP_HOST }
+      - key: SMTP_PORT
+        fromService: { type: web, name: recours-france, envVarKey: SMTP_PORT }
+      - key: SMTP_USER
+        fromService: { type: web, name: recours-france, envVarKey: SMTP_USER }
+      - key: SMTP_PASSWORD
+        fromService: { type: web, name: recours-france, envVarKey: SMTP_PASSWORD }

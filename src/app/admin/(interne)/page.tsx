@@ -9,6 +9,7 @@ import {
   classeBadgeVerification,
   LIBELLES_VERIFICATION_COURTS,
 } from "@/lib/format";
+import { questionsAVoir } from "@/lib/faits/decisions";
 import { etatDesTaches } from "@/lib/taches";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,8 @@ export default async function TableauDeBord() {
     resolus,
     derniers,
     parCategorie,
+    verifications,
+    retenues,
   ] = await Promise.all([
     // Estimation plutôt que comptage exact : voir nombreApprocheDeFiches
     // dans lib/stats.ts. Neuf secondes gagnées à chaque ouverture du tableau
@@ -39,7 +42,7 @@ export default async function TableauDeBord() {
     }),
     prisma.justificatif.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.avis.count({ where: { moderation: "EN_ATTENTE" } }),
-    prisma.correction.count({ where: { etat: "EN_ATTENTE" } }),
+    Promise.all([prisma.correction.count({ where: { etat: "EN_ATTENTE" } }), prisma.correctionBoutique.count({ where: { etat: "EN_ATTENTE" } })]).then(([a, b]) => a + b),
     prisma.revendication.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.signalement.count({ where: { moderation: "PUBLIE", resolutionConfirmee: true } }),
     prisma.signalement.findMany({
@@ -52,6 +55,8 @@ export default async function TableauDeBord() {
       where: { moderation: "PUBLIE", creeLe: { gte: depuis } },
       _count: true,
     }),
+    prisma.verification.count({ where: questionsAVoir() }),
+    prisma.publication.count({ where: { etat: "BLOQUEE" } }),
   ]);
 
   // Un ordonnanceur arrêté ne se voit nulle part ailleurs : le site continue
@@ -64,6 +69,7 @@ export default async function TableauDeBord() {
     { libelle: "Avis à modérer", valeur: avisEnAttente, href: "/admin/avis", delai: "3 jours ouvrés" },
     { libelle: "Erreurs signalées", valeur: corrections, href: "/admin/corrections", delai: "15 jours" },
     { libelle: "Revendications", valeur: revendications, href: "/admin/revendications", delai: "15 jours ouvrés" },
+    { libelle: "Vérifications de données", valeur: verifications, href: "/admin/verifications", delai: null },
   ];
 
   return (
@@ -101,6 +107,12 @@ export default async function TableauDeBord() {
         </div>
       ) : null}
 
+      {retenues ? (
+        <p className="rf-encart rf-encart--alerte rf-mt-24">
+          Trop de fiches allaient sortir de Google d’un coup : la mise en ligne attend votre accord. <Link href="/admin/donnees">Voir la publication</Link>
+        </p>
+      ) : null}
+
       <div className="rf-grille rf-grille--260 rf-mt-24">
         {files.map((f) => (
           <Link
@@ -116,7 +128,7 @@ export default async function TableauDeBord() {
               {f.valeur}
             </div>
             <div style={{ fontSize: 14, fontWeight: 600, marginTop: 10 }}>{f.libelle}</div>
-            <div className="rf-micro rf-mt-4">Délai annoncé : {f.delai}</div>
+            <div className="rf-micro rf-mt-4">{f.delai ? `Délai annoncé : ${f.delai}` : "Aucun délai public"}</div>
           </Link>
         ))}
       </div>
@@ -152,7 +164,7 @@ export default async function TableauDeBord() {
               Tout voir
             </Link>
           </div>
-          <div className="rf-tableau__defilement">
+          <div className="rf-tableau__defilement" tabIndex={0}>
             <table className="rf-tableau">
               <thead>
                 <tr>

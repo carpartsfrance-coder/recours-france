@@ -6,8 +6,20 @@ en retour les démarches à effectuer **dans le bon ordre**, la liste des preuve
 à conserver et le médiateur compétent lorsqu'il est identifié.
 
 Les fiches d'entreprise sont constituées à partir des registres publics
-(Sirene, RNE/INPI, BODACC, annuaire des médiateurs) et croisées avec les
-signalements déposés.
+(Sirene, INPI, BODACC, comptes publiés, médiateurs référencés, RGE, RappelConso)
+et de ce que chaque professionnel écrit sur son propre site : service client,
+conditions de vente, vendeur réel. Elles sont croisées avec les signalements
+déposés.
+
+**Pour aller plus loin** : [ce qui est livré](docs/seo/LIVRAISON.md) ·
+[mise en service](docs/seo/MISE-EN-SERVICE.md) ·
+[commandes et durées](docs/seo/COMMANDES.md) ·
+[charge et coûts](docs/seo/CHARGE.md) ·
+[essais](docs/seo/ESSAIS.md) ·
+[champs et sources](docs/seo/MATRICE-CHAMPS.md) ·
+[mesure de l'effet](docs/seo/PROTOCOLE.md) ·
+[diagnostic de départ](docs/seo/DIAGNOSTIC.md) ·
+[journal](docs/seo/JOURNAL.md).
 
 ---
 
@@ -31,7 +43,7 @@ consommateur**.
 Prérequis : Node 22+, PostgreSQL 14+.
 
 ```bash
-npm install
+npm ci                        # pas « npm install », qui modifie package-lock.json
 cp .env.example .env          # renseigner DATABASE_URL et APP_SECRET
 createdb recours_france
 npm run db:push
@@ -55,34 +67,45 @@ Retirer les données de démonstration : `npx tsx prisma/seed.ts --purge-demo`.
 | `npm run typecheck` | vérification TypeScript |
 | `npm run db:push` / `db:migrate` | schéma Prisma |
 | `npm run seed` | amorçage |
-| `npm run sync` | synchronisation quotidienne des sources publiques |
-| `npm run scores` | recalcul quotidien des indices + purge de l'historique à 5 ans |
+| `npm test` | tous les essais, chacun sur sa propre base locale |
+| `npm run demo` | démonstration de bout en bout, sur des sociétés fictives |
+| `npm run nuit` | la tâche de nuit : sources choisies, robot, fiches, annuaire, plan de site, mesure (`-- liste` les énumère) |
+| `npm run collecte:importer -- liste` | les sources, et comment en importer une (`--simulation` lit tout sans rien garder) |
+| `npm run publication -- etat` | fiches proposées à Google, publications en attente ; `simuler`, `expliquer`, `annuler`… |
+| `npm run plan -- etat` | plan de site : `preparer`, `controler`, `restaurer` |
+| `npm run robot -- <domaine> --simulation` | visite le site d'un professionnel et montre ce qui serait retenu |
 | `npm run purge` | purge des données arrivées au terme de leur conservation (simulation ; `-- --appliquer` pour agir) |
 | `npm run relances` | rappels d'échéance aux consommateurs (simulation ; `-- --appliquer` pour envoyer) |
 | `npm run contestations` | applique la règle du silence sur les contestations échues (simulation ; `-- --appliquer` pour agir) |
+| `bash scripts/sur-production.sh <commande>` | lance une commande sur la vraie base, en lecture seule sauf accord écrit « oui » |
 
-`npm run sync -- --siren=424059822` cible une entreprise ; `--limite=200` traite
-les fiches les plus anciennes en priorité.
+Toutes les commandes, avec leur durée mesurée : [COMMANDES.md](docs/seo/COMMANDES.md).
+`npm run sync -- --siren=424059822` relit une seule entreprise auprès des
+interfaces publiques.
 
 ## Tâches planifiées
 
-Cinq tâches doivent tourner une fois par jour. Elles ne sont pas optionnelles :
+Quatre tâches doivent tourner une fois par jour. Elles ne sont pas optionnelles :
 la plateforme affiche pour chaque donnée sa date de dernière vérification, et
-cette date ne veut plus rien dire si la synchronisation s'arrête.
+cette date ne veut plus rien dire si la collecte s'arrête.
 
 ```cron
-15 3 * * *  cd /chemin/vers/recours-france && npm run sync
-30 4 * * *  cd /chemin/vers/recours-france && npm run scores
+15 3 * * *  cd /chemin/vers/recours-france && npm run nuit
+30 7 * * *  cd /chemin/vers/recours-france && npm run relances -- --appliquer
+45 7 * * *  cd /chemin/vers/recours-france && npm run contestations -- --appliquer
 45 4 * * *  cd /chemin/vers/recours-france && npm run purge -- --appliquer
-00 9 * * *  cd /chemin/vers/recours-france && npm run relances -- --appliquer
-15 5 * * *  cd /chemin/vers/recours-france && npm run contestations -- --appliquer
 ```
+
+`render.yaml` décrit les trois premières. La dernière supprime des données : elle
+y est écrite en commentaire, à activer après une simulation (`npm run purge`).
+Chacune a besoin de `APP_URL` et de `DATABASE_URL` ; une base distante demande en
+plus `COLLECTE_ECRITURE=oui` pour la tâche de nuit.
+
+Sans réglage, la nuit ne va rien chercher dehors : `COLLECTE_AUTO` choisit les
+sources, `ROBOT_ACTIF=oui` ouvre les visites de sites.
 
 Les rappels partent en milieu de matinée : ils appellent une action du
 consommateur le jour même.
-
-Sur un hébergeur sans cron système (Vercel et assimilés), déclarer trois tâches
-planifiées équivalentes dans la configuration de la plateforme.
 
 ### Savoir qu'elles se sont arrêtées
 
@@ -114,7 +137,13 @@ src/
 │   └── globals.css                        système de design complet
 ├── components/                            chrome, accordéon, formulaires, blocs de fiche
 └── lib/
-    ├── sources/                           connecteurs des registres publics
+    ├── connecteurs/, collecte/            une source = un connecteur ; lots, reprises, contrôles, annulation
+    ├── robot/                             visite des sites : réseau protégé, lecture, preuves
+    ├── faits/                             faits datés et sourcés, retraits, corrections humaines
+    ├── analyse/, parcours/                comptes expliqués, procédures, démarches par secteur
+    ├── publication/                       règle d'indexation, versions des fiches, annuaire, plan de site, cache
+    ├── mesure/                            essai A/B/C/D, relevés Google, comptages anonymes
+    ├── sources/                           lecture d'une seule société par les interfaces publiques
     ├── referentiels/                      NAF, catégories juridiques, départements
     ├── scoring.ts, stats.ts               indices et agrégats
     ├── demarches.ts                       guide des démarches et modèle de relance
@@ -128,20 +157,27 @@ reproduit en CSS natif (`globals.css`), sans arrondi, sans ombre, sans dégradé
 
 ## Sources de données
 
-| Source | Usage | Clé | Fréquence |
+| Source | Ce qu'elle apporte | Accès | Rythme |
 | --- | --- | --- | --- |
-| API Recherche d'entreprises (DINUM/Insee) | identité, activité, siège, effectifs, dirigeants, comptes agrégés | non | quotidienne |
-| API Sirene 3.11 (Insee) | liste complète des établissements, état administratif | `SIRENE_API_KEY` | quotidienne |
-| API RNE (INPI) | capital, dirigeants, greffe, actes déposés | `INPI_USERNAME` / `INPI_PASSWORD` | quotidienne |
-| BODACC (DILA) | dépôts de comptes, modifications, procédures collectives | non | quotidienne |
-| Annuaire des médiateurs (CECMC) | médiateur compétent | non | mensuelle |
-| Site officiel de l'entreprise | URL, email et téléphone du SAV, CGV, contact, mention de médiation | non | à la synchronisation |
+| Fichiers Sirene complets (Insee) | identité, état, établissements, anciens noms, nouveaux codes d'activité | libre | mensuel |
+| Sirene au jour le jour (Insee) | les changements de la veille | clé gratuite `SIRENE_API_KEY` | quotidien |
+| BODACC (DILA) | procédures collectives, cessions, dépôts de comptes | libre | quotidien |
+| Comptes publiés (INPI, Banque de France) | chiffre d'affaires, résultat, comparaison au secteur | libre | mensuel |
+| Registre national (INPI) | capital, sites déclarés, comptes simplifiés | compte gratuit `INPI_USERNAME`, `INPI_PASSWORD` | quotidien |
+| Médiateurs référencés (CECMC) | le médiateur compétent | libre | mensuel |
+| RGE (ADEME) | qualifications des artisans | libre | hebdomadaire |
+| RappelConso | produits rappelés | libre | quotidien |
+| Sites des professionnels | service client, conditions de vente, vendeur réel, médiateur annoncé | robot qui dit son nom et respecte `robots.txt` | avant 120 jours |
 
-Sans clé Sirene ni identifiants INPI, la plateforme fonctionne : ces
-connecteurs se désactivent proprement et la fiche s'appuie sur les sources
-ouvertes. Chaque donnée est stockée avec **sa source et sa date de vérification**
-(table `DonneeSource`), affichées sur la fiche et exposées par l'API publique
-`/api/entreprises/{siren}`.
+Chaque champ, sa source et sa place à l'écran : [MATRICE-CHAMPS.md](docs/seo/MATRICE-CHAMPS.md).
+
+Sans clé ni identifiant, la plateforme fonctionne avec les sources libres.
+Chaque fait est gardé avec **sa source, sa preuve et sa date de lecture**,
+affichées sur la fiche. Un import refusé laisse l'état précédent en ligne.
+
+Une fiche n'entre sur Google que par une publication, que l'on peut annuler. Avec
+`REGLE_INDEXATION=services`, il faut aussi qu'elle rende un service concret. Voir
+`src/lib/publication/decider.ts`.
 
 ## Règles métier codées
 
@@ -166,8 +202,7 @@ publiées à l'utilisateur sur `/methodologie` — elles sont opposables.
 
 ## Données personnelles et sécurité
 
-- Les justificatifs sont écrits dans `storage/justificatifs/` (hors du
-  répertoire public, permissions `0600`), jamais servis publiquement, lisibles
+- Les justificatifs sont gardés dans la base, jamais servis publiquement, lisibles
   uniquement via `/api/justificatifs/[id]` par un administrateur authentifié, et
   chaque consultation est tracée.
 - L'adresse IP n'est jamais stockée en clair : seule une empreinte salée l'est.
@@ -194,7 +229,8 @@ développement avec des adresses réelles.
 - [ ] Compléter les mentions légales (éditeur, SIREN, directeur de publication, hébergeur).
 - [ ] Générer un `APP_SECRET` propre (`openssl rand -hex 32`).
 - [ ] Configurer SMTP et passer `MAIL_ENABLED=true`.
-- [ ] Planifier `npm run sync`, `npm run scores`, `npm run purge -- --appliquer`, `npm run relances -- --appliquer` et `npm run contestations -- --appliquer` une fois par jour (voir « Tâches planifiées »).
+- [ ] Planifier les quatre tâches quotidiennes (voir « Tâches planifiées »).
+- [ ] Suivre [MISE-EN-SERVICE.md](docs/seo/MISE-EN-SERVICE.md) : préparation, réglages, contrôles, retours en arrière.
 - [ ] Renseigner `ALERTE_EMAIL` et brancher une supervision externe sur `/api/sante`.
 - [ ] Faire réaliser l'audit d'accessibilité RGAA et mettre à jour `/accessibilite`.
 

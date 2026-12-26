@@ -1,0 +1,91 @@
+{
+ "base": "http://localhost:3300",
+ "faitLe": "2026-12-26T10:52:02.863Z",
+ "situations": [
+  {
+   "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+   "demandes": 2000,
+   "par seconde": 47,
+   "médiane (ms)": 82,
+   "P95 (ms)": 106,
+   "P99 (ms)": 120,
+   "au pire (ms)": 365,
+   "calcul par page (ms)": 38.2,
+   "mémoire (Mo)": "140 → 291 (pointe 298)",
+   "disque ajouté (Mo)": 458,
+   "statuts": {
+    "200": 2000
+   }
+  },
+  {
+   "situation": "les 500 dernières, une seconde fois",
+   "demandes": 500,
+   "par seconde": 242,
+   "médiane (ms)": 14,
+   "P95 (ms)": 28,
+   "P99 (ms)": 38,
+   "au pire (ms)": 44,
+   "calcul par page (ms)": 6,
+   "mémoire (Mo)": "291 → 338 (pointe 338)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 500
+   }
+  },
+  {
+   "situation": "foule de 100 visiteurs pendant 10 s",
+   "demandes": 1676,
+   "par seconde": 148,
+   "médiane (ms)": 291,
+   "P95 (ms)": 1265,
+   "P99 (ms)": 3042,
+   "au pire (ms)": 3236,
+   "calcul par page (ms)": 11.2,
+   "mémoire (Mo)": "338 → 368 (pointe 388)",
+   "disque ajouté (Mo)": 0,
+   "sonde de l’hébergeur": {
+    "au pire (ms)": 259,
+    "lues": 11,
+    "échecs": 0
+   },
+   "statuts": {
+    "200": 1676
+   }
+  },
+  {
+   "situation": "adresses inventées (10 à la fois)",
+   "demandes": 1000,
+   "par seconde": 5,
+   "médiane (ms)": 1846,
+   "P95 (ms)": 1910,
+   "P99 (ms)": 1921,
+   "au pire (ms)": 1927,
+   "calcul par page (ms)": 19.6,
+   "mémoire (Mo)": "368 → 371 (pointe 406)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "500": 1000
+   }
+  },
+  {
+   "situation": "foule de 600 visiteurs pendant 10 s",
+   "demandes": 2129,
+   "par seconde": 161,
+   "médiane (ms)": 1440,
+   "P95 (ms)": 10866,
+   "P99 (ms)": 11391,
+   "au pire (ms)": 13201,
+   "calcul par page (ms)": 10.8,
+   "mémoire (Mo)": "371 → 489 (pointe 576)",
+   "disque ajouté (Mo)": 0,
+   "sonde de l’hébergeur": {
+    "au pire (ms)": 10430,
+    "lues": 13,
+    "échecs": 6
+   },
+   "statuts": {
+    "200": 2129
+   }
+  }
+ ]
+}

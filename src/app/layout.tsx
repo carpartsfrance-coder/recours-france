@@ -25,7 +25,8 @@ export const metadata: Metadata = {
   description:
     "Plateforme privée indépendante de signalement des litiges de consommation. Fiches d'entreprises constituées à partir des registres publics (Sirene, RNE/INPI, BODACC).",
   applicationName: "Recours France",
-  robots: { index: true, follow: true },
+  // Aucune consigne ici : « index, follow » est la règle par défaut, et l'écrire
+  // pour toutes les pages faisait dire deux choses contraires à une page 404.
   /**
    * iOS transforme d'autorité en liens ce qu'il prend pour un numéro de
    * téléphone ou une adresse postale. Sur une fiche d'entreprise, « 432 892

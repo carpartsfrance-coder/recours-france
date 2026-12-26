@@ -15,18 +15,30 @@ import { inflateSync } from "node:zlib";
 /** En dessous, ce qu'on a extrait n'est pas du texte exploitable. */
 const LONGUEUR_MINIMALE = 40;
 
+/**
+ * Une page de facture pèse quelques dizaines de kilooctets une fois ouverte.
+ * Un document piégé, lui, en déplie des centaines de mégaoctets et arrêterait
+ * le serveur : on s'arrête bien avant.
+ */
+const FLUX_MAX = 4_000_000;
+const TOTAL_MAX = 16_000_000;
+
 export function extraireTextePdf(octets: Buffer): string | null {
   const morceaux: string[] = [];
+  let total = 0;
 
   for (const flux of fluxDuDocument(octets)) {
     if (flux === null) continue;
     let contenu = flux;
     try {
-      contenu = inflateSync(flux);
-    } catch {
+      contenu = inflateSync(flux, { maxOutputLength: FLUX_MAX });
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE") continue;
       // Flux non compressé, ou compression non gérée : on tente tel quel.
     }
-    morceaux.push(texteDuContenu(contenu.toString("latin1")));
+    total += contenu.length;
+    if (total > TOTAL_MAX) break;
+    morceaux.push(texteDuContenu(contenu.subarray(0, FLUX_MAX).toString("latin1")));
   }
 
   const texte = morceaux.join(" ").replace(/\s+/g, " ").trim();
@@ -81,7 +93,7 @@ function* fluxDuDocument(octets: Buffer): Generator<Buffer | null> {
 /** Récupère les chaînes des opérateurs de dessin de texte : Tj, TJ, ' et ". */
 function texteDuContenu(contenu: string): string {
   const sortie: string[] = [];
-  const operateurs = /\((?:\\.|[^\\()])*\)\s*(?:Tj|TJ|'|")|\[(?:[^\][]|\\.)*\]\s*TJ/g;
+  const operateurs = /\((?:\\.|[^\\()])*\)\s*(?:Tj|TJ|'|")|\[(?:[^\][\\]|\\.)*\]\s*TJ/g;
 
   for (const bloc of contenu.match(operateurs) ?? []) {
     for (const chaine of bloc.match(/\((?:\\.|[^\\()])*\)/g) ?? []) {

@@ -1,0 +1,158 @@
+{
+ "base": "http://localhost:3301",
+ "faitLe": "2026-12-25T17:06:12.191Z",
+ "dureeS": 103,
+ "parcours": "complet",
+ "pagesDecouvertes": 16777,
+ "pagesVisitees": 3584,
+ "fichesNonOuvertes": 0,
+ "statuts": {
+  "200": 3584
+ },
+ "parFamille": {
+  "accueil": {
+   "visitees": 1,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "annuaire": {
+   "visitees": 930,
+   "noindex": 518,
+   "erreurs": 0
+  },
+  "autre": {
+   "visitees": 8,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "boutique": {
+   "visitees": 40,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "entreprise": {
+   "visitees": 2582,
+   "noindex": 2478,
+   "erreurs": 0
+  },
+  "guide": {
+   "visitees": 11,
+   "noindex": 0,
+   "erreurs": 0
+  },
+  "recherche": {
+   "visitees": 12,
+   "noindex": 0,
+   "erreurs": 0
+  }
+ },
+ "liensCasses": [],
+ "canoniquesDifferentes": {
+  "nombre": 0,
+  "exemples": []
+ },
+ "entreprisesActives": {
+  "attendues": 6841,
+  "atteintes": 2581,
+  "nonAtteintes": 4260,
+  "part": 37.7,
+  "profondeur": {
+   "mediane": 4,
+   "p90": 4,
+   "p95": 4,
+   "max": 5
+  },
+  "liensEntrants": {
+   "mediane": 7,
+   "p10": 1,
+   "max": 555
+  },
+  "exemplesNonAtteintes": [
+   "/entreprises/cabinet-de-l-olivier-000000001",
+   "/entreprises/etablissements-des-halles-000000002",
+   "/entreprises/centre-des-alpilles-498-000000003",
+   "/entreprises/passage-du-lac-419-000000004",
+   "/entreprises/etablissements-du-phare-000000005"
+  ]
+ },
+ "entreprisesEligibles": {
+  "attendues": 285,
+  "atteintes": 104,
+  "nonAtteintes": 181,
+  "part": 36.5,
+  "profondeur": {
+   "mediane": 4,
+   "p90": 4,
+   "p95": 5,
+   "max": 5
+  },
+  "liensEntrants": {
+   "mediane": 7,
+   "p10": 2,
+   "max": 555
+  },
+  "exemplesNonAtteintes": [
+   "/entreprises/agence-du-chateau-219-000000338",
+   "/entreprises/centre-du-canal-000000392",
+   "/entreprises/centre-du-lac-429-000000944",
+   "/entreprises/maison-des-halles-245-000001013",
+   "/entreprises/passage-des-halles-239-000001511"
+  ]
+ },
+ "boutiquesEligibles": {
+  "attendues": 194,
+  "atteintes": 40,
+  "nonAtteintes": 154,
+  "part": 20.6,
+  "profondeur": {
+   "mediane": 2,
+   "p90": 2,
+   "p95": 2,
+   "max": 2
+  },
+  "liensEntrants": {
+   "mediane": 1,
+   "p10": 1,
+   "max": 1
+  },
+  "exemplesNonAtteintes": [
+   "/boutiques/allopneus-com",
+   "/boutiques/boutique-000005301-example",
+   "/boutiques/boutique-000006496-example",
+   "/boutiques/boutique-000005879-example",
+   "/boutiques/boutique-000006628-example"
+  ]
+ },
+ "parSecteur": {
+  "automobile": "553/4808",
+  "banque-assurance": "88/88",
+  "vente-distance": "125/125",
+  "numerique": "126/126",
+  "autre": "460/464",
+  "commerce-detail": "198/199",
+  "reparation": "71/71",
+  "sante-bienetre": "139/139",
+  "travaux": "210/210",
+  "immobilier": "114/114",
+  "energie": "18/18",
+  "formation": "115/115",
+  "restauration": "209/209",
+  "logistique": "62/62",
+  "voyage": "70/70",
+  "telecom": "23/23"
+ },
+ "planDeSite": {
+  "adresses": 911,
+  "doublons": 0,
+  "atteintesParLiens": 577,
+  "horsParcours": [
+   "/entreprises/espace-de-l-olivier-000002820",
+   "/entreprises/atelier-des-alpilles-000003405",
+   "/entreprises/atelier-du-phare-000003543",
+   "/entreprises/cabinet-des-vignes-491-000001589",
+   "/entreprises/etablissements-des-vignes-159-000003139"
+  ],
+  "noindexDansLePlan": 0
+ },
+ "vocabulaire": "Parcours complet : une fiche non atteinte est orpheline."
+}

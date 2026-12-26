@@ -15,10 +15,10 @@ export default async function Journal() {
       <h1 className="rf-h1 rf-h1--petit">Journal d’audit</h1>
       <p className="rf-texte rf-mt-8" style={{ maxWidth: 820 }}>
         Toute décision de modération est tracée : validation ou refus d’un justificatif, publication ou retrait
-        d’un signalement, déclassement, traitement d’une demande. Le journal est conservé cinq ans.
+        d’un signalement, déclassement, correction ou retrait d’une fiche, traitement d’une demande. Le journal est conservé cinq ans.
       </p>
 
-      <div className="rf-carte rf-mt-20 rf-tableau__defilement">
+      <div className="rf-carte rf-mt-20 rf-tableau__defilement" tabIndex={0}>
         <table className="rf-tableau">
           <thead>
             <tr>
@@ -39,7 +39,7 @@ export default async function Journal() {
                 </td>
                 <td>
                   {a.cible}
-                  {a.cibleId ? <span className="rf-micro"> · {a.cibleId.slice(0, 8)}</span> : null}
+                  {a.cibleId ? <span className="rf-micro"> · {a.cibleId.length > 24 || !/[.\d]/.test(a.cibleId) ? a.cibleId.slice(0, 8) : a.cibleId}</span> : null}
                 </td>
                 <td className="rf-legende">{a.detail ?? "—"}</td>
               </tr>

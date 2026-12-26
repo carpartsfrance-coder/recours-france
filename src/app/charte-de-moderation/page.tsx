@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Charte de modération",
   description:
     "Règles de publication et de retrait des avis et signalements sur Recours France : critères, délais et voies de contestation.",
+  alternates: { canonical: "/charte-de-moderation" },
 };
 
 export default function CharteModeration() {
@@ -164,9 +165,8 @@ export default function CharteModeration() {
           contenu: (
             <p>
               Aucune position dans l’annuaire, aucune note, aucun retrait et aucun classement ne sont
-              commercialisés. Les indices sont recalculés quotidiennement par un traitement automatique et ne
-              sont jamais ajustés manuellement. Les règles de calcul sont publiées dans la{" "}
-              <Link href="/methodologie">méthodologie</Link>.
+              commercialisés. Une fiche ne porte ni note ni score : ses chiffres sont des comptages, dont les
+              règles sont publiées dans la <Link href="/methodologie">méthodologie</Link>.
             </p>
           ),
         },

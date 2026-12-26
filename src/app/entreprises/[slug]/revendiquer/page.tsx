@@ -3,16 +3,17 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
-import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { revendiquerEntreprise } from "../actions";
 import { formatSiren } from "@/lib/format";
 import { CE_QUE_LA_PLATEFORME_NE_FAIT_PAS } from "@/lib/contenus";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Revendiquer la fiche ${entreprise.denomination}` : "Revendiquer une entreprise",
     robots: { index: false, follow: true },
@@ -21,7 +22,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function Revendiquer({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   return (
@@ -37,7 +38,7 @@ export default async function Revendiquer({ params }: { params: Promise<{ slug: 
           <div className="rf-min0">
             <h1 className="rf-h1 rf-h1--moyen">Revendiquer cette entreprise</h1>
             <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 680 }}>
-              Fiche concernée : <strong>{entreprise.denomination}</strong>, SIREN {formatSiren(entreprise.siren)}.
+              Fiche concernée : <strong>{entreprise.denomination}</strong>, {typo(`SIREN ${formatSiren(entreprise.siren)}`)}.
               La revendication permet à un représentant habilité de faire corriger les données publiques
               affichées et de renseigner les coordonnées du service consommateurs.
             </p>

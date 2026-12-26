@@ -19,10 +19,10 @@
 
 import { createReadStream } from "node:fs";
 import { createInterface } from "node:readline";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { nomDepuisDomaine, normaliserDomaine } from "../src/lib/boutiques";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const LOT = 5_000;
 
 /**

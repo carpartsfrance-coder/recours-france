@@ -3,8 +3,10 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { AVIS_ACTIFS } from "@/lib/config";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +14,7 @@ const PAR_PAGE = 20;
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Avis des consommateurs — ${entreprise.denomination}` : "Avis des consommateurs",
     description: entreprise
@@ -34,7 +36,7 @@ export default async function TousLesAvis({
   const query = await searchParams;
   const page = Math.max(1, Number(query.page ?? 1) || 1);
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   const [verifies, totalVerifies, nonVerifies, notes] = await Promise.all([
@@ -79,7 +81,7 @@ export default async function TousLesAvis({
       <div className="rfi-conteneur" style={{ padding: "32px 32px 26px" }}>
         <h1 className="rfi-h1">Avis des consommateurs</h1>
         <p className="rfi-chapo" style={{ maxWidth: 780 }}>
-          {entreprise.denomination} — SIREN {formatSiren(entreprise.siren)}. Appréciations subjectives,
+          {entreprise.denomination} — {typo(`SIREN ${formatSiren(entreprise.siren)}`)}. Appréciations subjectives,
           distinctes des dossiers documentés. Seuls les avis rattachés à un dossier avec justificatif entrent dans la
           moyenne publiée.
         </p>

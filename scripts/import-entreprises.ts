@@ -19,7 +19,7 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../src/lib/db";
 import { slugEntreprise } from "../src/lib/format";
 import { NATURES_JURIDIQUES, familleJuridique } from "../src/lib/referentiels/natures-juridiques";
-import { libelleNaf, secteurDepuisNaf } from "../src/lib/referentiels/naf";
+import { libelleNaf, rangerActivite, secteurDepuisNaf } from "../src/lib/referentiels/naf";
 
 const URL_STOCK =
   "https://static.data.gouv.fr/resources/base-sirene-des-entreprises-et-de-leurs-etablissements-siren-siret/20260801-072607/stock-stockunitelegale-csv.zip";
@@ -144,7 +144,9 @@ async function main() {
     const denomination = v("denominationUniteLegale").trim();
     if (!denomination) { personnesPhysiques++; continue; }
 
-    const naf = v("activitePrincipaleUniteLegale").trim() || null;
+    // Après le 5 janvier 2027, la colonne principale porte le code de la NAF 2025.
+    const activite = rangerActivite(v("activitePrincipaleUniteLegale").trim() || null, v("nomenclatureActivitePrincipaleUniteLegale").trim(), v("activitePrincipaleNAF25UniteLegale").trim());
+    const { naf } = activite;
     const categorie = v("categorieJuridiqueUniteLegale").trim() || null;
     const creation = v("dateCreationUniteLegale").trim();
 
@@ -155,9 +157,9 @@ async function main() {
       slug: slugEntreprise(denomination, siren),
       categorieJuridique: categorie,
       formeJuridique: (categorie ? NATURES_JURIDIQUES[categorie] : null) ?? familleJuridique(categorie),
-      naf,
+      ...activite,
       nafLibelle: naf ? libelleNaf(naf) : null,
-      secteur: naf ? secteurDepuisNaf(naf) : null,
+      secteur: naf ? secteurDepuisNaf(naf) : activite.naf25 ? secteurDepuisNaf(activite.naf25, "NAF25") : null,
       dateImmatriculation: creation ? new Date(creation) : null,
       trancheEffectif: v("trancheEffectifsUniteLegale").trim() || null,
       etatAdministratif: v("etatAdministratifUniteLegale").trim() === "C" ? "CESSEE" : "ACTIVE",

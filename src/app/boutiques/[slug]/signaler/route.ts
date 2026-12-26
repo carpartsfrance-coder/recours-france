@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { boutiqueParSlug, nomAffiche } from "@/lib/boutiques";
 import { prisma } from "@/lib/db";
-import { nomAffiche } from "@/lib/boutiques";
+import { chargerEntreprise } from "@/lib/fiche";
 import { ecrireBrouillon } from "@/lib/brouillon";
+import { lireFiche } from "@/lib/publication/lire";
 import { CIBLE_LIBRE } from "@/lib/tunnel";
 import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
 
@@ -19,9 +21,13 @@ import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
  *
  * — exploitant établi : le tunnel de la société, qui porte sa raison sociale,
  *   son SIREN et les familles de litige de son activité ;
- * — exploitant inconnu : le tunnel libre, avec le domaine posé d'avance dans
- *   le brouillon. C'est le cas le plus fréquent, et le plus utile : la
- *   personne connaît le site, pas la société.
+ * — exploitant inconnu, ou seulement supposé : le tunnel libre, avec le
+ *   domaine posé d'avance dans le brouillon. C'est le cas le plus fréquent, et
+ *   le plus utile : la personne connaît le site, pas la société. Une société
+ *   rapprochée par une base contributive n'est pas mise en cause pour autant.
+ *
+ * La fiche décide, pas la seule ligne de la boutique : un site peut avoir changé
+ * de vendeur, ou en citer plusieurs. Le formulaire vise celui que la page nomme.
  *
  * Un passage plutôt qu'un lien direct, parce que le brouillon vit dans un
  * témoin de connexion : seul un gestionnaire de route peut l'écrire.
@@ -36,18 +42,17 @@ export async function GET(
   // en `null`, mais le laisser passer dans l'URL invite à en inventer.
   const suffixe = motif && DEPUIS_MOTIF[motif] ? `?motif=${motif}` : "";
 
-  const boutique = await prisma.boutique.findUnique({
-    where: { slug },
-    select: { domaine: true, entreprise: { select: { slug: true } } },
-  });
+  const boutique = await boutiqueParSlug(slug);
   if (!boutique) redirect("/signaler");
 
-  if (boutique.entreprise) {
+  const vendeur = (await lireFiche(prisma, "BOUTIQUE", boutique.domaine))?.contenu.vendeur;
+  const societe = vendeur?.prouve ? vendeur.chemin?.split("/").at(-1) : undefined;
+  if (societe && (await chargerEntreprise(societe))) {
     // `via` garde la trace du site d'où l'on vient. Sans lui, le tunnel
     // n'affiche que la raison sociale, et la déclaration se rattache à la
     // société seule : elle ne paraîtrait jamais sur la fiche de la boutique.
     const separateur = suffixe ? "&" : "?";
-    redirect(`/signaler/${boutique.entreprise.slug}${suffixe}${separateur}via=${encodeURIComponent(slug)}`);
+    redirect(`/signaler/${societe}${suffixe}${separateur}via=${encodeURIComponent(slug)}`);
   }
 
   // Le tunnel reprend le nom tel qu'il figure sur la fiche d'où l'on vient :

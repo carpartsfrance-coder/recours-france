@@ -1,7 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
-import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { genererReference } from "@/lib/refs";
 import { creerJetonSuivi, empreinteIp } from "@/lib/auth";
@@ -11,6 +11,13 @@ import { lireBrouillon } from "@/lib/brouillon";
 import { situationParCle } from "@/lib/tunnel";
 import { recalculerIndices } from "@/lib/stats";
 import type { CategorieLitige, DemandeConsommateur, EtatModeration, EtatProfessionnel } from "@prisma/client";
+import { apresDossier } from "@/lib/publication/apres";
+import { envoyerLiensSuivi } from "@/lib/emails";
+import { envoiReelActif } from "@/lib/mailer";
+import { courrielValide } from "@/lib/courriel";
+
+/** Au-delà, dans la même journée, l'adresse n'est plus écrite : elle n'est peut-être pas à qui dépose. */
+const COURRIELS_PAR_JOUR = 5;
 
 /**
  * Dépôt d'un signalement à partir du brouillon du tunnel.
@@ -79,7 +86,7 @@ export async function deposerDepuisBrouillon(
 
     await creerJetonSuivi(signalement.id, email);
     if (cible.entrepriseId) await recalculerIndices(cible.entrepriseId).catch(() => undefined);
-    await viderLeCacheDeLaFiche(cible.entrepriseId, boutique?.slug ?? null);
+    await apresDossier(signalement.id);
 
     return reference;
   } catch (e) {
@@ -153,13 +160,15 @@ export async function publierSignalement(entree: {
   recit: string;
   solution: string;
   email: string;
-}): Promise<{ reference: string; fiche: string | null } | { erreur: string }> {
+}): Promise<{ reference: string; fiche: string | null; suivi: string; courriel: boolean } | { erreur: string }> {
   const { categorieEnum, demandeEnum } = await import("@/lib/tunnel-refonte");
 
   if (!entree.categorie || !entree.solution || !entree.recit.trim()) {
     return { erreur: "Il manque une réponse." };
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(entree.email)) {
+  // Cette action s'appelle aussi sans notre écran : ce qui arrive n'est pas toujours un texte.
+  const email = String(entree.email).trim().toLowerCase();
+  if (!courrielValide(email)) {
     return { erreur: "Cette adresse électronique ne semble pas valide." };
   }
 
@@ -186,7 +195,7 @@ export async function publierSignalement(entree: {
         demande: demandeEnum(entree.solution),
         dateFaits: new Date(entree.dateFaits),
         resume: entree.recit.trim(),
-        email: entree.email.trim().toLowerCase(),
+        email,
         certifie: true,
         consentement: true,
         ipHash: empreinteIp(enTetes.get("x-forwarded-for") ?? ""),
@@ -194,44 +203,30 @@ export async function publierSignalement(entree: {
       },
     });
 
-    await creerJetonSuivi(signalement.id, entree.email);
+    const jeton = await creerJetonSuivi(signalement.id, email);
     if (cible.entrepriseId) await recalculerIndices(cible.entrepriseId).catch(() => undefined);
-    await viderLeCacheDeLaFiche(cible.entrepriseId, boutique?.slug ?? null);
+    await apresDossier(signalement.id);
 
     // Où le signalement vient de paraître : la fiche de la société quand elle
     // est établie, celle de la boutique sinon. Le tunnel proposait jusqu'ici
     // « Voir mon signalement public » vers `/entreprises/autre`, qui n'existe
     // pas — le seul lien que l'auteur veut suivre à cet instant tombait en 404.
     const fiche = boutique
-      ? `/boutiques/${boutique.slug}#litiges`
+      ? `/boutiques/${boutique.slug}#dossiers`
       : cible.entrepriseId
-        ? `/entreprises/${cible.slug}#signalements`
+        ? `/entreprises/${cible.slug}#dossiers`
         : null;
 
-    return { reference, fiche };
+    // La personne est devant l'écran : son lien de suivi, et le courrier qu'il
+    // ouvre, lui sont donnés tout de suite. Le courriel est pour plus tard ; il
+    // part après la réponse, qu'une messagerie lente ne doit pas retenir.
+    const recents = await prisma.signalement.count({ where: { email, creeLe: { gte: new Date(Date.now() - 86_400_000) } } });
+    const envoyer = recents <= COURRIELS_PAR_JOUR;
+    if (envoyer) after(() => envoyerLiensSuivi(email, [{ reference, entreprise: cible.nom, jeton }]).catch(() => console.error("[mail] lien de suivi non envoyé")));
+
+    return { reference, fiche, suivi: `/mon-espace/dossier/${jeton}`, courriel: envoyer && envoiReelActif() };
   } catch (e) {
     console.error("[tunnel] dépôt impossible", e);
     return { erreur: "La publication a échoué. Réessayez dans un instant." };
-  }
-}
-
-/**
- * Vide le cache de la page où le signalement vient de paraître.
- *
- * Les fiches sont désormais servies d'un cache d'une journée. Sans cette
- * invalidation, quelqu'un qui vient de publier son litige ne le verrait pas
- * sur la fiche avant vingt-quatre heures — et conclurait, à raison, que le
- * dépôt n'a pas fonctionné.
- */
-async function viderLeCacheDeLaFiche(entrepriseId: string | null, boutiqueSlug: string | null) {
-  try {
-    if (entrepriseId) {
-      const e = await prisma.entreprise.findUnique({ where: { id: entrepriseId }, select: { slug: true } });
-      if (e) revalidatePath(`/entreprises/${e.slug}`);
-    }
-    if (boutiqueSlug) revalidatePath(`/boutiques/${boutiqueSlug}`);
-  } catch {
-    // Un cache non vidé se rattrape en vingt-quatre heures ; un dépôt perdu,
-    // jamais. L'échec ne doit pas remonter.
   }
 }

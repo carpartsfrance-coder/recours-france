@@ -397,7 +397,11 @@ export function communeEnTitre(commune: string): string {
     .map((m, i) => {
       if (/^[\s'-]$/.test(m) || m === "") return m;
       if (i > 0 && PARTICULES.has(m)) return m;
-      return m.charAt(0).toUpperCase() + m.slice(1);
+      return m.replace(/\p{L}/u, (x) => x.toUpperCase());
     })
     .join("");
 }
+
+/** Un siège hors de France : « CORK (IRLANDE) », et « LUXEMBOURG » une seule fois. */
+export const villeEtrangere = (ville: string | null, pays: string | null): string | null =>
+  !ville || !pays || ville.toUpperCase() === pays.toUpperCase() ? (ville ?? pays) : `${ville} (${pays})`;

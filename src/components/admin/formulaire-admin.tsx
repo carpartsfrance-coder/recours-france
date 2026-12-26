@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { EtatAdmin } from "@/app/admin/actions";
+import { useFormulaire } from "@/components/saisie-gardee";
 
 type Action = (etat: EtatAdmin, donnees: FormData) => Promise<EtatAdmin>;
 
@@ -19,10 +20,10 @@ export function FormulaireAdmin({
   boutons: { valeur: string; libelle: string; variante?: "primaire" | "neutre" | "danger" | "succes" }[];
   compact?: boolean;
 }) {
-  const [etat, formAction, enCours] = useActionState<EtatAdmin, FormData>(action, {});
+  const { etat, enCours, formulaire } = useFormulaire<EtatAdmin>(action, {});
 
   return (
-    <form action={formAction}>
+    <form {...formulaire}>
       {Object.entries(champsCaches ?? {}).map(([nom, valeur]) => (
         <input key={nom} type="hidden" name={nom} value={valeur} />
       ))}

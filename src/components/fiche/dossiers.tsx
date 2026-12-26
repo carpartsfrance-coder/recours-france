@@ -66,7 +66,7 @@ export function Dossiers({
           paddingBottom: 11,
         }}
       >
-        <h3 className="rfi-h3">{titre}</h3>
+        <h2 className="rfi-h3">{titre}</h2>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }} role="group" aria-label="Filtrer les dossiers">
           {FILTRES.map((f) => (
             <button

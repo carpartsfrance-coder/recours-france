@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import {
   Avion, Bouclier, Cadenas, Calendrier, Camion, CercleCoche, Chaine, Chevron,
@@ -14,7 +14,9 @@ import {
   dateDepuisChip,
   resumePublic,
 } from "@/lib/tunnel-refonte";
+import { courrielValide } from "@/lib/courriel";
 import { typo } from "@/lib/typographie";
+import { de } from "@/lib/accords";
 import { EnteteSite } from "@/components/entete-site";
 import { publierSignalement } from "@/app/signaler/actions-tunnel";
 
@@ -62,8 +64,6 @@ const ICONE_FAMILLE: Record<string, typeof Cle> = {
 
 const ICONE_SOLUTION = [Cle, Euro, Etiquette, Etiquette, Points];
 
-const RGX_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
 export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, societe, via }: Props) {
   const premiere = familles[0];
   const familleInitiale = preselection?.famille ?? premiere.cle;
@@ -74,33 +74,57 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
   const [categorie, setCategorie] = useState(preselection?.categorie ?? defaut.categories[0]);
   const [chipDate, setChipDate] = useState<string | null>("ce-mois");
   const [dateExacte, setDateExacte] = useState("");
-  const [recit, setRecit] = useState(defaut.exemple);
+  // L'exemple se lit dans le champ vide. Écrit d'avance, il finissait dans le
+  // dossier et dans le récapitulatif de qui ne l'avait pas remplacé.
+  const [recit, setRecit] = useState("");
+  const [recitManque, setRecitManque] = useState(false);
+  const champRecit = useRef<HTMLTextAreaElement>(null);
   const [solution, setSolution] = useState<string>(SOLUTIONS[0]);
   const [email, setEmail] = useState("");
   const [accord, setAccord] = useState(false);
   const [tente, setTente] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [publiee, setPubliee] = useState<string | null>(null);
+  /** Le dossier privé qui vient d'être créé, et si son lien part aussi par courriel. */
+  const [suivi, setSuivi] = useState<{ lien: string; courriel: boolean } | null>(null);
   const [copie, setCopie] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, demarrer] = useTransition();
 
+  // Chaque étape s'ouvre sur son titre. Sans cela on restait au bas de la page, là
+  // où l'on venait de cliquer, sans voir ce qui allait être publié.
+  const titre = useRef<HTMLHeadingElement>(null);
+  const affiche = useRef(ecran);
+  useEffect(() => {
+    if (affiche.current === ecran) return;
+    affiche.current = ecran;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    titre.current?.focus({ preventScroll: true });
+  }, [ecran]);
+
   const familleRetenue = familles.find((f) => f.cle === famille) ?? premiere;
-  const emailOk = RGX_EMAIL.test(email);
+  const emailOk = courrielValide(email.trim());
   const pret = emailOk && accord;
-  const blocage = !emailOk
-    ? "Indiquez votre adresse électronique pour publier."
-    : "Cochez la confirmation pour publier.";
+  const blocage = emailOk
+    ? "Cochez la confirmation pour publier."
+    : email.trim()
+      ? "Votre adresse électronique semble mal écrite : vérifiez les points, les virgules et les accents."
+      : "Indiquez votre adresse électronique pour publier.";
 
   const dateLisible = dateExacte
     ? new Date(dateExacte).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
     : (DATES_APPROX.find((d) => d.cle === chipDate)?.libelle ?? "Ce mois-ci");
 
-  /** Changer de famille reprend sa première catégorie et son exemple de récit. */
+  /** Changer de famille reprend sa première catégorie. Ce qui est déjà écrit reste. */
   function choisirFamille(f: Famille) {
     setFamille(f.cle);
     setCategorie(f.categories[0]);
-    setRecit(f.exemple);
+  }
+
+  function previsualiser() {
+    if (recit.trim()) return setEcran(3);
+    setRecitManque(true);
+    champRecit.current?.focus();
   }
 
   function publier() {
@@ -124,6 +148,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
       else {
         setReference(r.reference);
         setPubliee(r.fiche);
+        setSuivi({ lien: r.suivi, courriel: r.courriel });
         setEcran(4);
       }
     });
@@ -192,7 +217,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               {typo("Vous verrez exactement ce qui sera public avant de valider.")}
             </p>
 
-            <h1 className="rfp-h1 rfp-h1--question" style={{ marginTop: 24 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--question" style={{ marginTop: 24 }}>
               {typo(`Quel problème avez-vous rencontré avec ${nom} ?`)}
             </h1>
             <p className="rfp-second" style={{ marginTop: 8 }}>
@@ -329,12 +354,25 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                 {typo("Décrivez les faits librement. Votre récit complet ne sera pas publié.")}
               </p>
               <textarea
+                ref={champRecit}
                 rows={5}
                 className="rfp-zone"
                 aria-label="Description des faits"
+                aria-invalid={recitManque || undefined}
+                aria-describedby={recitManque ? "rfp-recit-manque" : undefined}
+                placeholder={typo(familleRetenue.exemple)}
                 value={recit}
-                onChange={(e) => setRecit(e.target.value)}
+                onChange={(e) => {
+                  setRecit(e.target.value);
+                  setRecitManque(false);
+                }}
               />
+              {recitManque ? (
+                <div className="rfp-blocage" id="rfp-recit-manque" role="alert">
+                  <Info taille={17} />
+                  {typo("Décrivez les faits en une phrase ou deux pour continuer.")}
+                </div>
+              ) : null}
               <div className="rfp-encart" style={{ marginTop: 14 }}>
                 <Info taille={22} style={{ flex: "none", color: "var(--p-bleu)" }} />
                 <div>
@@ -377,7 +415,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
             </section>
 
             <div style={{ marginTop: 28 }}>
-              <button type="button" className="rfp-btn" onClick={() => setEcran(3)}>
+              <button type="button" className="rfp-btn" onClick={previsualiser}>
                 {typo("Prévisualiser mon litige")}
                 <Fleche taille={19} />
               </button>
@@ -405,11 +443,11 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
               </span>
             </div>
 
-            <h1 className="rfp-h1 rfp-h1--verif" style={{ marginTop: 26 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--verif" style={{ marginTop: 26 }}>
               {typo("Vérifiez ce qui sera publié")}
             </h1>
             <p className="rfp-sous" style={{ marginTop: 10 }}>
-              {typo(`Après votre validation, le litige sera immédiatement visible sur la fiche de ${nom}.`)}
+              {typo(`Après votre validation, le litige sera immédiatement visible sur la fiche ${de(nom)}.`)}
             </p>
 
             {/* ── Aperçu du litige public ──────────────────────────────── */}
@@ -624,11 +662,11 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
             <div className="rfp-succes__rond">
               <Coche taille={32} />
             </div>
-            <h1 className="rfp-h1 rfp-h1--fin" style={{ marginTop: 20 }}>
+            <h1 ref={titre} tabIndex={-1} className="rfp-h1 rfp-h1--fin" style={{ marginTop: 20 }}>
               {typo("Votre litige est en ligne")}
             </h1>
             <p className="rfp-sous" style={{ marginTop: 10 }}>
-              {typo(`Il est maintenant visible sur la fiche de ${nom}.`)}
+              {typo(`Il est maintenant visible sur la fiche ${de(nom)}.`)}
             </p>
 
             <div
@@ -698,8 +736,15 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                   <div className="rfp-h3">{typo("Votre accès sécurisé")}</div>
                 </div>
                 <p className="rfp-second" style={{ marginTop: 12 }}>
-                  {typo("Un lien vient de vous être envoyé par e-mail pour retrouver et modifier votre dossier.")}
+                  {typo(
+                    suivi?.courriel
+                      ? "Ce lien ouvre votre dossier, pour le relire, le modifier ou le supprimer. Nous vous l’envoyons aussi par e-mail."
+                      : "Gardez ce lien : il ouvre votre dossier, pour le relire, le modifier ou le supprimer.",
+                  )}
                 </p>
+                <Link href={suivi?.lien ?? "/mon-espace"} prefetch={false} style={{ display: "inline-block", marginTop: 10, fontSize: 15, fontWeight: 600, textDecoration: "underline" }}>
+                  {typo("Ouvrir mon dossier")}
+                </Link>
                 {reference ? (
                   <p className="rfp-aide" style={{ marginTop: 10 }}>
                     {typo(`Référence : ${reference}`)}
@@ -723,7 +768,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                   )}
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, marginTop: 18 }}>
-                  <Link href="/mon-espace" className="rfp-btn rfp-btn--auto">
+                  <Link href={suivi ? `${suivi.lien}/courrier` : "/mon-espace"} prefetch={false} className="rfp-btn rfp-btn--auto">
                     {typo("Préparer mon courrier")}
                   </Link>
                   <Link href={lienPublic ?? "/"} style={{ fontSize: 15, fontWeight: 600, textDecoration: "underline" }}>
@@ -738,13 +783,13 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
 
             <div className="rfp-colonnes" style={{ marginTop: 20 }}>
               {[
-                { t: "Ajouter mes justificatifs", i: Dossier },
-                { t: "Suivre mes échéances", i: Calendrier },
-                { t: "Mettre à jour le statut", i: Rafraichir },
+                { t: "Ajouter mes justificatifs", i: Dossier, page: "" },
+                { t: "Suivre mes échéances", i: Calendrier, page: "" },
+                { t: "Mettre à jour le statut", i: Rafraichir, page: "/mise-a-jour" },
               ].map((a) => {
                 const Icone = a.i;
                 return (
-                  <Link key={a.t} href="/mon-espace" className="rfp-action">
+                  <Link key={a.t} href={suivi ? `${suivi.lien}${a.page}` : "/mon-espace"} prefetch={false} className="rfp-action">
                     <span className="rfp-action__med">
                       <Icone taille={19} />
                     </span>

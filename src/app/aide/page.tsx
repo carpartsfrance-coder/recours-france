@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { Accordeon } from "@/components/accordeon";
-import { SEUIL_PUBLICATION_EXPERIENCE } from "@/lib/scoring";
+import { SEUIL_TAUX } from "@/lib/publication/commun";
 
 export const metadata: Metadata = {
   title: "Aide",
   description: "Questions fréquentes sur le signalement d’un litige, la vérification, les avis et vos données.",
+  alternates: { canonical: "/aide" },
 };
 
 const QUESTIONS: { q: string; a: React.ReactNode }[] = [
@@ -79,13 +80,12 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
     ),
   },
   {
-    q: "Pourquoi certaines fiches n’affichent pas de score d’expérience ?",
+    q: "Pourquoi certaines fiches n’affichent pas de pourcentage ?",
     a: (
       <>
-        Parce que le score n’est publié qu’à partir de {SEUIL_PUBLICATION_EXPERIENCE} signalements accompagnés d’un justificatif sur
-        douze mois. En dessous de ce seuil, publier un score donnerait une fausse impression de fiabilité :
-        seule la mention « données insuffisantes » s’affiche, à côté de l’indice de transparence, lui toujours
-        publié car fondé sur les registres publics.
+        Parce qu’un pourcentage calculé sur trois dossiers ne veut rien dire. Il n’apparaît qu’à partir de {SEUIL_TAUX} dossiers comparables.
+        En dessous, la fiche donne seulement leur nombre. Aucune fiche ne porte de note ni de score : voir{" "}
+        <Link href="/methodologie#indicateurs">la méthode</Link>.
       </>
     ),
   },
@@ -167,7 +167,7 @@ export default function Aide() {
                   Vos droits de consommateur
                 </Link>
                 <Link href="/methodologie" style={{ fontSize: 13.5 }}>
-                  Méthodologie et calcul des indices
+                  D’où viennent les informations d’une fiche
                 </Link>
                 <Link href="/charte-de-moderation" style={{ fontSize: 13.5 }}>
                   Charte de modération

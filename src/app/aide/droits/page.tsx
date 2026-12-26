@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Vos droits de consommateur",
   description:
     "Rétractation, livraison, garantie légale de conformité, service après-vente, résiliation : les délais et principes applicables en droit français de la consommation.",
+  alternates: { canonical: "/aide/droits" },
 };
 
 export default function Droits() {

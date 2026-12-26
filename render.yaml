@@ -9,6 +9,36 @@
 # cycle de vie du service. Créez-la à part, puis collez son URL interne dans
 # DATABASE_URL.
 
+# ── Réglages communs ─────────────────────────────────────────────────────
+# Le site et la tâche de nuit doivent lire LES MÊMES valeurs : sinon la page et
+# le plan de site ne diraient plus la même chose. D'où un seul groupe, que l'on
+# modifie dans l'interface sans redéployer. La liste complète et le rôle de
+# chaque réglage sont dans .env.example ; le reste a une valeur par défaut sûre.
+#
+# Pas de « sync: false » ici : Render l'ignore dans un groupe. Les secrets
+# fournis par un tiers sont donc sur chaque service, plus bas.
+envVarGroups:
+  - name: recours-reglages
+    envVars:
+      # Tiré au hasard par Render, jamais écrit ici. La nuit s'en sert pour
+      # effacer de la mémoire du site les pages qu'elle vient de changer.
+      - key: SECRET_INTERNE
+        generateValue: true
+      # Le domaine définitif. Elle gouverne les canoniques, le robots.txt, le
+      # plan de site et les liens de suivi des courriels : la changer après une
+      # indexation coûterait des mois de reconsolidation.
+      - key: APP_URL
+        value: https://recours-france.fr
+      # « origine » : la règle du 30 septembre 2026, inchangée. « services » : à
+      # poser après avoir relu la simulation (docs/seo/MISE-EN-SERVICE.md).
+      - key: REGLE_INDEXATION
+        value: origine
+      # Part des nouvelles fiches ouvertes à Google, de 0 à 100.
+      - key: OUVERTURE_FICHES
+        value: "100"
+      # COLLECTE_AUTO (sources lues chaque nuit) et ROBOT_ACTIF (« oui ») sont à
+      # ajouter dans l'interface, une source à la fois. Absents : tout est éteint.
+
 services:
   - type: web
     name: recours-france
@@ -39,6 +69,8 @@ services:
     # /api/vivant, surtout pas /api/sante : cette dernière répond 503 dès
     # qu'une tâche planifiée est en retard — bon pour une alerte, désastreux
     # pour une sonde, qui redémarrerait un service en parfait état de marche.
+    # Base tombée, elle reste au vert une demi-heure : le site sert encore les
+    # pages qu'il a en mémoire, et repart seul au retour de la base.
     healthCheckPath: /api/vivant
     # Aucun disque. Les justificatifs vivent en base, dans la table
     # ContenuJustificatif : la ligne et les octets sont écrits, sauvegardés et
@@ -49,6 +81,7 @@ services:
     # Le service n'est plus attaché à une machine : la mise à l'échelle
     # horizontale redevient possible le jour où elle servira.
     envVars:
+      - fromGroup: recours-reglages
       - key: NODE_VERSION
         value: "22"
       # Renseignées dans l'interface, jamais ici : ce fichier est versionné.
@@ -64,11 +97,6 @@ services:
         sync: false
       - key: SMTP_PASSWORD
         sync: false
-      # Le domaine définitif. Elle gouverne les canoniques, le robots.txt, les
-      # tranches du plan de site et les liens de suivi des courriels : la
-      # changer après une indexation coûterait des mois de reconsolidation.
-      - key: APP_URL
-        value: https://recours-france.fr
       - key: MAIL_ENABLED
         value: "true"
       - key: MAIL_FROM
@@ -78,21 +106,14 @@ services:
       # ici : sans elles, une chaîne planifiée qui tombe n'alerte personne.
       - key: MAIL_REPLY_TO
         sync: false
+      # Où arrivent les messages du formulaire. Jamais montrée au visiteur.
+      - key: CONTACT_EMAIL
+        sync: false
       - key: ALERTE_EMAIL
         sync: false
       # Le bandeau « démonstration — données fictives » doit disparaître.
       - key: DEMO_BANNER
         value: "false"
-      # La détection de site interroge des serveurs tiers : à activer une fois
-      # le service stable, pas au premier déploiement.
-      - key: ENRICHISSEMENT_SITE_ACTIF
-        value: "false"
-      # Palier d'ouverture du plan de site : 1 = les ~86 000 fiches portant un
-      # signal réel, 2 = les ~3,26 M en secteur grand public, 3 = toutes les
-      # actives. On élargit au vu de la Search Console, jamais au calendrier —
-      # d'où une variable, modifiable sans redéployer de code.
-      - key: SEO_PALIER
-        value: "1"
 
       # ── Mentions légales ──────────────────────────────────────────────
       # Obligatoires (LCEN art. 6 III, code de commerce art. R123-237), et
@@ -133,8 +154,18 @@ services:
 # Elles se surveillent mutuellement : une tâche qui ne s'exécute pas est une
 # anomalie, et /api/sante répond 503 quand une chaîne prend du retard.
 #
-# Les décomptes de l'annuaire balaient treize millions de lignes : une fois par
-# nuit suffit, le répertoire Sirene n'étant publié qu'une fois par mois.
+# Toute la chaîne de la nuit, dans l'ordre : sources, robot, fiches, cache,
+# annuaire, plan de site, mesure (src/lib/nuit.ts). Les deux premières étapes
+# restent éteintes tant que COLLECTE_AUTO et ROBOT_ACTIF ne sont pas posées.
+#
+# Le nom « recours-compteurs » est gardé à dessein : en changer créerait une
+# seconde tâche sans supprimer la première.
+#
+# Un import complet de Sirene se lance depuis un ordinateur, pas d'ici : la
+# mémoire suffirait (383 Mo mesurés), mais le fichier des établissements pèse
+# 2,7 Go, et Render ne dit pas s'il y a la place. Les nouveautés du jour, elles,
+# passent sans peine.
+  # Créée à part, avant le remplacement de l'ancien site : render-nuit.yaml.
   - type: cron
     name: recours-compteurs
     runtime: node
@@ -143,9 +174,38 @@ services:
     branch: main
     schedule: "15 3 * * *"
     buildCommand: npm ci && npx prisma generate
-    startCommand: npm run compteurs
+    startCommand: npm run nuit
     envVars:
+      - fromGroup: recours-reglages
       - key: DATABASE_URL
+        sync: false
+      # Sans cet accord explicite, aucune tâche n'écrit dans une base distante.
+      - key: COLLECTE_ECRITURE
+        value: "oui"
+      # Une nuit en échec prévient par courriel : sans ces réglages, personne ne
+      # le saurait.
+      - key: ALERTE_EMAIL
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_ENABLED
+        value: "true"
+      - key: MAIL_FROM
+        value: contact@recours-france.fr
+      # Facultatifs. Sans eux, la source ou la mesure correspondante se tait.
+      - key: SIRENE_API_KEY
+        sync: false
+      - key: INPI_USERNAME
+        sync: false
+      - key: INPI_PASSWORD
+        sync: false
+      - key: SEARCH_CONSOLE_COMPTE
         sync: false
 
   - type: cron
@@ -161,6 +221,8 @@ services:
     # sans jamais relancer personne.
     startCommand: npm run relances -- --appliquer
     envVars:
+      # Porte APP_URL : sans elle, la tâche s'arrête avant d'avoir rien fait.
+      - fromGroup: recours-reglages
       - key: DATABASE_URL
         sync: false
       - key: SMTP_HOST
@@ -173,6 +235,11 @@ services:
         sync: false
       - key: MAIL_ENABLED
         value: "true"
+      - key: MAIL_FROM
+        value: contact@recours-france.fr
+      # Chaque tâche surveille les autres : il lui faut une adresse où écrire.
+      - key: ALERTE_EMAIL
+        sync: false
 
   - type: cron
     name: recours-contestations
@@ -188,5 +255,42 @@ services:
     # retrait sur signalement — un retrait qui ne s'exécutait pas.
     startCommand: npm run contestations -- --appliquer
     envVars:
+      # Porte APP_URL : sans elle, la tâche s'arrêtait avant d'avoir rien fait,
+      # et aucune contestation n'était traitée.
+      - fromGroup: recours-reglages
       - key: DATABASE_URL
         sync: false
+      # L'issue est annoncée aux deux parties par courriel.
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_ENABLED
+        value: "true"
+      - key: MAIL_FROM
+        value: contact@recours-france.fr
+      - key: ALERTE_EMAIL
+        sync: false
+
+  # ── À activer par vous ───────────────────────────────────────────────────
+  # La page « Données personnelles » promet d'effacer ce qui a dépassé sa durée
+  # de conservation, et rien ne le fait. Cette tâche SUPPRIME des données :
+  # relisez d'abord « npm run purge », qui montre ce qui partirait sans rien
+  # effacer, puis retirez les dièses.
+  #
+  # - type: cron
+  #   name: recours-purge
+  #   runtime: node
+  #   plan: starter
+  #   region: frankfurt
+  #   branch: main
+  #   schedule: "45 4 * * *"
+  #   buildCommand: npm ci && npx prisma generate
+  #   startCommand: npm run purge -- --appliquer
+  #   envVars:
+  #     - key: DATABASE_URL
+  #       sync: false

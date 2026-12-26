@@ -10,12 +10,15 @@ import { libelleNaf, secteurDepuisNaf } from "../referentiels/naf";
 import { familleJuridique } from "../referentiels/natures-juridiques";
 import * as recherche from "./recherche-entreprises";
 import * as bodacc from "./bodacc";
-import * as inpi from "./inpi";
+import { depuisApi, enregistrer } from "../connecteurs/bodacc";
+import { enregistrerUne } from "../connecteurs/rne";
+import { ouvrirRegistre, rneConfigure } from "../connecteurs/rne-api";
+import { suivreActivite } from "../connecteurs/sirene";
 import * as sirene from "./sirene";
-import * as mediateurs from "./mediateurs";
-import * as siteOfficiel from "./site-officiel";
 import { detecterSite } from "./detection-site";
-import { ADHESION_DECLAREE } from "../mediation";
+import { normaliserDomaine } from "../boutiques";
+import { estRetiree, lever, retirer, toucher } from "../faits/retraits";
+import { mettreEnFile } from "../robot/file";
 import type { Prisma, Source } from "@prisma/client";
 
 export type ResultatSync = {
@@ -76,23 +79,25 @@ export async function synchroniserEntreprise(
   }
   if (!base) return null;
 
-  // Opposition à la diffusion : la fiche ne doit pas exister. Si elle a été
-  // créée avant que l'entreprise n'exerce son droit, on la retire ici. Les
-  // signalements survivent (relation en SetNull) : c'est la fiche publique
-  // qu'on supprime, pas les dossiers des consommateurs.
+  // Opposition à la diffusion : la fiche ne doit pas exister, et ne doit pas
+  // revenir au prochain import. Les signalements survivent (relation en
+  // SetNull) : c'est la fiche publique qu'on retire, pas les dossiers des
+  // consommateurs.
   if (!recherche.estDiffusible(base)) {
-    const retiree = await prisma.entreprise.deleteMany({ where: { siren } });
-    journal.push({
-      source: "recherche-entreprises",
-      statut: "ignore",
-      message: retiree.count
-        ? "Opposition à la diffusion : fiche retirée."
-        : "Opposition à la diffusion : aucune fiche créée.",
-    });
+    await retirer(prisma, { type: "ENTREPRISE", cle: siren, origine: "SIRENE", motif: "Opposition à la diffusion exercée auprès de l’Insee" });
     return null;
   }
+  // La source dit aujourd'hui que l'entreprise est diffusible : le retrait posé
+  // par elle tombe. Ceux qu'une personne ou la modération a décidés restent.
+  await lever(prisma, { type: "ENTREPRISE", cle: siren, origine: "SIRENE" }, "De nouveau diffusible dans Sirene");
+  if (await estRetiree(prisma, "ENTREPRISE", siren)) return null;
 
-  const champs = recherche.versEntreprise(base);
+  // Après janvier 2027 l'API ne donne plus que le nouveau code : l'ancien, dont
+  // dépend le rayon de l'annuaire, se garde comme dans l'import de la nuit.
+  const { lignes: [lu] } = await suivreActivite(prisma, [recherche.versEntreprise(base)], null);
+  const { naf, nafNomenclature, nafLibelle, naf25, secteur, ...champs } = lu;
+  // Un code que la source ne donne pas n'efface pas celui que l'on connaît.
+  const activite = Object.fromEntries(Object.entries({ naf, nafNomenclature, nafLibelle, naf25, secteur }).filter(([, v]) => v !== null));
   // Une dénomination vide signe un entrepreneur individuel : l'identité est
   // celle d'une personne physique, et elle n'a rien à faire sur une fiche
   // publique intitulée « avis, problèmes, litiges ». Le garde-fou est posé ici,
@@ -105,6 +110,7 @@ export async function synchroniserEntreprise(
 
   const donnees: Prisma.EntrepriseUncheckedCreateInput = {
     ...champs,
+    ...activite,
     slug,
     syncSirene: maintenant,
   };
@@ -112,7 +118,7 @@ export async function synchroniserEntreprise(
   const entreprise = await prisma.entreprise.upsert({
     where: { siren },
     create: donnees,
-    update: { ...champs, syncSirene: maintenant },
+    update: { ...champs, ...activite, syncSirene: maintenant },
   });
 
   await enregistrerDonnees(entreprise.id, "SIRENE", {
@@ -120,7 +126,7 @@ export async function synchroniserEntreprise(
     enseigne: champs.enseigne,
     siretSiege: champs.siretSiege,
     formeJuridique: champs.formeJuridique,
-    naf: champs.naf,
+    naf: naf ?? naf25,
     dateImmatriculation: champs.dateImmatriculation,
     trancheEffectif: champs.trancheEffectif,
     adresseSiege: champs.adresseSiege,
@@ -156,6 +162,11 @@ export async function synchroniserEntreprise(
   let procedureCollective = false;
   try {
     const annonces = await bodacc.annoncesParSiren(siren);
+    // Les mêmes règles que l'import de la nuit : dépôts, procédures et reprises
+    // d'activité se déduisent de l'ensemble des annonces connues.
+    const lues = depuisApi(annonces as unknown as Record<string, unknown>[]);
+    if (lues.length) await prisma.$transaction((tx) => enregistrer(tx, lues, null), { timeout: 30_000 });
+
     const evenements = bodacc.versEvenements(annonces);
     procedureCollective = bodacc.aProcedureCollective(evenements);
 
@@ -223,71 +234,35 @@ export async function synchroniserEntreprise(
     });
   }
 
-  // ── 4. RNE / INPI : capital, dirigeants, greffe, actes ───────────────────
-  if (inpi.inpiConfigure()) {
+  // ── 4. RNE / INPI : capital, activité déclarée, actes, comptes ───────────
+  // Deux appels de plus : on ne les fait pas pendant qu'un visiteur attend. La
+  // collecte de nuit lit le même registre, par les mêmes règles.
+  if (options.avecSite && rneConfigure()) {
     try {
-      const rne = await inpi.parSiren(siren);
-      if (rne) {
-        const misAJour = {
-          capital: rne.capital ?? undefined,
-          devise: rne.devise ?? undefined,
-          greffe: rne.greffe ?? undefined,
-          representantLegal: rne.representantLegal ?? undefined,
-          formeJuridique: rne.formeJuridique ?? undefined,
-          enseigne: rne.nomCommercial ?? undefined,
-          syncRne: maintenant,
-        };
-        await prisma.entreprise.update({ where: { id: entreprise.id }, data: misAJour });
-        await enregistrerDonnees(entreprise.id, "RNE", {
-          capital: rne.capital,
-          greffe: rne.greffe,
-          representantLegal: rne.representantLegal,
-          formeJuridique: rne.formeJuridique,
-          objetSocial: rne.objetSocial,
-        });
-      }
-
-      for (const acte of await inpi.actesParSiren(siren)) {
-        await prisma.evenement.upsert({
-          where: {
-            entrepriseId_source_reference: {
-              entrepriseId: entreprise.id,
-              source: "RNE",
-              reference: acte.reference,
-            },
-          },
-          create: { ...acte, entrepriseId: entreprise.id, source: "RNE", categorie: "depot" },
-          update: { titre: acte.titre, detail: acte.detail, date: acte.date },
-        });
-        nbEvenements++;
-      }
+      await enregistrerUne(prisma, await ouvrirRegistre().societe(siren));
       journal.push({ source: "inpi", statut: "ok" });
     } catch (e) {
       journal.push({ source: "inpi", statut: "erreur", message: String(e) });
     }
   } else {
-    journal.push({ source: "inpi", statut: "inactif", message: "identifiants INPI absents" });
+    journal.push({ source: "inpi", statut: "inactif", message: rneConfigure() ? "lu par la collecte de nuit" : "identifiants INPI absents" });
   }
 
-  // ── 5. Médiateur de la consommation ──────────────────────────────────────
-  try {
-    await rattacherMediateur(entreprise.id, champs.secteur);
-    journal.push({ source: "mediateurs", statut: "ok" });
-  } catch (e) {
-    journal.push({ source: "mediateurs", statut: "erreur", message: String(e) });
-  }
+  // Le médiateur n'est pas déduit du secteur : c'est au professionnel de le
+  // désigner, et une bonne démarche envoyée au mauvais médiateur est perdue.
+  // Il n'est donc retenu que lu sur le site de l'entreprise, par le robot.
 
   // ── 6. Site officiel de l'entreprise ─────────────────────────────────────
-  // Aucun registre public ne publie l'adresse d'un site : sans détection, ce
-  // champ reste vide pour toujours, et avec lui les coordonnées du service
-  // consommateurs, les CGV et le médiateur déclaré.
+  // Aucun registre public ne publie l'adresse d'un site. On la cherche quand
+  // l'appelant a le temps (administration, tâche planifiée) ; jamais pendant
+  // qu'un visiteur attend.
   let site = existante?.siteWeb;
   const JOURS_AVANT_NOUVELLE_TENTATIVE = 30;
   const tenteRecemment =
     existante?.siteWebTenteLe != null &&
     Date.now() - existante.siteWebTenteLe.getTime() < JOURS_AVANT_NOUVELLE_TENTATIVE * 86_400_000;
 
-  if (!site && !tenteRecemment && options.avecSite !== false) {
+  if (!site && !tenteRecemment && options.avecSite) {
     try {
       const indique = await prisma.signalement.findFirst({
         where: { entrepriseId: entreprise.id, entrepriseLibreSite: { not: null } },
@@ -322,50 +297,11 @@ export async function synchroniserEntreprise(
     }
   }
 
-  if (options.avecSite !== false && site && siteOfficiel.enrichissementActif()) {
-    try {
-      const enrichi = await siteOfficiel.enrichir(site);
-      if (enrichi) {
-        await prisma.entreprise.update({
-          where: { id: entreprise.id },
-          data: {
-            siteWeb: enrichi.siteWeb ?? undefined,
-            emailReclamation: enrichi.email ?? undefined,
-            telephoneReclamation: enrichi.telephone ?? undefined,
-            urlCgv: enrichi.urlCgv ?? undefined,
-            urlContactSav: enrichi.urlContactSav ?? undefined,
-            urlMentionsLegales: enrichi.urlMentionsLegales ?? undefined,
-            mediationDeclaree: enrichi.mediationDeclaree ?? undefined,
-            syncSiteOfficiel: maintenant,
-          },
-        });
-        await enregistrerDonnees(
-          entreprise.id,
-          "SITE_OFFICIEL",
-          {
-            siteWeb: enrichi.siteWeb,
-            emailReclamation: enrichi.email,
-            telephoneReclamation: enrichi.telephone,
-            urlCgv: enrichi.urlCgv,
-            urlContactSav: enrichi.urlContactSav,
-            mediationDeclaree: enrichi.mediationDeclaree,
-          },
-          enrichi.siteWeb,
-        );
-        // Une médiation déclarée sur le site est confrontée à la liste publique.
-        if (enrichi.mediationDeclaree) await confirmerMediateurDeclare(entreprise.id, enrichi.mediationDeclaree);
-      }
-      journal.push({ source: "site-officiel", statut: "ok" });
-    } catch (e) {
-      journal.push({ source: "site-officiel", statut: "erreur", message: String(e) });
-    }
-  } else {
-    journal.push({
-      source: "site-officiel",
-      statut: "inactif",
-      message: site ? "enrichissement désactivé" : "site officiel inconnu",
-    });
-  }
+  // Le contenu du site — contacts, conditions, médiateur — est relevé par le
+  // robot, lentement et avec ses preuves. Ici, on lui signale l'adresse.
+  const domaine = site ? normaliserDomaine(site) : null;
+  if (domaine && (await mettreEnFile(prisma, domaine, "fiche"))) journal.push({ source: "site-officiel", statut: "ok", message: `${domaine} : visite demandée au robot` });
+  else journal.push({ source: "site-officiel", statut: "inactif", message: domaine ? "site partagé entre plusieurs vendeurs" : "site officiel inconnu" });
 
   // ── 7. Marqueur de procédure collective (impacte l'indice de transparence) ─
   if (procedureCollective) {
@@ -375,6 +311,8 @@ export async function synchroniserEntreprise(
     });
   }
 
+  await toucher(prisma, "ENTREPRISE", siren, "synchronisation demandée", 20);
+
   return {
     siren,
     entrepriseId: entreprise.id,
@@ -383,76 +321,6 @@ export async function synchroniserEntreprise(
     evenements: nbEvenements,
     etablissements: etablissements.length,
   };
-}
-
-/** Rattache un médiateur présumé compétent d'après le secteur d'activité. */
-async function rattacherMediateur(entrepriseId: string, secteur: string | null) {
-  const entreprise = await prisma.entreprise.findUnique({ where: { id: entrepriseId } });
-  if (!entreprise || entreprise.mediateurId) return;
-
-  const annuaire = await chargerAnnuaire();
-  const candidats = mediateurs.candidatsPourSecteur(annuaire, secteur);
-  if (!candidats.length) return;
-
-  const choisi = candidats[0];
-  const enregistre = await enregistrerMediateur(choisi);
-  await prisma.entreprise.update({
-    where: { id: entrepriseId },
-    data: { mediateurId: enregistre.id, syncMediateurs: new Date() },
-  });
-}
-
-async function confirmerMediateurDeclare(entrepriseId: string, extrait: string) {
-  const annuaire = await chargerAnnuaire();
-  const normalise = extrait
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-
-  const trouve = annuaire.find((m) => {
-    const nom = m.nom
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .toLowerCase();
-    return nom.length > 6 && normalise.includes(nom);
-  });
-  if (!trouve) return;
-
-  const enregistre = await enregistrerMediateur(trouve);
-  await prisma.entreprise.update({
-    where: { id: entrepriseId },
-    data: { mediateurId: enregistre.id, mediateurAdhesionDepuis: ADHESION_DECLAREE, syncMediateurs: new Date() },
-  });
-}
-
-async function enregistrerMediateur(m: mediateurs.MediateurPublic) {
-  const slug = mediateurs.slugMediateur(m.nom);
-  return prisma.mediateur.upsert({
-    where: { slug },
-    create: {
-      slug,
-      nom: m.nom,
-      organisme: m.type,
-      secteurs: [m.libelleSecteur, m.categorie].filter((s): s is string => Boolean(s)),
-      siteWeb: m.url,
-      verifieLe: new Date(),
-    },
-    update: { siteWeb: m.url ?? undefined, verifieLe: new Date() },
-  });
-}
-
-// L'annuaire des médiateurs est mensuel : un cache en mémoire suffit.
-let cacheAnnuaire: { valeur: mediateurs.MediateurPublic[]; expire: number } | null = null;
-
-export async function chargerAnnuaire(): Promise<mediateurs.MediateurPublic[]> {
-  if (cacheAnnuaire && cacheAnnuaire.expire > Date.now()) return cacheAnnuaire.valeur;
-  try {
-    const valeur = await mediateurs.annuaireComplet();
-    cacheAnnuaire = { valeur, expire: Date.now() + 6 * 3_600_000 };
-    return valeur;
-  } catch {
-    return cacheAnnuaire?.valeur ?? [];
-  }
 }
 
 /** Recherche « à chaud » utilisée par l'annuaire et le formulaire de signalement. */

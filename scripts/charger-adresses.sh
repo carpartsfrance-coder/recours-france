@@ -6,6 +6,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 URL=$(grep -m1 '^DATABASE_URL' .env | cut -d= -f2- | tr -d '"' | sed 's/?.*//')
 [ -n "$URL" ] || { echo "DATABASE_URL introuvable dans .env" >&2; exit 1; }
+# La base peut couper toute requête à douze secondes : le chargement dure plus.
+export PGOPTIONS="-c statement_timeout=0"
 FICHIER="$PWD/storage/adresses-sieges.tsv"
 [ -f "$FICHIER" ] || { echo "Fichier de transit absent : lancez d'abord npm run adresses:extraire" >&2; exit 1; }
 

@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
 import { LIENS_VALABLES_DEPUIS, prolongerJeton, resoudreJetonSuivi } from "@/lib/auth";
-import { mediateurPublie } from "@/lib/mediation";
+import { mediateurDe } from "@/lib/contacts";
 import { construireGuide } from "@/lib/demarches";
 import { declarationPublique, titreSignalement } from "@/lib/observatoire";
 import {
@@ -88,7 +88,7 @@ export default async function Dossier({
   const entreprise = signalement.entreprise;
   const nom = entreprise?.denomination ?? signalement.entrepriseLibreNom ?? "l’entreprise";
   const publie = signalement.moderation === "PUBLIE" && entreprise !== null;
-  const mediateur = entreprise ? mediateurPublie(entreprise) : null;
+  const mediateur = entreprise ? await mediateurDe(prisma, { siren: entreprise.siren }, entreprise) : null;
 
   const titre = titreSignalement(nom, {
     categorie: signalement.categorie,
@@ -123,7 +123,7 @@ export default async function Dossier({
           <div className="rfx-bloc rfx-bloc--alt" style={{ marginTop: 20, padding: "12px 16px" }}>
             <p className="rfx-source" style={{ margin: 0 }}>
               Vous consultez votre signalement par un lien sécurisé, sans compte ni mot de passe.
-              Conservez ce lien : il reste valable douze mois et se prolonge à chaque visite.
+              Conservez ce lien : il reste valable 90 jours et se prolonge à chaque visite.
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export default async function Dossier({
               </p>
               {entreprise ? (
                 <p style={{ marginTop: 10 }}>
-                  <Link href={`/entreprises/${entreprise.slug}#signalements`}>
+                  <Link href={`/entreprises/${entreprise.slug}#dossiers`}>
                     Voir la version publique
                   </Link>
                 </p>

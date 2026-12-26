@@ -65,7 +65,7 @@ export default async function PageTunnel({
       nom={cible.nom}
       lieu={cible.commune ?? null}
       siren={cible.siren ? formatSiren(cible.siren) : null}
-      familles={famillesPour(cible.naf ?? null, cible.secteur ?? null)}
+      familles={famillesPour(cible.famille)}
       preselection={preselection}
       fiche={cible.fiche}
       societe={cible.societe}

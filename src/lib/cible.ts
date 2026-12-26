@@ -3,6 +3,7 @@ import { lireBrouillon } from "@/lib/brouillon";
 import { CIBLE_LIBRE } from "@/lib/tunnel";
 import { prisma } from "@/lib/db";
 import { nomAffiche, normaliserDomaine } from "@/lib/boutiques";
+import { familleActeur, type Famille } from "@/lib/referentiels/familles";
 
 /**
  * Ce que vise un signalement : une entreprise répertoriée, ou une saisie libre.
@@ -27,10 +28,10 @@ export type Cible = {
   site: string | null;
   secteur: string | null;
   commune: string | null;
-  /** Le SIREN et le code d'activité : l'en-tête du tunnel affiche le premier,
-   *  et le second décide de l'ordre des familles de litige. */
+  /** Affiché dans l'en-tête du tunnel. */
   siren: string | null;
-  naf: string | null;
+  /** Le métier, qui décide de l'ordre des familles de litige. */
+  famille: Famille | null;
   /**
    * La fiche publique de la cible, quand elle en a une.
    *
@@ -82,7 +83,7 @@ export async function resoudreCible(slug: string, via?: string | null): Promise<
       secteur: null,
       commune: null,
       siren: null,
-      naf: null,
+      famille: null,
       fiche: boutique ? `/boutiques/${boutique.slug}` : null,
       boutiqueId: boutique?.id ?? null,
       societe: null,
@@ -117,7 +118,7 @@ export async function resoudreCible(slug: string, via?: string | null): Promise<
     secteur: base.secteur,
     commune: base.commune,
     siren: base.siren,
-    naf: base.naf,
+    famille: familleActeur({ naf: base.naf, nomenclature: base.nafNomenclature, naf25: base.naf25, categorieJuridique: base.categorieJuridique }),
     fiche: depuisBoutique ? `/boutiques/${depuisBoutique.slug}` : `/entreprises/${base.slug}`,
     boutiqueId: depuisBoutique?.id ?? null,
     societe: depuisBoutique ? base.denomination : null,

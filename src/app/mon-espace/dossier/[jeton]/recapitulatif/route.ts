@@ -1,8 +1,10 @@
+import { contactGeneral, contactsDe, mediateurDe } from "@/lib/contacts";
 import { prisma } from "@/lib/db";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { genererPdf } from "@/lib/pdf";
 import { construireGuide, type Categorie, type ContactPrealable } from "@/lib/demarches";
-import { adressePostale, formatDateLongue, formatMontant, LIBELLES_CATEGORIE, LIBELLES_STATUT, avecJustificatif} from "@/lib/format";
+import { adresseMontrable } from "@/lib/faits/retraits";
+import { formatDateLongue, formatMontant, LIBELLES_CATEGORIE, LIBELLES_STATUT, avecJustificatif} from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +27,9 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ jet
   const entreprise = signalement.entreprise;
   const nomEntreprise = entreprise?.denomination ?? signalement.entrepriseLibreNom ?? "Entreprise non identifiée";
   const verifie = avecJustificatif(signalement.niveauVerification);
+  const [mediateur, courriel, siege] = entreprise
+    ? await Promise.all([mediateurDe(prisma, { siren: entreprise.siren }, entreprise), contactsDe(prisma, { siren: entreprise.siren }).then((c) => contactGeneral(c, "EMAIL")), entreprise.adresseSiege ? adresseMontrable(prisma, entreprise) : null])
+    : [null, null, null];
 
   const guide = construireGuide({
     categorie: signalement.categorie as Categorie,
@@ -32,7 +37,7 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ jet
     dateSignalement: signalement.creeLe,
     reference: signalement.reference,
     verifie,
-    mediateur: entreprise?.mediateur ?? null,
+    mediateur,
   });
 
   const pdf = genererPdf({
@@ -45,18 +50,8 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ jet
       { type: "cle-valeur", cle: "Reference", valeur: signalement.reference },
       { type: "cle-valeur", cle: "Entreprise", valeur: nomEntreprise },
       ...(entreprise?.siren ? [{ type: "cle-valeur" as const, cle: "SIREN", valeur: entreprise.siren }] : []),
-      ...(entreprise?.adresseSiege
-        ? [
-            {
-              type: "cle-valeur" as const,
-              cle: "Siege social",
-              valeur: adressePostale(entreprise) ?? "",
-            },
-          ]
-        : []),
-      ...(entreprise?.emailReclamation
-        ? [{ type: "cle-valeur" as const, cle: "Service consommateurs", valeur: entreprise.emailReclamation }]
-        : []),
+      ...(siege ? [{ type: "cle-valeur" as const, cle: "Siege social", valeur: siege }] : []),
+      ...(courriel ? [{ type: "cle-valeur" as const, cle: "Service client", valeur: courriel.valeur }] : []),
       { type: "cle-valeur", cle: "Categorie", valeur: LIBELLES_CATEGORIE[signalement.categorie] },
       {
         type: "cle-valeur",
@@ -110,19 +105,19 @@ export async function GET(_requete: Request, { params }: { params: Promise<{ jet
       { type: "titre", texte: "Delais utiles" },
       ...guide.delaisUtiles.map((d) => ({ type: "cle-valeur" as const, cle: d.libelle, valeur: d.valeur })),
 
-      ...(entreprise?.mediateur
+      ...(mediateur
         ? [
             { type: "filet" as const },
             { type: "titre" as const, texte: "Mediateur de la consommation" },
-            { type: "cle-valeur" as const, cle: "Mediateur", valeur: entreprise.mediateur.nom },
+            { type: "cle-valeur" as const, cle: "Mediateur", valeur: mediateur.nom },
             {
               type: "cle-valeur" as const,
               cle: "Delai d'instruction",
-              valeur: entreprise.mediateur.delaiInstruction ?? "90 jours",
+              valeur: mediateur.delaiInstruction ?? "90 jours",
             },
-            { type: "cle-valeur" as const, cle: "Cout", valeur: entreprise.mediateur.coutConsommateur ?? "Gratuit" },
-            ...(entreprise.mediateur.siteWeb
-              ? [{ type: "cle-valeur" as const, cle: "Site", valeur: entreprise.mediateur.siteWeb }]
+            { type: "cle-valeur" as const, cle: "Cout", valeur: "Gratuit" },
+            ...(mediateur.siteWeb
+              ? [{ type: "cle-valeur" as const, cle: "Site", valeur: mediateur.siteWeb }]
               : []),
           ]
         : []),

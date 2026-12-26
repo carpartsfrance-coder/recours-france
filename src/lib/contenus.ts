@@ -4,43 +4,8 @@
  * les emails, pour qu'aucune formulation ne diverge d'un écran à l'autre.
  */
 
-export const VERSION_METHODOLOGIE = "1.0";
-export const DATE_METHODOLOGIE = "17 août 2026";
-
-export const METHODOLOGIE: { q: string; a: string }[] = [
-  {
-    q: "Données issues des sources publiques",
-    a: "Identité légale, activité, dirigeants, établissements, dépôts de comptes et événements juridiques proviennent de Sirene (Insee), du RNE (INPI) et du BODACC. Elles sont reprises telles que publiées, avec la date de synchronisation.",
-  },
-  {
-    q: "Données issues des utilisateurs",
-    a: "Les signalements, montants, motifs et avis sont déclarés par les consommateurs. Ils portent toujours la mention de leur niveau de vérification.",
-  },
-  {
-    q: "Ce qu’est un signalement accompagné d’un justificatif, et quand la pièce est examinée",
-    a: "Une pièce peut être déposée : facture, commande, contrat, preuve de paiement ou échange avec le professionnel. Elle est horodatée et scellée, et un contrôle automatique compare le nom de l’entreprise, la date et le montant avec le signalement. Elle n’est examinée par une personne que si l’entreprise conteste le signalement — et cet examen porte alors sur la réalité du signalement, jamais sur le bien-fondé de la réclamation.",
-  },
-  {
-    q: "Comment une résolution est confirmée",
-    a: "Le consommateur confirme lui-même la résolution après clôture. Sans confirmation, le signalement reste en cours, non résolu ou abandonné : il n’est jamais compté comme résolu.",
-  },
-  {
-    q: "Comment les statistiques sont calculées",
-    a: "Les taux de réponse, de résolution et les délais sont calculés sur les seuls signalements avec justificatif, en base glissante de douze mois, à partir de ce que déclarent les consommateurs. Les délais sont des médianes, jamais des moyennes.",
-  },
-  {
-    q: "À partir de quel volume un score est publié",
-    a: "Le score d’expérience des consommateurs n’est publié qu’à partir de 30 signalements avec justificatif sur douze mois. En dessous, seul l’indice de transparence, fondé sur les données publiques, est affiché.",
-  },
-  {
-    q: "Ce que Recours France ne fait pas encore",
-    a: "La plateforme ne transmet pas les réclamations aux professionnels, ne recueille pas leurs réponses et ne suit pas la procédure à la place du consommateur. Les réponses, statuts et délais affichés sont déclarés par les consommateurs.",
-  },
-  {
-    q: "Nature des informations fournies",
-    a: "Les démarches proposées sont des informations générales et des parcours prédéfinis, établis à partir des textes applicables. Elles ne constituent pas une consultation juridique personnalisée.",
-  },
-];
+export const VERSION_METHODOLOGIE = "2.0";
+export const DATE_METHODOLOGIE = "décembre 2026";
 
 export const STATUTS_EXPLIQUES: { libelle: string; description: string; ton: string }[] = [
   { libelle: "Déclaré", description: "Signalement enregistré, sans contrôle de justificatif.", ton: "var(--rf-texte-desactive)" },
@@ -90,44 +55,12 @@ export const APRES_SIGNALEMENT: string[] = [
   "Les recours officiels disponibles, et SignalConso lorsque cette démarche est pertinente",
 ];
 
-export const POIDS_TRANSPARENCE = [
-  { label: "Identité légale vérifiée", weight: "20 pts" },
-  { label: "Société active", weight: "15 pts" },
-  { label: "Ancienneté", weight: "10 pts" },
-  { label: "Régularité des dépôts de comptes", weight: "25 pts" },
-  { label: "Cohérence Sirene / RNE / BODACC", weight: "15 pts" },
-  { label: "Absence de procédure collective", weight: "15 pts" },
-];
-
-export const POIDS_EXPERIENCE = [
-  { label: "Taux de réponse déclaré", weight: "30 pts" },
-  { label: "Résolutions complètes confirmées", weight: "25 pts" },
-  { label: "Délai médian de résolution", weight: "20 pts" },
-  { label: "Part de signalements non résolus", weight: "15 pts" },
-  { label: "Évolution sur 90 jours", weight: "10 pts" },
-];
-
-export const REGLES_STATISTIQUES = [
-  {
-    metric: "Signalements déclarés",
-    rule: "Nombre de signalements enregistrés sur les douze derniers mois, tous niveaux de vérification confondus. Un signalement par consommateur et par litige ; les doublons sont fusionnés.",
-  },
-  {
-    metric: "Signalements vérifiés",
-    rule: "Sous-ensemble des signalements déclarés accompagnés d’une pièce déposée, horodatée et scellée. C’est la base de tous les indicateurs de comportement.",
-  },
-  {
-    metric: "Taux de réponse déclaré",
-    rule: "Part des signalements avec justificatif pour lesquels le consommateur déclare avoir reçu une réponse du professionnel. Recours France ne reçoit pas ces réponses.",
-  },
-  {
-    metric: "Taux de résolution",
-    rule: "Part des signalements avec justificatif clôturés dont la résolution a été confirmée par le consommateur. Un signalement abandonné ou sans retour n’est jamais compté comme résolu.",
-  },
-  {
-    metric: "Délai médian de résolution",
-    rule: "Médiane des délais entre le signalement et la confirmation de résolution, sur les signalements avec justificatif résolus des douze derniers mois.",
-  },
+/** Chaque chiffre d'une fiche : ce qu'il compte, sur quoi, et quand il se tait. */
+export const INDICATEURS: { nom: string; regle: string }[] = [
+  { nom: "Nombre de dossiers", regle: "Les dossiers publiés sur trente jours, douze mois, et depuis le début. La même personne, pour le même motif et la même date, compte une seule fois. Les dossiers retirés et les essais ne comptent pas." },
+  { nom: "Réponse en trente jours", regle: "La part des clients qui déclarent une réponse du professionnel dans les trente jours. Ne comptent que les dossiers où il a été contacté, et qui ont plus de trente jours : un dossier d’hier n’est pas un silence." },
+  { nom: "Solution trouvée", regle: "La part des dossiers dont le client a confirmé la solution, parmi ceux dont il a donné l’issue. Un dossier sans nouvelle n’est compté ni comme une réussite, ni comme un échec." },
+  { nom: "Délais", regle: "Le délai du milieu : la moitié des réponses sont arrivées avant, l’autre moitié après. Jamais une moyenne, qu’un seul cas extrême suffit à fausser." },
 ];
 
 export const DROITS_ET_RECTIFICATION = [
@@ -149,37 +82,14 @@ export const DROITS_ET_RECTIFICATION = [
   },
 ];
 
-export const SOURCES_PUBLIQUES = [
-  {
-    name: "Répertoire Sirene",
-    desc: "Identité légale, activité principale, établissements, effectif déclaré et état administratif.",
-    tag: "Insee",
-    freq: "Synchronisé chaque jour",
-  },
-  {
-    name: "Registre national des entreprises",
-    desc: "Forme juridique, dirigeants, capital, modifications statutaires et pièces déposées.",
-    tag: "INPI / RNE",
-    freq: "Synchronisé chaque jour",
-  },
-  {
-    name: "BODACC",
-    desc: "Dépôts de comptes annuels, procédures collectives, ventes et cessions, autres annonces légales.",
-    tag: "BODACC",
-    freq: "Synchronisé chaque jour",
-  },
-  {
-    name: "Liste des médiateurs de la consommation",
-    desc: "Médiateur compétent, rapproché de la liste publique des médiateurs référencés par la CECMC.",
-    tag: "Donnée publique",
-    freq: "Vérifié chaque mois",
-  },
-  {
-    name: "Site officiel de l’entreprise",
-    desc: "URL, téléphone et email du service consommateurs, conditions générales, page contact et mention de médiation.",
-    tag: "Site de l’entreprise",
-    freq: "Vérifié à chaque synchronisation",
-  },
+export const SOURCES_PUBLIQUES: { nom: string; role: string; producteur: string }[] = [
+  { nom: "Répertoire Sirene", role: "Nom, SIREN, activité, adresse, établissements, et si l’entreprise est ouverte ou fermée.", producteur: "Insee" },
+  { nom: "Comptes annuels", role: "Chiffre d’affaires, résultat, dettes, quand l’entreprise ne les a pas déclarés confidentiels.", producteur: "INPI et Banque de France" },
+  { nom: "BODACC", role: "Annonces légales : dépôts de comptes, ventes d’activité, procédures devant le tribunal.", producteur: "DILA" },
+  { nom: "Qualifications RGE", role: "Travaux couverts, établissement et dates de validité.", producteur: "ADEME" },
+  { nom: "RappelConso", role: "Produits rappelés, quand le nom de l’entreprise est écrit dans l’avis.", producteur: "DGCCRF" },
+  { nom: "Liste des médiateurs", role: "Pour vérifier que le médiateur cité par un site existe bien.", producteur: "CECMC" },
+  { nom: "Site du professionnel", role: "Contacts, conditions de vente, retours, médiateur désigné.", producteur: "L’entreprise elle-même" },
 ];
 
 export const PIECES_UTILES = [

@@ -5,6 +5,7 @@ import { ListePuces, PageEditoriale } from "@/components/page-editoriale";
 export const metadata: Metadata = {
   title: "Accessibilité",
   description: "Déclaration d’accessibilité de Recours France : conformité RGAA, points connus et contact.",
+  alternates: { canonical: "/accessibilite" },
 };
 
 export default function Accessibilite() {

@@ -4,9 +4,10 @@
  * état administratif, effectifs, dirigeants, comptes agrégés.
  * https://recherche-entreprises.api.gouv.fr/docs
  */
+import { villeEtrangere } from "../format";
 import { appelJson, dateOuNull, variable} from "./http";
 import { NATURES_JURIDIQUES } from "../referentiels/natures-juridiques";
-import { libelleNaf, secteurDepuisNaf } from "../referentiels/naf";
+import { libelleNaf, rangerActivite, secteurDepuisNaf } from "../referentiels/naf";
 
 const BASE = variable("RECHERCHE_ENTREPRISES_URL", "https://recherche-entreprises.api.gouv.fr");
 
@@ -15,6 +16,8 @@ type Siege = {
   adresse?: string | null;
   code_postal?: string | null;
   libelle_commune?: string | null;
+  libelle_commune_etranger?: string | null;
+  libelle_pays_etranger?: string | null;
   departement?: string | null;
   region?: string | null;
   latitude?: string | null;
@@ -45,6 +48,8 @@ export type ResultatRecherche = {
   sigle: string | null;
   nature_juridique: string | null;
   activite_principale: string | null;
+  /** Donné à côté de l'ancien code pendant la transition, sous réserve de confirmation. */
+  activite_principale_naf25?: string | null;
   section_activite_principale: string | null;
   date_creation: string | null;
   date_fermeture: string | null;
@@ -150,7 +155,7 @@ export async function parSirenMemeMasque(siren: string): Promise<ResultatRecherc
 /** Normalise un résultat d'API en champs de la table Entreprise. */
 export function versEntreprise(r: ResultatRecherche) {
   const siege = r.siege ?? {};
-  const naf = r.activite_principale ?? siege.activite_principale ?? null;
+  const activite = rangerActivite(r.activite_principale ?? siege.activite_principale ?? null, null, r.activite_principale_naf25);
   const enseigne =
     siege.nom_commercial?.trim() ||
     (siege.liste_enseignes && siege.liste_enseignes.length ? siege.liste_enseignes[0].trim() : null);
@@ -175,9 +180,9 @@ export function versEntreprise(r: ResultatRecherche) {
     siretSiege: siege.siret ?? null,
     formeJuridique: r.nature_juridique ? (NATURES_JURIDIQUES[r.nature_juridique] ?? null) : null,
     categorieJuridique: r.nature_juridique,
-    naf,
-    nafLibelle: naf ? libelleNaf(naf) : null,
-    secteur: naf ? secteurDepuisNaf(naf) : null,
+    ...activite,
+    nafLibelle: libelleNaf(activite.naf, activite.nafNomenclature),
+    secteur: activite.naf ? secteurDepuisNaf(activite.naf, activite.nafNomenclature) : null,
     dateImmatriculation: dateOuNull(r.date_creation),
     dateCessation: dateOuNull(r.date_fermeture),
     trancheEffectif: r.tranche_effectif_salarie ?? null,
@@ -185,7 +190,7 @@ export function versEntreprise(r: ResultatRecherche) {
     numeroTva: (Array.isArray(r.tva) ? r.tva[0] : r.tva) ?? null,
     adresseSiege: siege.adresse?.trim() ?? null,
     codePostal: siege.code_postal ?? null,
-    commune: siege.libelle_commune ?? null,
+    commune: siege.libelle_commune ?? villeEtrangere(siege.libelle_commune_etranger ?? null, siege.libelle_pays_etranger ?? null),
     departement: siege.departement ?? null,
     region: siege.region ?? null,
     latitude: siege.latitude ? Number(siege.latitude) : null,
@@ -194,6 +199,12 @@ export function versEntreprise(r: ResultatRecherche) {
     nombreEtablissements: r.nombre_etablissements ?? 0,
     nombreEtablissementsOuverts: r.nombre_etablissements_ouverts ?? 0,
   };
+}
+
+/** Un code absent ou de l'autre nomenclature n'efface pas celui que l'on connaît. */
+export function activiteDuLieu(code: string | null | undefined): { naf?: string; naf25?: string } {
+  const a = rangerActivite(code ?? null);
+  return { ...(a.naf ? { naf: a.naf } : {}), ...(a.naf25 ? { naf25: a.naf25 } : {}) };
 }
 
 /** Établissements connus via l'API (siège + établissements correspondants). */
@@ -216,9 +227,9 @@ export function versEtablissements(r: ResultatRecherche) {
       enseigne: e.nom_commercial?.trim() ?? null,
       adresse: e.adresse?.trim() ?? null,
       codePostal: e.code_postal ?? null,
-      commune: e.libelle_commune ?? null,
+      commune: e.libelle_commune ?? villeEtrangere(e.libelle_commune_etranger ?? null, e.libelle_pays_etranger ?? null),
       departement: e.departement ?? null,
-      naf: e.activite_principale ?? null,
+      ...activiteDuLieu(e.activite_principale),
       actif: e.etat_administratif !== "F",
       dateCreation: dateOuNull(e.date_creation),
       dateFermeture: dateOuNull(e.date_fermeture),

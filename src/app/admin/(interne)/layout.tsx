@@ -3,6 +3,7 @@ import { Logo } from "@/components/logo";
 import { redirect } from "next/navigation";
 import { adminCourant } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { questionsAVoir } from "@/lib/faits/decisions";
 import { deconnexionAdmin } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,10 @@ const LIENS: { href: string; libelle: string; compteur?: string }[] = [
   { href: "/admin/entreprises", libelle: "Fiches entreprises" },
   { href: "/admin/corrections", libelle: "Erreurs signalées", compteur: "corrections" },
   { href: "/admin/revendications", libelle: "Revendications", compteur: "revendications" },
+  { href: "/admin/verifications", libelle: "Vérifications", compteur: "verifications" },
+  { href: "/admin/fiches", libelle: "Atelier d’une fiche" },
+  { href: "/admin/donnees", libelle: "Données et publication", compteur: "publications" },
+  { href: "/admin/mesure", libelle: "Mesure" },
   { href: "/admin/journal", libelle: "Journal d’audit" },
 ];
 
@@ -23,14 +28,16 @@ export default async function LayoutInterne({ children }: { children: React.Reac
   const admin = await adminCourant();
   if (!admin) redirect("/admin/connexion");
 
-  const [justificatifs, avis, corrections, revendications, contestations] = await Promise.all([
+  const [justificatifs, avis, corrections, revendications, contestations, verifications, publications] = await Promise.all([
     prisma.justificatif.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.avis.count({ where: { moderation: "EN_ATTENTE" } }),
-    prisma.correction.count({ where: { etat: "EN_ATTENTE" } }),
+    Promise.all([prisma.correction.count({ where: { etat: "EN_ATTENTE" } }), prisma.correctionBoutique.count({ where: { etat: "EN_ATTENTE" } })]).then(([a, b]) => a + b),
     prisma.revendication.count({ where: { etat: "EN_ATTENTE" } }),
     prisma.contestation.count({ where: { etat: "PIECE_FOURNIE" } }),
+    prisma.verification.count({ where: questionsAVoir() }),
+    prisma.publication.count({ where: { etat: "BLOQUEE" } }),
   ]);
-  const compteurs: Record<string, number> = { justificatifs, avis, corrections, revendications, contestations };
+  const compteurs: Record<string, number> = { justificatifs, avis, corrections, revendications, contestations, verifications, publications };
 
   return (
     <div className="rf-admin">
@@ -79,7 +86,7 @@ export default async function LayoutInterne({ children }: { children: React.Reac
           </p>
         </div>
       </nav>
-      <div className="rf-admin__contenu">{children}</div>
+      <main id="contenu" className="rf-admin__contenu">{children}</main>
     </div>
   );
 }

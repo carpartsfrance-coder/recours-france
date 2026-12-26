@@ -125,7 +125,7 @@ export async function prolongerJeton(jeton: string) {
 export function empreinteIp(ip: string | null | undefined): string | null {
   if (!ip) return null;
   return createHash("sha256")
-    .update(`${ip}|${process.env.APP_SECRET ?? "sel-par-defaut"}`)
+    .update(`${ip}|${process.env.APP_SECRET || "sel-par-defaut"}`)
     .digest("hex")
     .slice(0, 32);
 }

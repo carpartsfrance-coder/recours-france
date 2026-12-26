@@ -18,6 +18,7 @@ import { recalculerIndices } from "@/lib/stats";
 import { synchroniserEntreprise } from "@/lib/sources";
 import { envoyerResultatVerification, envoyerAccuseDemande, envoyerIssueContestation } from "@/lib/emails";
 import { supprimerPiece } from "@/lib/upload";
+import { apresDossier } from "@/lib/publication/apres";
 
 export type EtatAdmin = { message?: string; erreur?: string; succes?: boolean };
 
@@ -129,7 +130,7 @@ export async function controlerJustificatif(_precedent: EtatAdmin, donnees: Form
   );
   revalidatePath("/admin/justificatifs");
   revalidatePath("/admin/signalements");
-  await viderLaFichePublique(id);
+  await apresDossier(piece.signalementId);
   return { succes: true, message: accepte ? "Pièce retenue après examen." : "Pièce écartée." };
 }
 
@@ -163,7 +164,7 @@ export async function modererSignalement(_precedent: EtatAdmin, donnees: FormDat
   if (signalement.entrepriseId) await recalculerIndices(signalement.entrepriseId).catch(() => undefined);
   await journaliser(admin.id, `signalement.${decision}`, "signalement", id, signalement.reference);
   revalidatePath("/admin/signalements");
-  await viderLaFichePublique(id);
+  await apresDossier(id);
   return { succes: true, message: "Décision enregistrée." };
 }
 
@@ -193,6 +194,7 @@ export async function declasserSignalement(_precedent: EtatAdmin, donnees: FormD
   if (signalement.entrepriseId) await recalculerIndices(signalement.entrepriseId).catch(() => undefined);
   await journaliser(admin.id, "signalement.declasse", "signalement", id, motif);
   revalidatePath("/admin/signalements");
+  await apresDossier(id);
   return { succes: true, message: "Signalement déclassé." };
 }
 
@@ -230,7 +232,7 @@ export async function resynchroniserFiche(_precedent: EtatAdmin, donnees: FormDa
   const siren = String(donnees.get("siren") ?? "").replace(/\D/g, "");
   if (siren.length !== 9) return { erreur: "SIREN invalide." };
 
-  const resultat = await synchroniserEntreprise(siren);
+  const resultat = await synchroniserEntreprise(siren, { avecSite: true });
   if (!resultat) return { erreur: "SIREN introuvable dans les registres publics." };
   await recalculerIndices(resultat.entrepriseId).catch(() => undefined);
 
@@ -259,7 +261,7 @@ export async function definirSiteOfficiel(_precedent: EtatAdmin, donnees: FormDa
 
   await journaliser(admin.id, "entreprise.site", "entreprise", id, site);
   revalidatePath("/admin/entreprises");
-  return { succes: true, message: site ? "Site enregistré et enrichissement relancé." : "Site retiré." };
+  return { succes: true, message: site ? "Site enregistré. Le robot le visitera à son prochain passage." : "Site retiré." };
 }
 
 // ── Corrections et revendications ───────────────────────────────────────────
@@ -270,18 +272,18 @@ export async function traiterCorrection(_precedent: EtatAdmin, donnees: FormData
   const decision = String(donnees.get("decision") ?? "");
   const reponse = String(donnees.get("reponse") ?? "").trim().slice(0, 800);
 
-  const correction = await prisma.correction.findUnique({ where: { id }, include: { entreprise: true } });
+  const boutique = donnees.get("genre") === "boutique";
+  const correction = boutique ? await prisma.correctionBoutique.findUnique({ where: { id } }) : await prisma.correction.findUnique({ where: { id } });
   if (!correction) return { erreur: "Demande introuvable." };
 
-  await prisma.correction.update({
-    where: { id },
-    data: {
-      etat: decision === "accepter" ? "ACCEPTEE" : decision === "refuser" ? "REFUSEE" : "EN_COURS",
-      reponse: reponse || null,
-      traiteLe: new Date(),
-      traitePar: admin.nom,
-    },
-  });
+  const data = {
+    etat: decision === "accepter" ? "ACCEPTEE" as const : decision === "refuser" ? "REFUSEE" as const : "EN_COURS" as const,
+    reponse: reponse || null,
+    traiteLe: new Date(),
+    traitePar: admin.nom,
+  };
+  if (boutique) await prisma.correctionBoutique.update({ where: { id }, data });
+  else await prisma.correction.update({ where: { id }, data });
 
   if (reponse) {
     await envoyerAccuseDemande(
@@ -291,7 +293,7 @@ export async function traiterCorrection(_precedent: EtatAdmin, donnees: FormData
     ).catch(() => undefined);
   }
 
-  await journaliser(admin.id, `correction.${decision}`, "correction", id, correction.champ);
+  await journaliser(admin.id, `correction.${decision}`, boutique ? "correction-boutique" : "correction", id, correction.champ);
   revalidatePath("/admin/corrections");
   return { succes: true, message: "Demande traitée." };
 }
@@ -426,26 +428,6 @@ export async function trancherContestation(_precedent: EtatAdmin, donnees: FormD
 
   await journaliser(admin.id, retenue ? "contestation.retenue" : "contestation.ecartee", "contestation", id, motif || undefined);
   revalidatePath("/admin/contestations");
+  if (retenue) await apresDossier(contestation.signalementId);
   return { succes: true, message: retenue ? "Contestation retenue, signalement retiré." : "Contestation écartée, signalement maintenu." };
-}
-
-/**
- * Une décision de modération change la fiche publique, qui est en cache.
- *
- * Publier ou déclasser un signalement sans vider ce cache laisse la fiche
- * mentir pendant vingt-quatre heures — dans un sens comme dans l'autre, et le
- * second est le plus gênant : un signalement retiré resterait affiché.
- */
-async function viderLaFichePublique(signalementId: string) {
-  try {
-    const s = await prisma.signalement.findUnique({
-      where: { id: signalementId },
-      select: { entreprise: { select: { slug: true } }, boutique: { select: { slug: true } } },
-    });
-    if (s?.entreprise) revalidatePath(`/entreprises/${s.entreprise.slug}`);
-    if (s?.boutique) revalidatePath(`/boutiques/${s.boutique.slug}`);
-  } catch {
-    // Le cache expire de toute façon ; l'échec ne doit pas faire échouer la
-    // décision de modération, qui est déjà écrite.
-  }
 }

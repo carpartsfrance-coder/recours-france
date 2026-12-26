@@ -28,3 +28,9 @@ public/_maquettes/
 # État de reprise du transfert vers la production.
 .transfert-etat
 .collecte-etat.json
+
+# Fichiers publics téléchargés par la collecte : volumineux, et refaits à la demande.
+.collecte/
+
+# Captures d’écran des essais
+/captures

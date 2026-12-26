@@ -34,6 +34,11 @@ export function typo(texte: string): string {
       // précédent doit exister : une chaîne ouverte par « ? » n'est pas une
       // ponctuation à espacer.
       .replace(new RegExp(`(\\S)${ESPACES}([;!?»])`, "g"), `$1${INSECABLE}$2`)
+      // Entre un nombre et son unité : « 41,3 » en fin de ligne et « % » au début
+      // de la suivante se lisent comme deux choses.
+      .replace(new RegExp(`(\\d)${ESPACES}(%|€|[kM]€|Md€)`, "g"), `$1${INSECABLE}$2`)
+      // Un SIREN, un SIRET, un téléphone : des chiffres par groupes, qui se lisent d'un trait.
+      .replace(/(?:\bSIRE[NT] )?\b\d{3} \d{3} \d{3}(?: \d{5})?\b|\b0\d(?: \d{2}){4}\b/g, (n) => n.replaceAll(" ", INSECABLE))
       // Avant le deux-points, seulement lorsqu'il ponctue.
       .replace(new RegExp(`(\\S)${ESPACES}:(?=[ \\t\\u00A0\\u202F]|$)`, "g"), `$1${INSECABLE}:`)
   );

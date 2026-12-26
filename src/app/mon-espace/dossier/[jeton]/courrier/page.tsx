@@ -6,7 +6,8 @@ import { prisma } from "@/lib/db";
 import { resoudreJetonSuivi } from "@/lib/auth";
 import { modeleRelance } from "@/lib/demarches";
 import { CopierTexte } from "@/app/signaler/confirmation/[jeton]/copier-texte";
-import { adressePostale, formatMontant } from "@/lib/format";
+import { adresseMontrable } from "@/lib/faits/retraits";
+import { formatMontant } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
 
@@ -45,7 +46,7 @@ export default async function Courrier({ params }: { params: Promise<{ jeton: st
   const texte = modeleRelance({
     reference: signalement.reference,
     entreprise: nom,
-    adresseEntreprise: entreprise ? adressePostale(entreprise) : null,
+    adresseEntreprise: await adresseMontrable(prisma, entreprise),
     categorie: signalement.categorie,
     montant: signalement.montant ? formatMontant(Number(signalement.montant)) : null,
     dateFaits: signalement.dateFaits,

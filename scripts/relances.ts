@@ -9,7 +9,7 @@
  */
 import { prisma } from "../src/lib/db";
 import { rappelDuJour } from "../src/lib/relances";
-import { alerteVeille } from "../src/lib/veille";
+import { alerteVeille, type ProcedureConnue } from "../src/lib/veille";
 import { creerJetonSuivi } from "../src/lib/auth";
 import { envoyerRappel, envoyerAlerteVeille } from "../src/lib/emails";
 import { mediateurPublie } from "../src/lib/mediation";
@@ -20,13 +20,14 @@ const appliquer = process.argv.includes("--appliquer");
 async function main() {
   // Bornage large : rappelDuJour() tranche ensuite dossier par dossier.
   // La veille juridique ignore volontairement `relancesActives` : couper les
-  // rappels de cadence ne peut pas revenir à renoncer à être prévenu qu'une
-  // créance va s'éteindre.
+  // rappels de cadence ne peut pas revenir à renoncer à être prévenu qu'un
+  // délai légal court.
   const candidats = await prisma.signalement.findMany({
     where: { statut: "EN_COURS", moderation: "PUBLIE", closLe: null, resolutionConfirmee: false },
     include: {
       entreprise: {
         select: {
+          siren: true,
           denomination: true,
           mediateur: true,
           // Sans ce champ, mediateurPublie() conclurait toujours « non
@@ -36,14 +37,19 @@ async function main() {
           dateCessation: true,
           evenements: {
             where: { procedureCollective: true },
-            select: { id: true, titre: true, date: true, procedureCollective: true },
+            select: { id: true, titre: true, detail: true, date: true, procedureCollective: true },
             orderBy: { date: "desc" },
-            take: 5,
+            take: 40,
           },
         },
       },
     },
   });
+
+  // Les procédures reconstituées à partir de toutes les annonces reçues.
+  const procedures = new Map<string, ProcedureConnue[]>();
+  const sirens = [...new Set(candidats.flatMap((s) => (s.entreprise ? [s.entreprise.siren] : [])))];
+  for (const p of await prisma.procedureCollective.findMany({ where: { siren: { in: sirens }, enCours: true } })) procedures.set(p.siren, [...(procedures.get(p.siren) ?? []), p]);
 
   console.log(
     appliquer
@@ -57,7 +63,7 @@ async function main() {
 
   for (const s of candidats) {
     // ── Veille juridique, prioritaire sur tout le reste ────────────────────
-    const alerte = alerteVeille(s, s.entreprise);
+    const alerte = alerteVeille(s, s.entreprise && { ...s.entreprise, procedures: procedures.get(s.entreprise.siren) });
     if (alerte) {
       console.log(`  ${s.reference}  ${alerte.type.padEnd(12)} ${s.entreprise?.denomination ?? ""}`);
       if (appliquer) {

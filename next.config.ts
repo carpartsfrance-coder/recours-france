@@ -14,6 +14,39 @@ const nextConfig: NextConfig = {
    * compression laisse un halo autour des lettres.
    */
   images: { qualities: [75, 90] },
+
+  /**
+   * Le titre, l'adresse canonique et la consigne d'indexation partent toujours
+   * dans l'en-tête de la page.
+   *
+   * Next les envoie sinon après coup, à la fin du corps, à tout visiteur qu'il
+   * ne reconnaît pas comme robot. Une adresse canonique placée là est ignorée :
+   * autant ne pas dépendre d'une liste de noms de robots tenue par d'autres. Nos
+   * pages ne répondent qu'une fois complètes, il n'y a rien à gagner à attendre.
+   */
+  htmlLimitedBots: /.*/,
+
+  /**
+   * Une page gardée en mémoire depuis plus d'un jour est refaite avant d'être
+   * servie.
+   *
+   * Par défaut, Next sert d'abord l'ancienne puis prépare la nouvelle, sans
+   * limite d'âge. Or la plupart des fiches ne reçoivent qu'une visite de temps
+   * en temps, souvent celle de Google : il aurait lu à chaque passage la page
+   * de son passage précédent, vieille de plusieurs semaines.
+   */
+  expireTime: 86_400,
+
+  /**
+   * Les pages prêtes restent dans une mémoire à nous, limitée et sans disque.
+   *
+   * Celle de Next écrit 180 Ko par fiche sans jamais faire le ménage, et rend au
+   * redémarrage une page qu'on avait effacée. Tout est expliqué dans le fichier.
+   * `MEMOIRE_PAGES=non` revient à celle de Next.
+   */
+  ...(/^(non|0|false|off)$/i.test((process.env.MEMOIRE_PAGES ?? "").trim())
+    ? {}
+    : { cacheHandler: require.resolve("./src/lib/publication/memoire-pages.js"), cacheMaxMemorySize: 0 }),
   experimental: {
     serverActions: {
       // Les justificatifs sont limités à 10 Mo par pièce, 5 pièces par signalement.
@@ -49,7 +82,17 @@ const nextConfig: NextConfig = {
         // pendant des années, souvent par quelqu'un d'autre.
         statusCode: 301,
       },
+      // L'adresse que tout outil essaie en premier.
+      { source: "/sitemap.xml", destination: "/sitemap-index.xml", permanent: true },
     ];
+  },
+
+  /**
+   * Les fichiers du plan de site sont à la racine : un plan ne peut décrire que
+   * des adresses placées sous son propre dossier.
+   */
+  async rewrites() {
+    return [{ source: "/sitemap-:nom([a-z]+(?:-[01]+)?).xml", destination: "/api/plan/:nom" }];
   },
 
   async headers() {
@@ -62,6 +105,13 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
+      // Une fiche retirée doit disparaître tout de suite. Le site efface son
+      // propre cache ; il ne peut rien contre une copie gardée par un réseau de
+      // diffusion placé devant lui. On lui demande donc de n'en garder aucune.
+      ...["/entreprises/:path*", "/boutiques/:path*"].map((source) => ({ source, headers: [{ key: "CDN-Cache-Control", value: "no-store" }] })),
+      // Même chose pour le navigateur : il repose la question à chaque fois. Sinon
+      // il ressortait l'ancienne fiche à qui venait d'y publier son dossier.
+      ...["/entreprises/:slug", "/boutiques/:slug"].map((source) => ({ source, headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }] })),
       {
         // Les pièces justificatives ne sont jamais publiées ni indexées.
         source: "/api/justificatifs/:path*",

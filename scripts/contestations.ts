@@ -15,6 +15,7 @@ import { silenceAcquis } from "../src/lib/contestations";
 import { envoyerIssueContestation, envoyerAccuseDemande } from "../src/lib/emails";
 import { executerTache } from "../src/lib/taches";
 import { recalculerIndices } from "../src/lib/stats";
+import { noterDossiers } from "../src/lib/publication/dossiers";
 
 const appliquer = process.argv.includes("--appliquer");
 
@@ -53,6 +54,7 @@ async function main() {
       where: { id: c.signalementId },
       data: { moderation: "RETIRE", motifModeration: "Contestation non suivie de réponse dans le délai." },
     });
+    await noterDossiers(prisma, [c.signalementId]);
     await prisma.evenementSignalement.create({
       data: {
         signalementId: c.signalementId,

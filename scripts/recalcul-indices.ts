@@ -6,11 +6,11 @@
  * registres publics, le score d'expérience n'est publié qu'au-delà du seuil de
  * signalements vérifiés. L'historique est conservé cinq ans.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { recalculerIndices } from "../src/lib/stats";
 import { executerTache } from "../src/lib/taches";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function main() {
   const entreprises = await prisma.entreprise.findMany({ select: { id: true, denomination: true } });

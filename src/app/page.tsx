@@ -1,10 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+import { Lieux, Selection } from "@/components/annuaire/listes";
 import { Page } from "@/components/chrome";
 import { ItemCoche } from "@/components/ui";
+import { prisma } from "@/lib/db";
+import { cheminSecteur, SECTEURS } from "@/lib/maillage";
+import { lesBoutiques, lesSecteurs } from "@/lib/publication/annuaire";
+import { CONSULTEES, DEMARCHES, LITIGES, lireSelections } from "@/lib/publication/selections";
 import { statistiquesPlateforme } from "@/lib/stats";
 import { formatNombre } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
+
+/** L'accueil avec ou sans paramètre de campagne reste une seule page. */
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 const ETAPES = [
   {
@@ -27,7 +36,7 @@ const ETAPES = [
   },
 ];
 
-export const BENEFICES = [
+const BENEFICES = [
   "Les démarches à effectuer dans le bon ordre, avec les dates calculées pour votre dossier",
   "Un rappel le jour où vous pouvez saisir le médiateur — vous n’avez rien à noter",
   "Une alerte si l’entreprise entre en procédure collective : deux mois pour déclarer votre créance",
@@ -38,13 +47,17 @@ export const BENEFICES = [
 
 const SOURCES = [
   { nom: "Répertoire Sirene", desc: "Identité, activité, établissements, état administratif", tag: "Insee" },
-  { nom: "Registre national des entreprises", desc: "Statuts, dirigeants, modifications déposées", tag: "INPI" },
-  { nom: "BODACC", desc: "Dépôts de comptes, procédures collectives", tag: "Donnée ouverte" },
+  { nom: "Registre national des entreprises", desc: "Comptes annuels déposés, lorsqu’ils sont publics", tag: "INPI" },
+  { nom: "BODACC", desc: "Dépôts de comptes, ventes d’activité, procédures collectives", tag: "Donnée ouverte" },
+  { nom: "Sites des professionnels", desc: "Service client, conditions de vente et de retour, avec la date du relevé", tag: "Relevé" },
   { nom: "Signalements consommateurs", desc: "Publiés avec leur niveau de vérification", tag: "Recours France" },
 ];
 
 export default async function Accueil() {
-  const stats = await statistiquesPlateforme();
+  const [stats, secteurs, boutiques, selections] = await Promise.all([
+    statistiquesPlateforme(), lesSecteurs(prisma), lesBoutiques(prisma), lireSelections(prisma, [DEMARCHES, CONSULTEES, LITIGES]),
+  ]);
+  const compte = new Map(secteurs.map((l) => [l.secteur, l.proposees]));
 
   return (
     <Page>
@@ -78,8 +91,8 @@ export default async function Accueil() {
               <strong style={{ fontSize: 14 }}>Vérifier une entreprise avant d’acheter</strong>
               <span className="rf-legende">Données publiques Sirene · RNE/INPI · BODACC</span>
             </div>
-            <form className="rf-recherche rf-mt-12" action="/entreprises" role="search">
-              <label className="rf-vh" htmlFor="recherche-accueil">
+            <form className="rf-recherche rf-mt-12" action="/entreprises" role="search" aria-labelledby="recherche-accueil-titre">
+              <label id="recherche-accueil-titre" className="rf-vh" htmlFor="recherche-accueil">
                 Nom commercial, raison sociale, SIREN ou site internet
               </label>
               <input
@@ -95,6 +108,23 @@ export default async function Accueil() {
               </button>
             </form>
           </div>
+        </div>
+      </section>
+
+      {/* ── Trouver une entreprise ───────────────────────────────────────── */}
+      {/* L'accueil n'avait aucun lien vers une fiche ni vers un secteur : tout
+          l'annuaire se trouvait derrière la recherche. */}
+      <section className="rf-conteneur rfa rfa--accueil">
+        <Lieux titre="Trouver une entreprise par secteur" liens={SECTEURS.map((s) => ({ chemin: cheminSecteur(s.code), libelle: s.libelle, nombre: compte.get(s.code) }))} />
+        <p className="rfa-note">
+          {compte.size ? "Le nombre est celui des fiches documentées. " : null}
+          <Link href="/annuaire">Tout l’annuaire</Link>
+          {boutiques.length ? <> · <Link href="/boutiques">Les boutiques en ligne</Link></> : null}
+        </p>
+        <div className="rfa-suite">
+          <Selection titre="Contacts vérifiés récemment" lignes={selections.get(DEMARCHES)} />
+          <Selection titre="Fiches les plus consultées ce mois-ci" lignes={selections.get(CONSULTEES)} />
+          <Selection titre="Derniers litiges publiés" lignes={selections.get(LITIGES)} note="Déclarés par des consommateurs. Une déclaration n’établit aucune faute." />
         </div>
       </section>
 
@@ -166,8 +196,10 @@ export default async function Accueil() {
                   valeur est une estimation, et l'annoncer comme exacte serait
                   se tromper deux fois — sur la précision, et sur ce que le
                   lecteur a besoin de savoir. */}
-              Plus de {formatNombre(Math.floor(stats.entreprises / 1_000_000))} millions de fiches
-              constituées · {formatNombre(stats.signalements)} signalement
+              {stats.entreprises >= 2_000_000
+                ? `Plus de ${formatNombre(Math.floor(stats.entreprises / 1_000_000))} millions de sociétés recensées`
+                : `${formatNombre(stats.entreprises)} ${stats.entreprises > 1 ? "sociétés recensées" : "société recensée"}`}{" "}
+              · {formatNombre(stats.signalements)} signalement
               {stats.signalements > 1 ? "s" : ""} publié{stats.signalements > 1 ? "s" : ""}, dont{" "}
               {formatNombre(stats.verifies)} accompagné{stats.verifies > 1 ? "s" : ""} d’un justificatif.
             </p>

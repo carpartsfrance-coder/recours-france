@@ -26,7 +26,7 @@ export function NavSections({ liens }: { liens: { href: string; libelle: string 
    */
   useEffect(() => {
     const racine = document.querySelector<HTMLElement>(".rfb");
-    const entete = document.querySelector<HTMLElement>(".rf-entete");
+    const entete = document.querySelector<HTMLElement>(".rfh");
     if (!racine || !entete) return;
     const poser = () => racine.style.setProperty("--rfb-collant", `${Math.round(entete.offsetHeight)}px`);
     poser();

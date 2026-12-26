@@ -1,0 +1,44 @@
+{
+ "mesureLe": "2026-12-26T08:05:16.480Z",
+ "attenteVecue": false,
+ "pageComprimeeOctets": 22000,
+ "pdfOctets": 300000,
+ "passages": [
+  {
+   "passage": "première visite",
+   "sites": 400,
+   "lus": 400,
+   "erreurs": 0,
+   "parallele": 30,
+   "documentsParSite": 6.4,
+   "requetesParSite": 7.6,
+   "octetsRecusParSite": 250779,
+   "contactsParSite": 3.6,
+   "travailMsParSite": 265,
+   "attenteMsParSite": 19476,
+   "versLaBaseParSite": 21414,
+   "depuisLaBaseParSite": 15098,
+   "baseParSiteOctets": 15589,
+   "memoireRobotMo": 419,
+   "memoireAvecPdfMo": 484
+  },
+  {
+   "passage": "relecture",
+   "sites": 400,
+   "lus": 400,
+   "erreurs": 0,
+   "parallele": 30,
+   "documentsParSite": 6.4,
+   "requetesParSite": 7.6,
+   "octetsRecusParSite": 125422,
+   "contactsParSite": 0.1,
+   "travailMsParSite": 142,
+   "attenteMsParSite": 19683,
+   "versLaBaseParSite": 12413,
+   "depuisLaBaseParSite": 21399,
+   "baseParSiteOctets": 3212,
+   "memoireRobotMo": 428,
+   "memoireAvecPdfMo": 492
+  }
+ ]
+}

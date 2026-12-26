@@ -3,15 +3,16 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { FormulaireAction } from "@/components/formulaire-action";
-import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { suivreEntreprise } from "../actions";
 import { formatSiren } from "@/lib/format";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   return {
     title: entreprise ? `Suivre ${entreprise.denomination}` : "Suivre une entreprise",
     robots: { index: false, follow: true },
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function SuivreFiche({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug } });
+  const entreprise = await chargerEntreprise(slug);
   if (!entreprise) notFound();
 
   return (
@@ -34,9 +35,8 @@ export default async function SuivreFiche({ params }: { params: Promise<{ slug: 
       <div className="rf-conteneur" style={{ padding: "36px 32px 56px", maxWidth: 760 }}>
         <h1 className="rf-h1 rf-h1--moyen">Suivre {entreprise.denomination}</h1>
         <p className="rf-texte rf-texte--fort rf-mt-12">
-          Recevez une alerte par email lorsqu’un événement légal est publié sur cette entreprise (SIREN{" "}
-          {formatSiren(entreprise.siren)}) ou lorsque son indice de transparence évolue : dépôt de comptes,
-          changement de siège, procédure collective, radiation.
+          Recevez un email quand une annonce légale est publiée sur cette entreprise ({typo(`SIREN ${formatSiren(entreprise.siren)}`)}) : dépôt de comptes, changement de siège, procédure devant le tribunal,
+          fermeture.
         </p>
 
         <div className="rf-carte rf-mt-24" style={{ padding: 24 }}>
@@ -54,9 +54,8 @@ export default async function SuivreFiche({ params }: { params: Promise<{ slug: 
         </div>
 
         <div className="rf-encart rf-encart--doux rf-mt-20">
-          Les alertes portent uniquement sur des données publiques (Sirene, RNE/INPI, BODACC) et sur l’évolution
-          des indices publiés. Elles ne contiennent aucune information nominative sur les consommateurs ayant
-          signalé un litige.
+          Les alertes portent uniquement sur des données publiques (Sirene, INPI, BODACC). Elles ne contiennent
+          rien sur les clients qui ont ouvert un dossier.
         </div>
 
         <p className="rf-mt-20">

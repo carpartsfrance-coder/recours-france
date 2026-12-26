@@ -1,0 +1,91 @@
+{
+ "base": "http://localhost:3310",
+ "faitLe": "2026-12-26T10:53:17.013Z",
+ "situations": [
+  {
+   "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+   "demandes": 2000,
+   "par seconde": 51,
+   "médiane (ms)": 76,
+   "P95 (ms)": 100,
+   "P99 (ms)": 115,
+   "au pire (ms)": 339,
+   "calcul par page (ms)": 35.1,
+   "mémoire (Mo)": "150 → 291 (pointe 295)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 2000
+   }
+  },
+  {
+   "situation": "les 500 dernières, une seconde fois",
+   "demandes": 500,
+   "par seconde": 286,
+   "médiane (ms)": 12,
+   "P95 (ms)": 29,
+   "P99 (ms)": 36,
+   "au pire (ms)": 46,
+   "calcul par page (ms)": 6.2,
+   "mémoire (Mo)": "291 → 319 (pointe 320)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 500
+   }
+  },
+  {
+   "situation": "foule de 100 visiteurs pendant 10 s",
+   "demandes": 2246,
+   "par seconde": 218,
+   "médiane (ms)": 415,
+   "P95 (ms)": 741,
+   "P99 (ms)": 1348,
+   "au pire (ms)": 1466,
+   "calcul par page (ms)": 8.8,
+   "mémoire (Mo)": "319 → 318 (pointe 324)",
+   "disque ajouté (Mo)": 0,
+   "sonde de l’hébergeur": {
+    "au pire (ms)": 66,
+    "lues": 10,
+    "échecs": 0
+   },
+   "statuts": {
+    "200": 2246
+   }
+  },
+  {
+   "situation": "adresses inventées (10 à la fois)",
+   "demandes": 1000,
+   "par seconde": 132,
+   "médiane (ms)": 74,
+   "P95 (ms)": 93,
+   "P99 (ms)": 99,
+   "au pire (ms)": 107,
+   "calcul par page (ms)": 14.2,
+   "mémoire (Mo)": "318 → 344 (pointe 347)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "404": 1000
+   }
+  },
+  {
+   "situation": "foule de 600 visiteurs pendant 10 s",
+   "demandes": 3311,
+   "par seconde": 270,
+   "médiane (ms)": 2165,
+   "P95 (ms)": 2293,
+   "P99 (ms)": 2334,
+   "au pire (ms)": 2395,
+   "calcul par page (ms)": 7.5,
+   "mémoire (Mo)": "344 → 347 (pointe 365)",
+   "disque ajouté (Mo)": 0,
+   "sonde de l’hébergeur": {
+    "au pire (ms)": 46,
+    "lues": 12,
+    "échecs": 0
+   },
+   "statuts": {
+    "200": 3311
+   }
+  }
+ ]
+}

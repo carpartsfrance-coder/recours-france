@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Données personnelles",
   description:
     "Quelles données Recours France collecte, pourquoi, combien de temps, et comment exercer vos droits d’accès, de rectification et de suppression.",
+  alternates: { canonical: "/donnees-personnelles" },
 };
 
 export default function DonneesPersonnelles() {

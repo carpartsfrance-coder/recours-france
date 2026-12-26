@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "Quels justificatifs fournir",
   description:
     "Les pièces qui appuient un signalement, ce qu’elles démontrent, et ce qu’il ne faut jamais transmettre.",
+  alternates: { canonical: "/aide/justificatifs" },
 };
 
 export default function Justificatifs() {

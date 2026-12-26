@@ -12,10 +12,10 @@
  *   npm run verifier:mise-en-ligne
  */
 
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { mentionsManquantes } from "../src/lib/editeur";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 type Controle = { titre: string; ok: boolean; detail: string };
 

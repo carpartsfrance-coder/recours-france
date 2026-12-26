@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "À propos et indépendance",
   description:
     "Qui édite Recours France, comment le service est financé, et pourquoi il n’est ni un service de l’État ni une autorité administrative.",
+  alternates: { canonical: "/a-propos" },
 };
 
 export default function APropos() {

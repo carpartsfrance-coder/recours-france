@@ -13,28 +13,21 @@
  * retient que ceux qui portent le SIREN attendu. Une mauvaise pioche est
  * rejetée : aucun faux positif n'est possible.
  *
- * C'est l'inverse du test existant dans site-officiel.ts, qui extrait le
- * premier groupe de neuf chiffres rencontré — acceptable pour enrichir, mais
- * dangereux pour vérifier : un numéro de téléphone ou un capital social passe.
+ * L'adresse essayée peut venir d'un internaute : la lecture passe donc par le
+ * même réseau protégé et le même respect de robots.txt que le robot. Le calcul,
+ * lui, est chronométré : il se fait dans le serveur du site, et une page écrite
+ * pour l'occuper arrêterait toutes les autres.
  */
-import { appel } from "./http";
-import { explorationAutorisee } from "./robots";
-import { trouverLien } from "./site-officiel";
+import { chronometrer } from "../robot/chronometre";
+import { analyserPage, texteDe } from "../robot/html";
+import { recuperer } from "../robot/reseau";
+import { reglesDepuis, type Regles } from "../robot/robots-txt";
+import { classer, identiteRobot, memeSite } from "../robot/visite";
+import { normaliserDomaine } from "../boutiques";
 import { prisma } from "../db";
 
 /** Terminaisons essayées, dans l'ordre de vraisemblance pour une entreprise française. */
 const TERMINAISONS = [".fr", ".com"];
-
-/** Libellés et chemins des liens menant aux pages légales. */
-const LIENS_LEGAUX = [
-  "mentions-legales",
-  "mentions légales",
-  "mentions_legales",
-  "informations-legales",
-  "cgv",
-  "conditions générales",
-  "conditions-generales",
-];
 
 /** Chemins de repli, si aucun lien n'est trouvé dans la page d'accueil. */
 const CHEMINS_REPLI = ["/mentions-legales", "/cgv"];
@@ -42,6 +35,7 @@ const CHEMINS_REPLI = ["/mentions-legales", "/cgv"];
 /** Un domaine qui ne répond pas en trois secondes n'est pas le bon. */
 const DELAI_SONDAGE = 3_000;
 const DELAI_LECTURE = 6_000;
+const CALCUL_MS = 1_500;
 
 /** Mots qui n'aident pas à deviner un domaine. */
 const MOTS_IGNORES = new Set([
@@ -128,16 +122,22 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
     `\\b${attendu.slice(0, 3)}[\\s.\\-]?${attendu.slice(3, 6)}[\\s.\\-]?${attendu.slice(6)}\\b`,
   );
 
-  const lireBrut = async (url: string, delai: number): Promise<string | null> => {
-    if (!(await explorationAutorisee(url))) return null;
+  const domaine = normaliserDomaine(racine);
+  if (!domaine) return null;
+  const regles = new Map<string, Regles>();
+  const appeler = (url: string, delaiMs: number) =>
+    recuperer(url, { delaiMs, maxOctets: 1_500_000, entetes: { "User-Agent": identiteRobot() }, typeAccepte: (t) => /html|text\/plain/.test(t) || t === "" });
+  const lire = async (url: string, delaiMs: number) => {
     try {
-      const reponse = await appel(url, {
-        timeoutMs: delai,
-        tentatives: 0,
-        headers: { Accept: "text/html,application/xhtml+xml" },
-      });
-      if (!reponse.ok) return null;
-      return (await reponse.text()).slice(0, 400_000);
+      const u = new URL(url);
+      if (!regles.has(u.origin)) {
+        const r = await appeler(`${u.origin}/robots.txt`, DELAI_SONDAGE);
+        regles.set(u.origin, reglesDepuis(r.statut, r.corps.toString("utf8")));
+      }
+      if (!regles.get(u.origin)!.autorise(u.pathname + u.search)) return null;
+      const r = await appeler(url, delaiMs);
+      if (r.statut !== 200 || r.corps.length === 0 || !memeSite(domaine, r.url)) return null;
+      return chronometrer(() => { const p = analyserPage(r.corps.toString("utf8"), r.url); return { texte: texteDe(p.racine), liens: p.liens }; }, CALCUL_MS);
     } catch {
       return null;
     }
@@ -146,30 +146,21 @@ export async function porteLeSiren(racine: string, siren: string): Promise<strin
   // Un seul sondage décide du sort du candidat : si la racine ne répond pas,
   // inutile d'essayer des chemins qui expireront tous. C'est ce qui fait la
   // différence entre quelques secondes et plusieurs minutes par entreprise.
-  const accueilBrut = await lireBrut(racine, DELAI_SONDAGE);
-  if (accueilBrut === null) return null;
-  if (motif.test(sansBalises(accueilBrut))) return racine;
+  const accueil = await lire(racine, DELAI_SONDAGE);
+  if (!accueil) return null;
+  if (motif.test(accueil.texte)) return racine;
 
   // Deviner le chemin des mentions légales est aussi hasardeux que deviner le
   // domaine : /cgv, /cgv.html, /nos-conditions-generales… On suit donc le lien
   // réellement présent dans la page, et les chemins usuels ne servent que de
   // repli.
-  const cibles = new Set<string>();
-  const lienTrouve = trouverLien(accueilBrut, racine, LIENS_LEGAUX);
-  if (lienTrouve) cibles.add(lienTrouve);
-  for (const chemin of CHEMINS_REPLI) cibles.add(`${racine}${chemin}`);
-
-  const pages = await Promise.all(
-    [...cibles].map(async (url) => ({ url, brut: await lireBrut(url, DELAI_LECTURE) })),
-  );
-  for (const page of pages) {
-    if (page.brut && motif.test(sansBalises(page.brut))) return page.url;
+  const legales = accueil.liens.filter((l) => l.url && memeSite(domaine, l.url) && ["MENTIONS_LEGALES", "CGV"].includes(classer(l)?.type ?? "")).map((l) => l.url!);
+  const cibles = [...new Set([...legales.slice(0, 2), ...(legales.length ? [] : CHEMINS_REPLI.map((c) => `${racine}${c}`))])];
+  for (const url of cibles) {
+    const page = await lire(url, DELAI_LECTURE);
+    if (page && motif.test(page.texte)) return url;
   }
   return null;
-}
-
-function sansBalises(html: string): string {
-  return html.replace(/<script[\s\S]*?<\/script>/gi, " ").replace(/<[^>]+>/g, " ");
 }
 
 /**

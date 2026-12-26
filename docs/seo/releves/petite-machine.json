@@ -1,0 +1,1028 @@
+{
+ "machine": "512 Mo de mémoire et la moitié d'un processeur, imposés par le système (cgroup Linux) ; la base et les visiteurs sont dehors",
+ "mesureLe": "2026-12-26",
+ "site": {
+  "ancien": {
+   "pointe": {
+    "mémoire vive (Mo)": 287,
+    "cache compris (Mo)": 512
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 1000,
+     "par seconde": 11,
+     "médiane (ms)": 317,
+     "P95 (ms)": 503,
+     "P99 (ms)": 584,
+     "au pire (ms)": 848,
+     "calcul par page (ms)": 44.2,
+     "mémoire (Mo)": "135 → 253 (pointe 255)",
+     "disque ajouté (Mo)": 229,
+     "statuts": {
+      "200": 1000
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 500,
+     "par seconde": 73,
+     "médiane (ms)": 25,
+     "P95 (ms)": 161,
+     "P99 (ms)": 192,
+     "au pire (ms)": 215,
+     "calcul par page (ms)": 6.9,
+     "mémoire (Mo)": "253 → 289 (pointe 295)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 500
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s",
+     "demandes": 718,
+     "par seconde": 34,
+     "médiane (ms)": 2310,
+     "P95 (ms)": 5763,
+     "P99 (ms)": 7287,
+     "au pire (ms)": 8916,
+     "calcul par page (ms)": 14.8,
+     "mémoire (Mo)": "289 → 313 (pointe 328)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 1754,
+      "lues": 21,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 718
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 1000,
+     "par seconde": 5,
+     "médiane (ms)": 1832,
+     "P95 (ms)": 2016,
+     "P99 (ms)": 2138,
+     "au pire (ms)": 2194,
+     "calcul par page (ms)": 23.3,
+     "mémoire (Mo)": "313 → 309 (pointe 318)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "500": 1000
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s",
+     "demandes": 1326,
+     "par seconde": 39,
+     "médiane (ms)": 7110,
+     "P95 (ms)": 30562,
+     "P99 (ms)": 32069,
+     "au pire (ms)": 32765,
+     "calcul par page (ms)": 12.4,
+     "mémoire (Mo)": "309 → 349 (pointe 359)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 30195,
+      "lues": 34,
+      "échecs": 27
+     },
+     "statuts": {
+      "200": 1326
+     }
+    }
+   ]
+  },
+  "nouveau": {
+   "pointe": {
+    "mémoire vive (Mo)": 188,
+    "cache compris (Mo)": 195
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 1000,
+     "par seconde": 11,
+     "médiane (ms)": 384,
+     "P95 (ms)": 511,
+     "P99 (ms)": 611,
+     "au pire (ms)": 808,
+     "calcul par page (ms)": 46.2,
+     "mémoire (Mo)": "146 → 216 (pointe 216)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 1000
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 500,
+     "par seconde": 69,
+     "médiane (ms)": 59,
+     "P95 (ms)": 192,
+     "P99 (ms)": 201,
+     "au pire (ms)": 268,
+     "calcul par page (ms)": 7.2,
+     "mémoire (Mo)": "216 → 223 (pointe 226)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 500
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s",
+     "demandes": 941,
+     "par seconde": 42,
+     "médiane (ms)": 2208,
+     "P95 (ms)": 3763,
+     "P99 (ms)": 4021,
+     "au pire (ms)": 4098,
+     "calcul par page (ms)": 11.8,
+     "mémoire (Mo)": "223 → 234 (pointe 243)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 459,
+      "lues": 22,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 941
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 1000,
+     "par seconde": 27,
+     "médiane (ms)": 378,
+     "P95 (ms)": 574,
+     "P99 (ms)": 600,
+     "au pire (ms)": 683,
+     "calcul par page (ms)": 18.8,
+     "mémoire (Mo)": "234 → 243 (pointe 246)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "404": 1000
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s",
+     "demandes": 1582,
+     "par seconde": 49,
+     "médiane (ms)": 11906,
+     "P95 (ms)": 12794,
+     "P99 (ms)": 12914,
+     "au pire (ms)": 13102,
+     "calcul par page (ms)": 10.2,
+     "mémoire (Mo)": "243 → 250 (pointe 257)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 289,
+      "lues": 32,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 1582
+     }
+    }
+   ]
+  },
+  "nouveau, machine de 2 Go et un processeur": {
+   "pointe": {
+    "mémoire vive (Mo)": 281,
+    "cache compris (Mo)": 291
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 2000,
+     "par seconde": 33,
+     "médiane (ms)": 110,
+     "P95 (ms)": 188,
+     "P99 (ms)": 220,
+     "au pire (ms)": 305,
+     "calcul par page (ms)": 30.2,
+     "mémoire (Mo)": "155 → 283 (pointe 292)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 2000
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 500,
+     "par seconde": 180,
+     "médiane (ms)": 13,
+     "P95 (ms)": 69,
+     "P99 (ms)": 77,
+     "au pire (ms)": 85,
+     "calcul par page (ms)": 5.7,
+     "mémoire (Mo)": "283 → 309 (pointe 317)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 500
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s",
+     "demandes": 2501,
+     "par seconde": 121,
+     "médiane (ms)": 802,
+     "P95 (ms)": 1071,
+     "P99 (ms)": 1518,
+     "au pire (ms)": 1581,
+     "calcul par page (ms)": 8.2,
+     "mémoire (Mo)": "309 → 312 (pointe 315)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 196,
+      "lues": 20,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 2501
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 1000,
+     "par seconde": 62,
+     "médiane (ms)": 158,
+     "P95 (ms)": 267,
+     "P99 (ms)": 301,
+     "au pire (ms)": 305,
+     "calcul par page (ms)": 16.1,
+     "mémoire (Mo)": "312 → 329 (pointe 331)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "404": 1000
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s",
+     "demandes": 3240,
+     "par seconde": 133,
+     "médiane (ms)": 4484,
+     "P95 (ms)": 4708,
+     "P99 (ms)": 4790,
+     "au pire (ms)": 4880,
+     "calcul par page (ms)": 7.5,
+     "mémoire (Mo)": "329 → 348 (pointe 354)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 99,
+      "lues": 24,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 3240
+     }
+    }
+   ]
+  }
+ },
+ "site, une page sur deux jamais lue": {
+  "ancien": {
+   "pointe": {
+    "mémoire vive (Mo)": 246,
+    "cache compris (Mo)": 480
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 100,
+     "par seconde": 10,
+     "médiane (ms)": 392,
+     "P95 (ms)": 577,
+     "P99 (ms)": 734,
+     "au pire (ms)": 754,
+     "calcul par page (ms)": 49.5,
+     "mémoire (Mo)": "135 → 193 (pointe 191)",
+     "disque ajouté (Mo)": 23,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 100,
+     "par seconde": 153,
+     "médiane (ms)": 11,
+     "P95 (ms)": 77,
+     "P99 (ms)": 83,
+     "au pire (ms)": 84,
+     "calcul par page (ms)": 3.7,
+     "mémoire (Mo)": "193 → 192 (pointe 193)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 340,
+     "par seconde": 15,
+     "médiane (ms)": 7112,
+     "P95 (ms)": 10080,
+     "P99 (ms)": 11619,
+     "au pire (ms)": 14007,
+     "calcul par page (ms)": 32.5,
+     "mémoire (Mo)": "192 → 308 (pointe 310)",
+     "disque ajouté (Mo)": 43,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 5902,
+      "lues": 22,
+      "échecs": 1
+     },
+     "statuts": {
+      "200": 340
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 100,
+     "par seconde": 5,
+     "médiane (ms)": 2088,
+     "P95 (ms)": 2197,
+     "P99 (ms)": 2197,
+     "au pire (ms)": 2198,
+     "calcul par page (ms)": 20.7,
+     "mémoire (Mo)": "308 → 303 (pointe 308)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "500": 100
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 883,
+     "par seconde": 16,
+     "médiane (ms)": 27389,
+     "P95 (ms)": 50349,
+     "P99 (ms)": 52956,
+     "au pire (ms)": 53552,
+     "calcul par page (ms)": 30.3,
+     "mémoire (Mo)": "303 → 306 (pointe 313)",
+     "disque ajouté (Mo)": 104,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 47698,
+      "lues": 53,
+      "échecs": 48
+     },
+     "statuts": {
+      "200": 883
+     }
+    }
+   ]
+  },
+  "nouveau": {
+   "pointe": {
+    "mémoire vive (Mo)": 173,
+    "cache compris (Mo)": 180
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 100,
+     "par seconde": 11,
+     "médiane (ms)": 312,
+     "P95 (ms)": 496,
+     "P99 (ms)": 743,
+     "au pire (ms)": 767,
+     "calcul par page (ms)": 44.1,
+     "mémoire (Mo)": "145 → 189 (pointe 189)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 100,
+     "par seconde": 85,
+     "médiane (ms)": 19,
+     "P95 (ms)": 105,
+     "P99 (ms)": 192,
+     "au pire (ms)": 197,
+     "calcul par page (ms)": 6.4,
+     "mémoire (Mo)": "189 → 191 (pointe 197)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 444,
+     "par seconde": 18,
+     "médiane (ms)": 5394,
+     "P95 (ms)": 6579,
+     "P99 (ms)": 6758,
+     "au pire (ms)": 6893,
+     "calcul par page (ms)": 27.9,
+     "mémoire (Mo)": "191 → 208 (pointe 215)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 464,
+      "lues": 24,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 444
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 100,
+     "par seconde": 27,
+     "médiane (ms)": 393,
+     "P95 (ms)": 494,
+     "P99 (ms)": 499,
+     "au pire (ms)": 577,
+     "calcul par page (ms)": 19.2,
+     "mémoire (Mo)": "208 → 211 (pointe 214)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "404": 100
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 962,
+     "par seconde": 20,
+     "médiane (ms)": 26227,
+     "P95 (ms)": 30600,
+     "P99 (ms)": 31014,
+     "au pire (ms)": 31326,
+     "calcul par page (ms)": 25.2,
+     "mémoire (Mo)": "211 → 234 (pointe 242)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 368,
+      "lues": 48,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 923,
+      "503": 39
+     }
+    }
+   ]
+  },
+  "nouveau, machine de 2 Go et un processeur": {
+   "pointe": {
+    "mémoire vive (Mo)": 224,
+    "cache compris (Mo)": 237
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 100,
+     "par seconde": 25,
+     "médiane (ms)": 144,
+     "P95 (ms)": 285,
+     "P99 (ms)": 317,
+     "au pire (ms)": 336,
+     "calcul par page (ms)": 40.5,
+     "mémoire (Mo)": "156 → 221 (pointe 221)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 100,
+     "par seconde": 161,
+     "médiane (ms)": 15,
+     "P95 (ms)": 52,
+     "P99 (ms)": 100,
+     "au pire (ms)": 101,
+     "calcul par page (ms)": 6.2,
+     "mémoire (Mo)": "221 → 240 (pointe 242)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 939,
+     "par seconde": 42,
+     "médiane (ms)": 2315,
+     "P95 (ms)": 2735,
+     "P99 (ms)": 2916,
+     "au pire (ms)": 3042,
+     "calcul par page (ms)": 23.7,
+     "mémoire (Mo)": "240 → 250 (pointe 261)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 171,
+      "lues": 22,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 939
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 100,
+     "par seconde": 59,
+     "médiane (ms)": 180,
+     "P95 (ms)": 261,
+     "P99 (ms)": 287,
+     "au pire (ms)": 287,
+     "calcul par page (ms)": 17.6,
+     "mémoire (Mo)": "250 → 253 (pointe 255)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "404": 100
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s, une page sur deux jamais lue",
+     "demandes": 1639,
+     "par seconde": 53,
+     "médiane (ms)": 11115,
+     "P95 (ms)": 11473,
+     "P99 (ms)": 11721,
+     "au pire (ms)": 12066,
+     "calcul par page (ms)": 18.9,
+     "mémoire (Mo)": "253 → 297 (pointe 297)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 138,
+      "lues": 31,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 1639
+     }
+    }
+   ]
+  },
+  "ancien, chaque visiteur par sa propre connexion": {
+   "pointe": {
+    "mémoire vive (Mo)": 401,
+    "cache compris (Mo)": 512
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 100,
+     "par seconde": 9,
+     "médiane (ms)": 415,
+     "P95 (ms)": 588,
+     "P99 (ms)": 804,
+     "au pire (ms)": 831,
+     "calcul par page (ms)": 54.8,
+     "mémoire (Mo)": "136 → 193 (pointe 193)",
+     "disque ajouté (Mo)": 23,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 100,
+     "par seconde": 120,
+     "médiane (ms)": 15,
+     "P95 (ms)": 78,
+     "P99 (ms)": 88,
+     "au pire (ms)": 89,
+     "calcul par page (ms)": 4.3,
+     "mémoire (Mo)": "193 → 192 (pointe 193)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s, une page sur deux jamais lue, chacun sa connexion",
+     "demandes": 402,
+     "par seconde": 16,
+     "médiane (ms)": 5890,
+     "P95 (ms)": 8583,
+     "P99 (ms)": 8894,
+     "au pire (ms)": 9199,
+     "calcul par page (ms)": 30.4,
+     "mémoire (Mo)": "192 → 283 (pointe 286)",
+     "disque ajouté (Mo)": 46,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 7187,
+      "lues": 25,
+      "échecs": 12
+     },
+     "statuts": {
+      "200": 402
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 100,
+     "par seconde": 5,
+     "médiane (ms)": 1917,
+     "P95 (ms)": 2103,
+     "P99 (ms)": 2105,
+     "au pire (ms)": 2106,
+     "calcul par page (ms)": 21.8,
+     "mémoire (Mo)": "283 → 282 (pointe 283)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "500": 100
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s, une page sur deux jamais lue, chacun sa connexion",
+     "demandes": 835,
+     "par seconde": 14,
+     "médiane (ms)": 29659,
+     "P95 (ms)": 42614,
+     "P99 (ms)": 43725,
+     "au pire (ms)": 43919,
+     "calcul par page (ms)": 34.9,
+     "mémoire (Mo)": "282 → 417 (pointe 472)",
+     "disque ajouté (Mo)": 122,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 41982,
+      "lues": 58,
+      "échecs": 53
+     },
+     "statuts": {
+      "200": 835
+     }
+    }
+   ]
+  },
+  "nouveau, chaque visiteur par sa propre connexion": {
+   "pointe": {
+    "mémoire vive (Mo)": 158,
+    "cache compris (Mo)": 164
+   },
+   "situations": [
+    {
+     "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+     "demandes": 100,
+     "par seconde": 11,
+     "médiane (ms)": 311,
+     "P95 (ms)": 594,
+     "P99 (ms)": 643,
+     "au pire (ms)": 662,
+     "calcul par page (ms)": 44.2,
+     "mémoire (Mo)": "145 → 181 (pointe 183)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "les 500 dernières, une seconde fois",
+     "demandes": 100,
+     "par seconde": 81,
+     "médiane (ms)": 17,
+     "P95 (ms)": 109,
+     "P99 (ms)": 180,
+     "au pire (ms)": 185,
+     "calcul par page (ms)": 6.4,
+     "mémoire (Mo)": "181 → 186 (pointe 190)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "200": 100
+     }
+    },
+    {
+     "situation": "foule de 100 visiteurs pendant 20 s, une page sur deux jamais lue, chacun sa connexion",
+     "demandes": 434,
+     "par seconde": 17,
+     "médiane (ms)": 5509,
+     "P95 (ms)": 6788,
+     "P99 (ms)": 6983,
+     "au pire (ms)": 7097,
+     "calcul par page (ms)": 28.8,
+     "mémoire (Mo)": "186 → 207 (pointe 212)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 488,
+      "lues": 25,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 434
+     }
+    },
+    {
+     "situation": "adresses inventées (10 à la fois)",
+     "demandes": 100,
+     "par seconde": 26,
+     "médiane (ms)": 313,
+     "P95 (ms)": 608,
+     "P99 (ms)": 674,
+     "au pire (ms)": 674,
+     "calcul par page (ms)": 19,
+     "mémoire (Mo)": "207 → 205 (pointe 207)",
+     "disque ajouté (Mo)": 0,
+     "statuts": {
+      "404": 100
+     }
+    },
+    {
+     "situation": "foule de 600 visiteurs pendant 20 s, une page sur deux jamais lue, chacun sa connexion",
+     "demandes": 961,
+     "par seconde": 20,
+     "médiane (ms)": 26345,
+     "P95 (ms)": 30319,
+     "P99 (ms)": 30580,
+     "au pire (ms)": 30735,
+     "calcul par page (ms)": 25.4,
+     "mémoire (Mo)": "205 → 225 (pointe 231)",
+     "disque ajouté (Mo)": 0,
+     "sonde de l’hébergeur": {
+      "au pire (ms)": 468,
+      "lues": 49,
+      "échecs": 0
+     },
+     "statuts": {
+      "200": 920,
+      "503": 41
+     }
+    }
+   ]
+  }
+ },
+ "nuit": [
+  {
+   "cas": "première publication, 120 053 sociétés et 5 045 boutiques",
+   "fiches lues": 81998,
+   "fiches publiées": 29383,
+   "durée (s)": 191,
+   "pointe": {
+    "mémoire vive (Mo)": 140,
+    "cache compris (Mo)": 146
+   }
+  },
+  {
+   "cas": "première publication, 10 000 000 de sociétés et 185 000 boutiques",
+   "fiches lues": 1241534,
+   "fiches publiées": 1125014,
+   "listes": 297294,
+   "adresses au plan de site": 1142282,
+   "durée (s)": 3511,
+   "dont fiches (s)": 3449,
+   "dont listes (s)": 38.8,
+   "dont plan de site (s)": 23.3,
+   "pointe": {
+    "mémoire vive (Mo)": 356,
+    "cache compris (Mo)": 369
+   }
+  },
+  {
+   "cas": "nuit ordinaire, 10 000 000 de sociétés",
+   "fiches relues": 20000,
+   "listes": 296727,
+   "adresses au plan de site": 1137748,
+   "durée (s)": 154,
+   "dont fiches (s)": 78,
+   "dont listes (s)": 48.2,
+   "dont plan de site (s)": 24.0,
+   "pointe": {
+    "mémoire vive (Mo)": 357,
+    "cache compris (Mo)": 363
+   }
+  }
+ ],
+ "imports": {
+  "mesureLe": "2026-12-26T06:06:38.298Z",
+  "societes": 100000,
+  "allerRetourMs": 0,
+  "sources": [
+   {
+    "source": "sirene-unites",
+    "lignes": 220000,
+    "retenues": 100000,
+    "octetsFichier": 22724256,
+    "dureeMs": 27062,
+    "lignesParSeconde": 8130,
+    "tailleLot": 5000,
+    "lotMedianMs": 901,
+    "lotP95Ms": 1215,
+    "envoyesParLigne": 703,
+    "recusParLigne": 26,
+    "baseAjouteeOctets": 93411848,
+    "rejetees": 0,
+    "memoireMo": 405,
+    "rejeuMs": 13842,
+    "rejeuEnvoyesParLigne": 677
+   },
+   {
+    "source": "sirene-etablissements",
+    "lignes": 240000,
+    "retenues": 240000,
+    "octetsFichier": 35913915,
+    "dureeMs": 39702,
+    "lignesParSeconde": 6045,
+    "tailleLot": 5000,
+    "lotMedianMs": 659,
+    "lotP95Ms": 750,
+    "envoyesParLigne": 469,
+    "recusParLigne": 55,
+    "baseAjouteeOctets": 126322168,
+    "rejetees": 0,
+    "memoireMo": 398,
+    "rejeuMs": 20781,
+    "rejeuEnvoyesParLigne": 458
+   },
+   {
+    "source": "comptes-inpi",
+    "lignes": 20000,
+    "retenues": 20000,
+    "octetsFichier": 1641989,
+    "dureeMs": 3012,
+    "lignesParSeconde": 6640,
+    "tailleLot": 2000,
+    "lotMedianMs": 141,
+    "lotP95Ms": 490,
+    "envoyesParLigne": 471,
+    "recusParLigne": 27,
+    "baseAjouteeOctets": 11116544,
+    "rejetees": 0,
+    "memoireMo": 290,
+    "rejeuMs": 1834,
+    "rejeuEnvoyesParLigne": 464
+   },
+   {
+    "source": "bodacc",
+    "lignes": 20000,
+    "retenues": 20000,
+    "octetsFichier": 18757100,
+    "dureeMs": 15841,
+    "lignesParSeconde": 1263,
+    "tailleLot": 500,
+    "lotMedianMs": 350,
+    "lotP95Ms": 466,
+    "envoyesParLigne": 1502,
+    "recusParLigne": 724,
+    "baseAjouteeOctets": 32299528,
+    "rejetees": 0,
+    "memoireMo": 274,
+    "rejeuMs": 2677,
+    "rejeuEnvoyesParLigne": 687
+   }
+  ],
+  "pointe": {
+   "cache compris (Mo)": 383
+  }
+ },
+ "gros fichier Sirene": {
+  "lignes": 2000000,
+  "gardées": 1000000,
+  "durée (s)": 237,
+  "pointe": {
+   "mémoire vive (Mo)": 352,
+   "cache compris (Mo)": 360
+  }
+ },
+ "robot": [
+  {
+   "sites à la fois": 6,
+   "attentes vraiment vécues": true,
+   "page comprimée (octets)": 22000,
+   "pointe": {
+    "mémoire vive (Mo)": 177,
+    "cache compris (Mo)": 189
+   },
+   "passages": [
+    {
+     "passage": "première visite",
+     "sites": 72,
+     "lus": 72,
+     "erreurs": 0,
+     "documentsParSite": 6.42,
+     "requetesParSite": 7.62,
+     "octetsRecusParSite": 255807,
+     "contactsParSite": 3.62,
+     "travailMsParSite": 3607,
+     "baseParSiteOctets": 25372
+    },
+    {
+     "passage": "relecture",
+     "sites": 72,
+     "lus": 72,
+     "erreurs": 0,
+     "documentsParSite": 6.42,
+     "requetesParSite": 7.62,
+     "octetsRecusParSite": 123746,
+     "contactsParSite": 0.1,
+     "travailMsParSite": 3523,
+     "baseParSiteOctets": 3868
+    }
+   ]
+  },
+  {
+   "sites à la fois": 12,
+   "attentes vraiment vécues": true,
+   "page comprimée (octets)": 22000,
+   "pointe": {
+    "mémoire vive (Mo)": 178,
+    "cache compris (Mo)": 189
+   },
+   "passages": [
+    {
+     "passage": "première visite",
+     "sites": 144,
+     "lus": 144,
+     "erreurs": 0,
+     "documentsParSite": 6.4,
+     "requetesParSite": 7.6,
+     "octetsRecusParSite": 251621,
+     "contactsParSite": 3.6,
+     "travailMsParSite": 1823,
+     "baseParSiteOctets": 19068
+    },
+    {
+     "passage": "relecture",
+     "sites": 144,
+     "lus": 144,
+     "erreurs": 0,
+     "documentsParSite": 6.4,
+     "requetesParSite": 7.6,
+     "octetsRecusParSite": 123748,
+     "contactsParSite": 0.1,
+     "travailMsParSite": 1765,
+     "baseParSiteOctets": 4654
+    }
+   ]
+  },
+  {
+   "sites à la fois": 24,
+   "attentes vraiment vécues": true,
+   "page comprimée (octets)": 22000,
+   "pointe": {
+    "mémoire vive (Mo)": 169,
+    "cache compris (Mo)": 178
+   },
+   "passages": [
+    {
+     "passage": "première visite",
+     "sites": 288,
+     "lus": 288,
+     "erreurs": 0,
+     "documentsParSite": 6.4,
+     "requetesParSite": 7.6,
+     "octetsRecusParSite": 251615,
+     "contactsParSite": 3.6,
+     "travailMsParSite": 1083,
+     "baseParSiteOctets": 19513
+    },
+    {
+     "passage": "relecture",
+     "sites": 288,
+     "lus": 288,
+     "erreurs": 0,
+     "documentsParSite": 6.4,
+     "requetesParSite": 7.6,
+     "octetsRecusParSite": 125840,
+     "contactsParSite": 0.1,
+     "travailMsParSite": 900,
+     "baseParSiteOctets": 1877
+    }
+   ]
+  },
+  {
+   "sites à la fois": 24,
+   "attentes vraiment vécues": false,
+   "page comprimée (octets)": 200000,
+   "pointe": {
+    "mémoire vive (Mo)": 362,
+    "cache compris (Mo)": 401
+   },
+   "passages": [
+    {
+     "passage": "première visite",
+     "sites": 60,
+     "lus": 60,
+     "erreurs": 0,
+     "documentsParSite": 5.55,
+     "requetesParSite": 7.87,
+     "octetsRecusParSite": 1108185,
+     "contactsParSite": 3.12,
+     "travailMsParSite": 6480,
+     "baseParSiteOctets": 27853
+    },
+    {
+     "passage": "relecture",
+     "sites": 60,
+     "lus": 60,
+     "erreurs": 0,
+     "documentsParSite": 6.18,
+     "requetesParSite": 7.7,
+     "octetsRecusParSite": 727561,
+     "contactsParSite": 0.98,
+     "travailMsParSite": 3592,
+     "baseParSiteOctets": 9694
+    }
+   ]
+  }
+ ]
+}

@@ -1,9 +1,8 @@
 import Link from "next/link";
-import { prisma } from "@/lib/db";
 import { FormulaireAdmin } from "@/components/admin/formulaire-admin";
 import { definirSiteOfficiel, resynchroniserFiche } from "../../actions";
+import { societesPourAdministration } from "@/lib/recherche";
 import { compteursAnnuaire } from "@/lib/stats";
-import { couleurScore } from "@/lib/scoring";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
 
 export const dynamic = "force-dynamic";
@@ -16,18 +15,7 @@ export default async function Entreprises({
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";
 
-  const entreprises = await prisma.entreprise.findMany({
-    where: q
-      ? {
-          OR: [
-            { denomination: { contains: q, mode: "insensitive" } },
-            { siren: { contains: q.replace(/\D/g, "") || "@@" } },
-          ],
-        }
-      : {},
-    orderBy: { majLe: "desc" },
-    take: 50,
-  });
+  const entreprises = await societesPourAdministration(q);
   const compteurs = await compteursAnnuaire(entreprises.map((e) => e.id));
 
   return (
@@ -35,7 +23,7 @@ export default async function Entreprises({
       <h1 className="rf-h1 rf-h1--petit">Fiches entreprises</h1>
       <p className="rf-texte rf-mt-8" style={{ maxWidth: 820 }}>
         La resynchronisation relit Sirene, le RNE, le BODACC, l’annuaire des médiateurs et, si un site officiel
-        est renseigné, les coordonnées du service consommateurs. Les indices sont recalculés dans la foulée.
+        est renseigné, les coordonnées du service consommateurs. Pour corriger, cacher ou retirer, ouvrez l’atelier de la fiche.
       </p>
 
       <div className="rf-carte rf-mt-20" style={{ padding: "16px 20px" }}>
@@ -45,7 +33,7 @@ export default async function Entreprises({
               name="q"
               defaultValue={q}
               className="rf-input"
-              placeholder="Dénomination ou SIREN"
+              placeholder="Nom, site ou SIREN entier"
               style={{ maxWidth: 320, fontSize: 13.5, minHeight: 38, padding: "8px 12px" }}
             />
             <button type="submit" className="rf-btn rf-btn--xs rf-btn--primaire">
@@ -71,6 +59,7 @@ export default async function Entreprises({
         </div>
       </div>
 
+      {!q && entreprises.length > 0 ? <p className="rf-legende rf-mt-20">Les sociétés des derniers dossiers reçus. Pour une autre, utilisez la recherche.</p> : null}
       <div className="rf-pile rf-mt-20" style={{ gap: 12 }}>
         {entreprises.map((e) => {
           const c = compteurs.get(e.id) ?? { total: 0, verifies: 0, tauxReponse: null };
@@ -100,19 +89,7 @@ export default async function Entreprises({
                     {formatNombre(c.total)} signalement(s), dont {c.verifies} avec justificatif · {formatNombre(e.vues)}{" "}
                     consultation(s)
                   </div>
-                </div>
-
-                <div className="rf-flexnone" style={{ textAlign: "center", minWidth: 100 }}>
-                  <div className="rf-etiquette">Indice</div>
-                  <div
-                    className="rf-nombres"
-                    style={{ fontSize: 26, fontWeight: 700, color: couleurScore(e.indiceTransparence) }}
-                  >
-                    {e.indiceTransparence ?? "—"}
-                  </div>
-                  <div className="rf-micro">
-                    {e.indiceExperience !== null ? `expérience ${e.indiceExperience}/100` : "expérience non publiée"}
-                  </div>
+                  <p className="rf-mt-8" style={{ fontSize: 13 }}><Link href={`/admin/fiches?q=${e.siren}`}>Ouvrir l’atelier de la fiche</Link></p>
                 </div>
 
                 <div className="rf-flexnone" style={{ width: 280 }}>
@@ -155,10 +132,10 @@ export default async function Entreprises({
 
         {entreprises.length === 0 ? (
           <div className="rf-carte" style={{ padding: "32px 24px", textAlign: "center" }}>
-            <p style={{ fontSize: 15, fontWeight: 600 }}>Aucune fiche constituée pour cette recherche.</p>
+            <p style={{ fontSize: 15, fontWeight: 600 }}>{q ? "Aucune fiche pour cette recherche." : "Aucun dossier ne vise encore une société."}</p>
             <p className="rf-texte rf-mt-6">
-              Importez une entreprise depuis son SIREN, ou laissez une fiche se créer à la première consultation
-              depuis l’annuaire public.
+              Cherchez au moins trois lettres du nom, ou les neuf chiffres du SIREN. Si la fiche n’existe pas, importez
+              l’entreprise depuis son SIREN.
             </p>
           </div>
         ) : null}

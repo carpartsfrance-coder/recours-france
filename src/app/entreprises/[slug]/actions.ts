@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { RECU, donneesCorrection, schemaCorrection } from "@/lib/corrections";
 import { prisma } from "@/lib/db";
+import { chargerEntreprise } from "@/lib/fiche";
 import { envoyerAccuseDemande, envoyerDemandeDePiece } from "@/lib/emails";
 import { auteurAnonyme, avecJustificatif} from "@/lib/format";
 import { referenceValide } from "@/lib/refs";
@@ -48,7 +50,7 @@ export async function deposerAvis(_precedent: EtatDemande, donnees: FormData): P
   }
   const d = analyse.data;
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug: d.slug } });
+  const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
 
   let signalementId: string | null = null;
@@ -100,16 +102,6 @@ export async function deposerAvis(_precedent: EtatDemande, donnees: FormData): P
 
 // ── Signaler une erreur sur une fiche ───────────────────────────────────────
 
-const schemaCorrection = z.object({
-  slug: z.string().min(1),
-  champ: z.string().trim().min(2, "Indiquez la donnée concernée."),
-  valeurActuelle: z.string().trim().max(300).optional(),
-  valeurProposee: z.string().trim().max(300).optional(),
-  explication: z.string().trim().min(20, "Expliquez l’erreur en quelques lignes.").max(1500),
-  email: z.string().trim().toLowerCase().email("Indiquez une adresse email valide."),
-  qualite: z.string().trim().max(120).optional(),
-});
-
 export async function signalerErreur(_precedent: EtatDemande, donnees: FormData): Promise<EtatDemande> {
   const analyse = schemaCorrection.safeParse(Object.fromEntries(donnees.entries()));
   if (!analyse.success) {
@@ -117,19 +109,11 @@ export async function signalerErreur(_precedent: EtatDemande, donnees: FormData)
   }
   const d = analyse.data;
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug: d.slug } });
+  const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
 
   await prisma.correction.create({
-    data: {
-      entrepriseId: entreprise.id,
-      champ: d.champ,
-      valeurActuelle: d.valeurActuelle || null,
-      valeurProposee: d.valeurProposee || null,
-      explication: d.explication,
-      email: d.email,
-      qualite: d.qualite || null,
-    },
+    data: { entrepriseId: entreprise.id, ...donneesCorrection(d) },
   });
 
   await envoyerAccuseDemande(
@@ -138,11 +122,7 @@ export async function signalerErreur(_precedent: EtatDemande, donnees: FormData)
     `Votre signalement d’erreur sur la fiche ${entreprise.denomination} (donnée « ${d.champ} ») a bien été enregistré. Il sera examiné par l’équipe données de Recours France.`,
   ).catch(() => undefined);
 
-  return {
-    succes: true,
-    message:
-      "Signalement enregistré. Une donnée inexacte est corrigée sous 15 jours après examen. Une donnée publique erronée doit être rectifiée à la source auprès du registre concerné : la fiche se met à jour à la synchronisation suivante.",
-  };
+  return { succes: true, message: RECU };
 }
 
 // ── Revendiquer une entreprise ──────────────────────────────────────────────
@@ -168,7 +148,7 @@ export async function revendiquerEntreprise(
   }
   const d = analyse.data;
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug: d.slug } });
+  const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
 
   const enCours = await prisma.revendication.findFirst({
@@ -213,7 +193,7 @@ export async function suivreEntreprise(_precedent: EtatDemande, donnees: FormDat
   if (!analyse.success) return { erreur: "Indiquez une adresse email valide." };
   const d = analyse.data;
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug: d.slug } });
+  const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
 
   await prisma.suiviEntreprise.upsert({
@@ -224,7 +204,7 @@ export async function suivreEntreprise(_precedent: EtatDemande, donnees: FormDat
 
   return {
     succes: true,
-    message: `Suivi enregistré. Vous serez alerté lorsqu’un événement légal est publié sur ${entreprise.denomination} ou lorsque son indice de transparence évolue.`,
+    message: `Suivi enregistré. Vous serez alerté lorsqu’une annonce légale est publiée sur ${entreprise.denomination}.`,
   };
 }
 
@@ -260,7 +240,7 @@ export async function contesterSignalement(
   const refus = motifRecevable(d.motif);
   if (refus) return { erreur: refus };
 
-  const entreprise = await prisma.entreprise.findUnique({ where: { slug: d.slug } });
+  const entreprise = await chargerEntreprise(d.slug);
   if (!entreprise) return { erreur: "Entreprise inconnue." };
 
   const signalement = await prisma.signalement.findUnique({

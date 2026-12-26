@@ -1,135 +1,74 @@
-import Link from "next/link";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Page } from "@/components/chrome";
-import { formatNombre } from "@/lib/format";
-import {
-  cheminCommune,
-  communesDuDepartement,
-  decomptes,
-  listerAvecSignalDAbord,
-  cheminSecteur,
-  departementDepuisSlug,
-  libelleSecteur,
-  nomDepartement,
-  secteurExiste,
-} from "@/lib/maillage";
+import { departementDe, laPageDe, leLieu, metaListe, numeroDe, propositionDe, redresserVers, secteurDe, type Recherche } from "@/components/annuaire/lecture";
+import { ChercherIci, GuidesDuSecteur, Lieux, ListeParCommune, PageAnnuaire, Perimetre, PiedDeListe } from "@/components/annuaire/listes";
+import { Pagination } from "@/components/annuaire/pagination";
+import { prisma } from "@/lib/db";
+import { cheminDepartement, cheminSecteur, libelleSecteur } from "@/lib/maillage";
+import { lesCommunes, lireLieux, memeLieu, societeAuDepartement } from "@/lib/publication/annuaire";
+import { regionDe } from "@/lib/referentiels/voisinage";
+import { typo } from "@/lib/typographie";
 
-export const revalidate = 86400;
+/** Un secteur dans un département : ses communes, puis toutes ses fiches documentées, page après page. */
+export const dynamic = "force-dynamic";
 
-/**
- * Sans cette fonction, le `revalidate` ci-dessus est ignoré : un segment
- * dynamique dépourvu de `generateStaticParams` est rendu à chaque requête. La
- * liste est vide à dessein — la page est générée à la première demande, puis
- * servie du cache.
- */
-export async function generateStaticParams() {
-  return [];
+type Props = { params: Promise<{ secteur: string; departement: string }>; searchParams: Recherche };
+
+async function resoudre(params: Props["params"]) {
+  const p = await params;
+  const s = secteurDe(p.secteur);
+  const d = departementDe(p.departement);
+  return { secteur: s.code, libelle: libelleSecteur(s.code), code: d.code, nom: d.nom, chemin: cheminDepartement(s.code, d.code)!, redresser: s.redresser || d.redresser };
 }
 
-
-async function resoudre(params: Promise<{ secteur: string; departement: string }>) {
-  const { secteur, departement } = await params;
-  const code = departementDepuisSlug(departement);
-  if (!secteurExiste(secteur) || !code) return null;
-  return { secteur, code, nom: nomDepartement(code)!, libelle: libelleSecteur(secteur), fragment: departement };
-}
-
-export async function generateMetadata({
-  params,
-}: {
-  params: Promise<{ secteur: string; departement: string }>;
-}): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const r = await resoudre(params);
-  if (!r) return {};
-  return {
-    title: `${r.libelle} — ${r.nom} (${r.code})`,
-    description: `Entreprises du secteur « ${r.libelle} » dans le département ${r.nom}. Litiges déclarés par les consommateurs, commune par commune.`,
-    alternates: { canonical: `/annuaire/${r.secteur}/${r.fragment}` },
-  };
+  const page = await numeroDe(r.chemin, searchParams);
+  const [lieu, liste] = await Promise.all([leLieu(r.chemin), laPageDe("ENTREPRISE", r.secteur, r.code, null, page)]);
+  if (!liste) return {};
+  return metaListe({
+    titre: `${r.libelle} — ${r.nom} (${r.code})`, chemin: r.chemin, page, pages: liste.pages, index: await propositionDe("departement", lieu, { recensees: 1, proposees: liste.total }),
+    description: `Entreprises du secteur « ${r.libelle} » dans le département ${r.nom} (${r.code}), commune par commune : contacts vérifiés, dossiers publics et démarches en cas de litige.`,
+  });
 }
 
-export default async function Departement({
-  params,
-}: {
-  params: Promise<{ secteur: string; departement: string }>;
-}) {
+export default async function Departement({ params, searchParams }: Props) {
   const r = await resoudre(params);
-  if (!r) notFound();
-
-  const base = { secteur: r.secteur, departement: r.code, etatAdministratif: "ACTIVE" as const };
-
-  // Le total vient de la table de compteurs, comme sur la page du secteur.
-  const [communes, entreprises, parDepartement] = await Promise.all([
-    communesDuDepartement(r.secteur, r.code, 200),
-    listerAvecSignalDAbord(base, 80),
-    decomptes(r.secteur),
+  if (r.redresser) await redresserVers(r.chemin, searchParams);
+  const page = await numeroDe(r.chemin, searchParams);
+  const premiere = page === 1;
+  const region = regionDe(r.code);
+  const [lieu, liste, communes, ailleurs, autour, avant] = await Promise.all([
+    leLieu(r.chemin),
+    laPageDe("ENTREPRISE", r.secteur, r.code, null, page),
+    premiere ? lesCommunes(prisma, r.secteur, r.code) : [],
+    memeLieu(prisma, r.secteur, r.code),
+    lireLieux(prisma, (region?.departements ?? []).filter((d) => d !== r.code).map((d) => cheminDepartement(r.secteur, d)!)),
+    premiere ? null : laPageDe("ENTREPRISE", r.secteur, r.code, null, page - 1),
   ]);
-  const total = parDepartement.get(r.code) ?? 0;
-
-  // Une page de département sans une seule entreprise n'apporte rien et dilue
-  // le budget d'exploration : elle n'existe pas.
-  if (total === 0) notFound();
+  if (!liste) notFound();
+  // Un département sans une seule société dans ce secteur n'a pas de page.
+  if (!lieu && liste.total === 0 && !(await societeAuDepartement(prisma, r.secteur, r.code))) notFound();
 
   return (
-    <Page
-      fil={[
-        { libelle: "Annuaire", href: "/annuaire" },
-        { libelle: r.libelle, href: cheminSecteur(r.secteur) },
-        { libelle: r.nom },
-      ]}
-      entete={{ navActive: "annuaire" }}
-    >
-      <div className="rf-conteneur" style={{ padding: "36px 32px 56px" }}>
-        <h1 className="rf-h1 rf-h1--moyen">
-          {r.libelle} — {r.nom}
-        </h1>
-        <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 720 }}>
-          {formatNombre(total)} entreprises actives dans le département {r.nom} ({r.code}).
-        </p>
-
-        {communes.length > 0 ? (
-          <>
-            <h2 className="rf-h2 rf-mt-32">Par commune</h2>
-            <div
-              className="rf-mt-16"
-              style={{ display: "grid", gap: 8, gridTemplateColumns: "repeat(auto-fill, minmax(230px, 1fr))" }}
-            >
-              {communes.map((c) => {
-                const href = cheminCommune(r.secteur, r.code, c.communeSlug);
-                return href ? (
-                  <Link key={c.communeSlug} href={href} className="rf-carte" style={CARTE}>
-                    <span style={{ fontWeight: 650 }}>{c.commune}</span>
-                    <span className="rf-micro"> · {formatNombre(c.nombre)}</span>
-                  </Link>
-                ) : null;
-              })}
-            </div>
-          </>
-        ) : null}
-
-        <h2 className="rf-h2 rf-mt-32">Entreprises du département</h2>
-        <div className="rf-pile rf-mt-16" style={{ gap: 8 }}>
-          {entreprises.map((e) => (
-            <Link key={e.slug} href={`/entreprises/${e.slug}`} className="rf-carte" style={CARTE}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>{e.denomination}</div>
-              <div className="rf-micro rf-mt-6">
-                {[e.commune, e.nafLibelle].filter(Boolean).join(" · ") || "Activité non précisée"}
-                {e._count.signalements > 0
-                  ? ` · ${formatNombre(e._count.signalements)} litige${e._count.signalements > 1 ? "s" : ""} déclaré${e._count.signalements > 1 ? "s" : ""}`
-                  : ""}
-              </div>
-            </Link>
-          ))}
-        </div>
+    <PageAnnuaire fil={[{ libelle: "Annuaire", href: "/annuaire" }, { libelle: r.libelle, href: cheminSecteur(r.secteur) }, { libelle: r.nom, href: r.chemin }]} titre={`${r.libelle} — ${r.nom}`} page={page}>
+      {premiere && lieu ? <Perimetre recensees={lieu.recensees} proposees={lieu.proposees} ou={`avec leur siège dans ce département (${r.code})`} /> : null}
+      <ChercherIci secteur={r.secteur} departement={r.code} ou="dans ce département" />
+      {communes.length > 1 ? <Lieux titre="Par commune" id="communes" liens={communes.map((l) => ({ chemin: l.chemin, libelle: l.libelle, nombre: l.proposees }))} /> : null}
+      {liste.entrees.length ? (
+        <section className="rfa-bloc" id="fiches">
+          <h2>{typo(premiere ? "Les fiches documentées, commune par commune" : "Suite des fiches, commune par commune")}</h2>
+          <ListeParCommune entrees={liste.entrees} secteur={r.secteur} departement={r.code} suite={avant?.entrees.at(-1)?.communeSlug ?? null} />
+          <Pagination chemin={r.chemin} page={page} pages={liste.pages} quoi={`${r.libelle}, ${r.nom}`} />
+        </section>
+      ) : null}
+      <div className="rfa-suite">
+        {/* Un secteur à côté, un département à côté : les deux façons de s'être trompé de page. */}
+        <Lieux titre={`${r.nom} : autres secteurs`} liens={ailleurs.filter((l) => l.proposees > 0).map((l) => ({ chemin: l.chemin, libelle: libelleSecteur(l.secteur), nombre: l.proposees }))} />
+        <Lieux titre={region ? `Même secteur : ${region.nom}` : "Même secteur"} liens={autour.filter((l) => l.proposees > 0).map((l) => ({ chemin: l.chemin, libelle: `${l.libelle} (${l.departement})`, nombre: l.proposees }))} />
+        <GuidesDuSecteur secteur={r.secteur} />
       </div>
-    </Page>
+      <PiedDeListe />
+    </PageAnnuaire>
   );
 }
-
-const CARTE = {
-  padding: "14px 18px",
-  textDecoration: "none",
-  color: "inherit",
-  display: "block",
-} as const;

@@ -7,6 +7,7 @@ import { CIBLE_LIBRE } from "@/lib/tunnel";
 import { mediateurPublie } from "@/lib/mediation";
 import { construireGuide } from "@/lib/demarches";
 import { declarationPublique, titreSignalement } from "@/lib/observatoire";
+import { estRetiree } from "@/lib/faits/retraits";
 import {
   LIBELLES_DEMANDE,
   LIBELLES_ETAT_PRO,
@@ -50,10 +51,15 @@ export default async function Publie({
   const signalement = await prisma.signalement.findUnique({
     where: { reference },
     include: {
-      entreprise: { select: { slug: true, denomination: true } },
+      entreprise: { select: { siren: true, slug: true, denomination: true } },
+      boutique: { select: { domaine: true } },
     },
   });
   if (signalement?.moderation !== "PUBLIE") notFound();
+  // Une fiche retirée n'est plus nommée nulle part, pas même ici.
+  const { entreprise, boutique } = signalement;
+  if (entreprise && (await estRetiree(prisma, "ENTREPRISE", entreprise.siren))) notFound();
+  if (boutique && (await estRetiree(prisma, "BOUTIQUE", boutique.domaine))) notFound();
 
   const attendu = signalement.entreprise?.slug ?? CIBLE_LIBRE;
   if (slug !== attendu) notFound();
@@ -63,7 +69,6 @@ export default async function Publie({
     entrepriseId: signalement.entrepriseId,
     slugFiche: signalement.entreprise?.slug ?? null,
   };
-  const publie = signalement.moderation === "PUBLIE";
 
   const total = cible.entrepriseId
     ? await prisma.signalement.count({
@@ -104,34 +109,20 @@ export default async function Publie({
       <div className="rfx rfx--doux">
         <div className="rfx-large" style={{ padding: "36px 24px 56px" }}>
           {/* ── La publication, d'abord ──────────────────────────────────── */}
-          <div
-            className={publie ? "rfx-succes" : "rfx-alerte"}
-            style={{ display: "inline-block", padding: "6px 12px" }}
-          >
-            {publie ? "Signalement publié" : "Signalement enregistré"}
+          <div className="rfx-succes" style={{ display: "inline-block", padding: "6px 12px" }}>
+            Signalement publié
           </div>
           <h1 className="rfx-h1" style={{ marginTop: 14 }}>
-            {publie ? "Votre problème est maintenant visible" : "Votre signalement est enregistré"}
+            Votre problème est maintenant visible
           </h1>
           <p className="rfx-prose" style={{ marginTop: 12 }}>
-            {publie ? (
-              <>
-                Votre signalement est publié sur la fiche {nom}
-                {total > 1 ? `, aux côtés des ${formatNombre(total - 1)} problèmes déjà signalés` : ""}.
-              </>
-            ) : (
-              <>
-                Votre signalement concernant {nom} est enregistré, et vos démarches sont prêtes. Il
-                n’est pas encore publié : cette entreprise n’est pas répertoriée, et nous ne créons
-                pas de fiche publique sur la seule foi d’un nom — au risque de l’attribuer à un
-                homonyme. Le rapprochement se fait ensuite.
-              </>
-            )}
+            Votre signalement est publié sur la fiche {nom}
+            {total > 1 ? `, aux côtés des ${formatNombre(total - 1)} problèmes déjà signalés` : ""}.
           </p>
 
           <div className="rfx-apercu" style={{ marginTop: 22, maxWidth: 720 }}>
             <div className="rfx-apercu__tete">
-              <span>{publie ? `Publié sur la fiche ${nom}` : `Enregistré — ${nom}`}</span>
+              <span>{`Publié sur la fiche ${nom}`}</span>
             </div>
             <div className="rfx-apercu__corps">
               <div style={{ fontSize: 17, fontWeight: 700, lineHeight: 1.35 }}>{titre}</div>
@@ -152,8 +143,8 @@ export default async function Publie({
           </div>
 
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 18 }}>
-            {publie && cible.slugFiche ? (
-              <Link href={`/entreprises/${cible.slugFiche}#signalements`} className="rfx-btn">
+            {cible.slugFiche ? (
+              <Link href={`/entreprises/${cible.slugFiche}#dossiers`} className="rfx-btn">
                 Voir mon signalement
               </Link>
             ) : null}
