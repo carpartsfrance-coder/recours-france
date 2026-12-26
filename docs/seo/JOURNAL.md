@@ -28,7 +28,8 @@ référence ; les cases ci-dessous suivent son ordre.
 - [x] Matrice des champs : source, rythme, couverture, place à l'écran ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.md), `npm run mesure:champs`)
 - [x] P2 : administration : vérifications, atelier d'une fiche, données et publication (`/admin/verifications`, `/admin/fiches`, `/admin/donnees`)
 - [x] P2 : mesure d'impact : groupes A/B/C/D, relevés Google, comptages, tableau de bord ([PROTOCOLE.md](PROTOCOLE.md), `/admin/mesure`)
-- [ ] Tests bloquants, démonstration, charge, captures
+- [x] Essais bloquants, démonstration de bout en bout, cache chaud, parcours et captures dans un vrai navigateur ([ESSAIS.md](ESSAIS.md))
+- [ ] Mesures de charge, coût par lot, extrapolation
 - [ ] Livraison (`docs/seo/MISE-EN-SERVICE.md`)
 
 ## Décisions prises
@@ -63,6 +64,14 @@ référence ; les cases ci-dessous suivent son ordre.
 | 25 déc. | Les pages reçoivent la date de mise en ligne une seule fois (`publication mettre-en-service`) | ce jour-là, elles ont vraiment toutes changé |
 | 26 déc. | L'écart entre deux groupes est corrigé de leur point de départ (relevé J0) | le tirage ne peut pas équilibrer ce que Google n'a pas encore dit ; précision presque doublée |
 | 26 déc. | Une page ne cite jamais le jour du calcul | elle semblerait modifiée chaque nuit (`tests/stabilite.test.ts`) |
+| 26 déc. | Une page qui nomme une société se refait quand cette société change ou se retire | l'ancien nom, ou un nom retiré, restait sur les pages des autres |
+| 26 déc. | Une fiche n'entre sur Google que par une publication | sinon une fiche composée à la volée se proposait sans passer par les contrôles |
+| 26 déc. | Seules les conditions de vente en vigueur, lues depuis moins de 180 jours, sont citées ; un contact s'efface après 120 jours sans relecture | une règle périmée tromperait plus qu'elle n'aide |
+| 26 déc. | Un site qui nomme une autre société n'a plus de vendeur affiché, tant que rien ne tranche | ni l'ancien (« Vérifié » à tort), ni le nouveau (sans preuve) |
+| 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
+| 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`fff4c76`, à mettre en ligne en premier) |
+| 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
+| 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
 
 ## Ce qui a été vérifié
 
@@ -88,6 +97,12 @@ référence ; les cases ci-dessous suivent son ordre.
 | Essai A/B/C/D, relevés Google, comptages, statistiques | 59 | idem |
 | Vague complète à blanc, Google inventé : 1 000, 4 000 et 10 000 fiches | 18 contrôles chacune | `npm run essai:vague` ([rapport](releves/repetition-vague.md)) |
 | Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
+| Essais bloquants du cahier des charges | 7 parcours complets | `npm test` ([ESSAIS.md](ESSAIS.md)) |
+| Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
+| Page déjà en mémoire, société retirée, vrai serveur | 18 contrôles | `npm run essai:cache` |
+| Premier visiteur et 12 situations, téléphone et ordinateur | 58 contrôles | `npm run essai:navigateur` |
+
+Au 26 décembre : 43 fichiers d'essai, 445 essais, tous réussis en 1 min 46 s avec cinq processus.
 
 **Avant et après, sur le même stock** (7 053 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
 de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)) :
@@ -122,3 +137,8 @@ changement ; 7 831 établissements ; 1 857 annonces BODACC.
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.
+- **Fuite en ligne aujourd'hui** : la page publique d'un dossier affiche son lien privé. Le correctif `fff4c76` s'applique
+  seul ; `npm run liens-prives -- --appliquer` ferme ensuite les liens déjà vus, une fois.
+- Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
+  « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
+- Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.

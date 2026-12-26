@@ -31,3 +31,6 @@ public/_maquettes/
 
 # Fichiers publics téléchargés par la collecte : volumineux, et refaits à la demande.
 .collecte/
+
+# Captures d’écran des essais
+/captures
