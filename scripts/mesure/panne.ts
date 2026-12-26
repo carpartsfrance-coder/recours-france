@@ -7,6 +7,9 @@
  * Un relais se place entre le site et la base. L'outil le coupe, le fait taire ou
  * le ralentit : la base elle-même n'est jamais arrêtée. Demande un site construit
  * (`npm run build`).
+ *
+ * La sonde de l'hébergeur est lue chaque seconde. Un refus, ou plus de cinq
+ * secondes, et il cesse d'envoyer les visiteurs, puis redémarre le site.
  */
 import "../essais/reglages";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -20,6 +23,7 @@ import { centile } from "./visiteur";
 
 /** Un visiteur n'attend pas davantage. */
 const PATIENCE_MS = 25_000;
+const SONDE = "sonde de l’hébergeur";
 
 type Releve = { quoi: string; statut: string; ms: number; debut: number; revenir: string | null };
 
@@ -45,17 +49,17 @@ async function main() {
       ["recherche", () => `/entreprises?q=${["atelier", "comptoir", "garage", "boutique"][Math.floor(Math.random() * 4)]}`],
     ];
     let continuer = true;
-    const visiteur = async (i: number) => {
-      const [quoi, adresse] = DEMANDES[i % DEMANDES.length];
+    const visiteur = async (quoi: string, adresse: () => string, pauseMs: number) => {
       while (continuer) {
         const debut = performance.now();
         const r = await fetch(s.site + adresse(), { signal: AbortSignal.timeout(PATIENCE_MS) })
           .then(async (x) => { await x.arrayBuffer(); return { statut: String(x.status), revenir: x.headers.get("retry-after") }; }, () => ({ statut: "sans réponse", revenir: null }));
         releves.push({ quoi, debut, ms: performance.now() - debut, ...r });
-        await new Promise((suite) => setTimeout(suite, 100));
+        await new Promise((suite) => setTimeout(suite, pauseMs));
       }
     };
-    const visiteurs = Array.from({ length: 20 }, (_, i) => visiteur(i));
+    const visiteurs = Array.from({ length: 20 }, (_, i) => visiteur(...DEMANDES[i % DEMANDES.length], 100));
+    visiteurs.push(visiteur(SONDE, () => "/api/vivant", 1_000));
     const phases: { nom: string; de: number; a: number }[] = [];
     const phase = async (nom: string, etat: Etat, secondes: number) => {
       await relais.passer(etat);
@@ -76,7 +80,7 @@ async function main() {
     // Une demande en cours quand la base tombe, ou revient, ne juge ni l'avant ni l'après.
     const dans = (x: Releve, p: { de: number; a: number }) => x.debut >= p.de && x.debut + x.ms < p.a;
     const aCheval = releves.filter((x) => !phases.some((p) => dans(x, p)));
-    const bilan = phases.flatMap((p) => DEMANDES.map(([quoi]) => {
+    const bilan = phases.flatMap((p) => [...DEMANDES.map(([quoi]) => quoi), SONDE].map((quoi) => {
       const r = releves.filter((x) => x.quoi === quoi && dans(x, p));
       const statuts: Record<string, number> = {};
       for (const x of r) statuts[x.statut] = (statuts[x.statut] ?? 0) + 1;
@@ -92,8 +96,8 @@ async function main() {
     console.log(`${aCheval.length} demandes en cours au moment d’un changement : ${Object.entries(passages).map(([k, n]) => `${k} × ${n}`).join(", ")}`);
     // Le délai de reprise : la première page neuve servie après chaque retour, et la dernière erreur.
     const reprises = phases.filter((p) => p.nom.startsWith("base revenue")).map((p) => {
-      const suite = releves.filter((x) => x.debut >= p.de && x.debut < p.a && x.quoi !== "fiche déjà lue");
-      const erreurs = suite.filter((x) => x.statut !== "200");
+      const suite = releves.filter((x) => x.debut >= p.de && x.debut < p.a && x.quoi !== "fiche déjà lue" && x.quoi !== SONDE);
+      const erreurs = suite.filter((x) => x.statut !== "200" && dans(x, p));
       return { "première page juste (ms)": Math.round(Math.min(...suite.filter((x) => x.statut === "200").map((x) => x.debut + x.ms - p.de))), "erreurs après le retour": erreurs.length, "dernière erreur (ms)": Math.round(Math.max(0, ...erreurs.map((x) => x.debut + x.ms - p.de))) };
     });
     console.table(reprises);

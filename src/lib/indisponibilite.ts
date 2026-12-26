@@ -18,7 +18,7 @@ const DUREE_MS = 5_000;
 export const REESSAYER_APRES_S = 120;
 
 /** Partagé entre les copies du module que Next peut charger. */
-const etat = globalThis as unknown as { __panneBaseLe?: number; __reponse503?: boolean };
+const etat = globalThis as unknown as { __panneBaseLe?: number; __reponse503?: boolean; __baseEntendueLe?: number };
 
 /** Connexion refusée, coupée, saturée, ou requête interrompue par le délai. */
 const CODES_PRISMA = new Set(["P1000", "P1001", "P1002", "P1003", "P1008", "P1010", "P1011", "P1017", "P2024", "P2028"]);
@@ -42,7 +42,8 @@ export function estPanneBase(erreur: unknown): boolean {
  * `statement_timeout` demande à la base d'abandonner. Il ne suffit pas : une base
  * remplacée ou injoignable ne répond plus, sans raccrocher. Chaque connexion
  * restait alors prise, et le site ne repartait jamais seul, même une fois la base
- * revenue (mesuré par « npm run mesure:panne »). `socket_timeout` la rend.
+ * revenue (mesuré par « npm run mesure:panne »). `socket_timeout` la rend, et
+ * `attendreLaBase` s'occupe de ce qu'il oublie.
  *
  * Sans délai, c'est une tâche de fond : aucune limite, et une minute pour
  * attendre une connexion libre. Personne n'attend sa réponse, et échouer au bout
@@ -69,6 +70,47 @@ export const estTropLong = (erreur: unknown): boolean => {
   const e = erreur as { code?: string; message?: string; meta?: { code?: string } } | null;
   return e?.meta?.code === "57014" || /57014|statement timeout/i.test(e?.message ?? "");
 };
+
+/** La base ne répond plus, et n'a pas raccroché. Le code est celui de Prisma pour un délai dépassé. */
+export class BaseMuette extends Error {
+  readonly code = "P1008";
+  constructor() { super("La base ne répond plus."); this.name = "BaseMuette"; }
+}
+
+/** La base vient de répondre, même par un refus : elle n'est pas muette. */
+export const entendreLaBase = (): void => void (etat.__baseEntendueLe = performance.now());
+
+/** Depuis combien de temps elle n'a rien répondu. `null` : jamais encore, depuis que ce programme tourne. */
+export const silenceDeLaBase = (): number | null => (etat.__baseEntendueLe === undefined ? null : performance.now() - etat.__baseEntendueLe);
+
+/**
+ * Attend une réponse de la base, mais pas sans fin.
+ *
+ * Prisma borne l'exécution d'une requête, pas sa préparation. Posée pour la
+ * première fois sur une connexion dont l'autre bout s'est tu, une requête restait
+ * pendue pour toujours, et la connexion avec elle : un visiteur seul attendait
+ * plus de deux minutes, et il suffisait de neuf requêtes pour figer tout le site.
+ *
+ * On renonce quand la base n'a donné aucun signe de vie, à personne, depuis
+ * `silenceMs`. Une requête longue ou un jour d'affluence ne ressemblent pas à
+ * cela : d'autres réponses arrivent. `auPlusMs` arrête celle dont la connexion
+ * est seule à être morte.
+ */
+export function attendreLaBase<T>(promesse: Promise<T>, { silenceMs, auPlusMs, renoncer }: { silenceMs: number; auPlusMs: number; renoncer: () => void }): Promise<T> {
+  const debut = performance.now();
+  return new Promise<T>((rendre, refuser) => {
+    let minuteur: NodeJS.Timeout;
+    const veiller = () => {
+      const silence = performance.now() - Math.max(debut, etat.__baseEntendueLe ?? 0);
+      const reste = auPlusMs - (performance.now() - debut);
+      if (silence < silenceMs && reste > 0) return void (minuteur = setTimeout(veiller, Math.min(silenceMs - silence, reste) + 1));
+      renoncer();
+      refuser(new BaseMuette());
+    };
+    minuteur = setTimeout(veiller, Math.min(silenceMs, auPlusMs));
+    promesse.then((v) => { clearTimeout(minuteur); rendre(v); }, (e) => { clearTimeout(minuteur); refuser(e); });
+  });
+}
 
 /** La base a redémarré : cette connexion est morte, une autre répondra. */
 export const estConnexionPerimee = (erreur: unknown): boolean => (erreur as { code?: string } | null)?.code === "P1017";
