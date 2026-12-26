@@ -23,6 +23,8 @@ import { PARTITIONS } from "./commun";
 export const ADRESSES_MAX = 50_000;
 export const OCTETS_MAX = 45 * 1024 * 1024;
 const COUPER_AU_DELA = 40_000;
+/** Ce que pèse une adresse quand un fichier atteint ses deux limites à la fois : les plus longues comptent double, ou triple. */
+const OCTETS_PAR_ADRESSE = OCTETS_MAX / ADRESSES_MAX;
 const BITS = Math.log2(PARTITIONS);
 /** Jeux d'avant que l'on garde pour revenir en arrière. */
 const JEUX_GARDES = 2;
@@ -67,7 +69,7 @@ export function feuilles(compte: ArrayLike<number>, anciennes: string[] = [], li
   return (couverte ? anciennes : [""]).flatMap(couper).sort();
 }
 
-const TYPES = [["ENTREPRISE", "entreprises"], ["BOUTIQUE", "boutiques"]] as const;
+const FICHES = [["ENTREPRISE", "entreprises"], ["BOUTIQUE", "boutiques"]] as const;
 const nomDe = (racine: string, prefixe: string) => (prefixe ? `${racine}-${prefixe}` : racine);
 const prefixesDe = (noms: string[], racine: string) => noms.flatMap((n) => (n === racine ? [""] : n.startsWith(`${racine}-`) && /^[01]+$/.test(n.slice(racine.length + 1)) ? [n.slice(racine.length + 1)] : []));
 
@@ -76,10 +78,8 @@ const prefixesDe = (noms: string[], racine: string) => noms.flatMap((n) => (n ==
 const NON_RETIREE = `NOT EXISTS (SELECT 1 FROM "RetraitDiffusion" r WHERE r."sujetType" = f.type::text::"TypeSujet" AND r."sujetCle" = f.cle AND r.portee = 'FICHE' AND r."leveLe" IS NULL)`;
 const A_PROPOSER = `f."dansPlan" AND f.indexable AND f.etat = 'INDEXABLE'`;
 
-async function pagesAnnuaire(tx: Client): Promise<Adresse[]> {
-  const pages = await tx.$queryRawUnsafe<Adresse[]>(`SELECT f.chemin, f."modifieeLe" FROM "FichePublique" f WHERE f.type = 'ANNUAIRE' AND ${A_PROPOSER} ORDER BY f.cle`);
-  if (pages.length) return pages;
-  // Avant le premier calcul de l'annuaire : les secteurs, et les couples déjà comptés chaque nuit.
+/** Avant le premier calcul de l'annuaire : les secteurs, et les couples déjà comptés chaque nuit. */
+async function pagesAnnuaireSansCalcul(tx: Client): Promise<Adresse[]> {
   const couples = await tx.compteurAnnuaire.findMany({ where: { departement: { not: "" } }, select: { secteur: true, departement: true }, orderBy: [{ secteur: "asc" }, { departement: "asc" }] });
   return [...SECTEURS.map((s) => cheminSecteur(s.code)), ...couples.map((c) => (c.secteur && c.departement ? cheminDepartement(c.secteur, c.departement) : null))].filter((c): c is string => Boolean(c)).map((chemin) => ({ chemin, modifieeLe: null }));
 }
@@ -94,6 +94,7 @@ export async function preparerPlan(client: PrismaClient, o: { activer?: boolean;
   const jeu = await client.jeuPlan.create({ data: { etat: "PREPARE" }, select: { id: true } });
   const fichiers: BilanPlan["fichiers"] = [];
   const anomalies: string[] = [];
+  const ligneVide = Buffer.byteLength(ecrireFichier([{ chemin: "", modifieeLe: new Date() }])) - Buffer.byteLength(ecrireFichier([]));
 
   // Une seule photographie de la base : aucune fiche ne passe d'un fichier à
   // l'autre, ni ne disparaît, pendant l'écriture.
@@ -107,16 +108,18 @@ export async function preparerPlan(client: PrismaClient, o: { activer?: boolean;
       fichiers.push({ nom, adresses: adresses.length, octets });
     };
     await poser("pages", PAGES_FIXES.map((chemin) => ({ chemin, modifieeLe: null })));
-    await poser("annuaire", await pagesAnnuaire(tx));
-    for (const [type, racine] of TYPES) {
-      const parts = await tx.$queryRawUnsafe<{ partition: number; n: number }[]>(`SELECT f.partition, count(*)::int AS n FROM "FichePublique" f WHERE f.type = $1::"TypeFiche" AND ${A_PROPOSER} AND ${NON_RETIREE} GROUP BY 1`, type);
+    const annuaireCalcule = (await tx.fichePublique.count({ where: { type: "ANNUAIRE" } })) > 0;
+    if (!annuaireCalcule) await poser("annuaire", await pagesAnnuaireSansCalcul(tx));
+    for (const [type, racine] of [...(annuaireCalcule ? [["ANNUAIRE", "annuaire"] as const] : []), ...FICHES]) {
+      const ou = `f.type = $1::"TypeFiche" AND ${A_PROPOSER}${type === "ANNUAIRE" ? "" : ` AND ${NON_RETIREE}`}`;
+      const parts = await tx.$queryRawUnsafe<{ partition: number; n: number; octets: number }[]>(`SELECT f.partition, count(*)::int AS n, sum(octet_length(f.chemin) + $2::int)::float8 AS octets FROM "FichePublique" f WHERE ${ou} GROUP BY 1`, type, ligneVide);
       const compte = new Uint32Array(PARTITIONS);
-      for (const p of parts) compte[p.partition] = p.n;
+      for (const p of parts) compte[p.partition] = Math.max(p.n, Math.ceil(p.octets / OCTETS_PAR_ADRESSE));
       const attendues = parts.reduce((n, p) => n + p.n, 0);
       let ecrites = 0;
       for (const prefixe of feuilles(compte, prefixesDe(enLigne.map((f) => f.nom), racine), o.limite)) {
         const [a, b] = plage(prefixe);
-        const adresses = await tx.$queryRawUnsafe<Adresse[]>(`SELECT f.chemin, f."modifieeLe" FROM "FichePublique" f WHERE f.type = $1::"TypeFiche" AND ${A_PROPOSER} AND f.partition BETWEEN $2 AND $3 AND ${NON_RETIREE} ORDER BY f.partition, f.cle`, type, a, b);
+        const adresses = await tx.$queryRawUnsafe<Adresse[]>(`SELECT f.chemin, f."modifieeLe" FROM "FichePublique" f WHERE ${ou} AND f.partition BETWEEN $2 AND $3 ORDER BY f.partition, f.cle`, type, a, b);
         await poser(nomDe(racine, prefixe), adresses);
         ecrites += adresses.length;
       }
@@ -124,7 +127,7 @@ export async function preparerPlan(client: PrismaClient, o: { activer?: boolean;
     }
   }, { isolationLevel: "RepeatableRead", timeout: 900_000, maxWait: 20_000 });
 
-  const fiches = (liste: { nom: string; adresses: number }[]) => liste.filter((f) => TYPES.some(([, r]) => f.nom === r || f.nom.startsWith(`${r}-`))).reduce((n, f) => n + f.adresses, 0);
+  const fiches = (liste: { nom: string; adresses: number }[]) => liste.filter((f) => FICHES.some(([, r]) => f.nom === r || f.nom.startsWith(`${r}-`))).reduce((n, f) => n + f.adresses, 0);
   const [avant, apres] = [fiches(enLigne), fiches(fichiers)];
   const reserves: string[] = [];
   if (!apres) reserves.push("aucune fiche publiée : lancez d’abord la reconstruction");

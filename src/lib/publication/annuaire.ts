@@ -19,6 +19,7 @@ import type { Client } from "../faits/retraits";
 import { communeEnTitre } from "../format";
 import { DEPARTEMENTS, SECTEURS, slugDepartement } from "../maillage";
 import { PAR_PAGE, nombreDePages } from "../pagination";
+import { partitionDe } from "./commun";
 import { SURSIS_BASCULE_JOURS, SURSIS_COLLECTE_JOURS, politiqueActive, type Politique } from "./decider";
 import { cleTri } from "./ligne";
 
@@ -277,7 +278,7 @@ export async function recalculerAnnuaire(client: PrismaClient, o: { politique?: 
       if (a && d.indexable && !a.indexable) entrees++;
       if (a?.indexable && !d.indexable) sorties++;
       const libelle = libelleDe(c);
-      return { cle: c.chemin, chemin: c.chemin, etat: d.indexable ? "INDEXABLE" : "CONSULTABLE", indexable: d.indexable, dansPlan: d.indexable, motifs: [d.motif], sursisJusquau: d.sursisJusquau, libelle, libelleTri: cleTri(libelle), secteur: c.secteur, departement: c.departement, communeSlug: c.communeSlug, commune: c.niveau === "commune" ? libelle : null, famille: c.niveau, recensees: c.recensees, proposees: c.proposees, empreinte: c.empreinte, modifieeLe: change ? maintenant : a!.modifieeLe, politique };
+      return { cle: c.chemin, chemin: c.chemin, partition: partitionDe(`ANNUAIRE:${c.chemin}`), etat: d.indexable ? "INDEXABLE" : "CONSULTABLE", indexable: d.indexable, dansPlan: d.indexable, motifs: [d.motif], sursisJusquau: d.sursisJusquau, libelle, libelleTri: cleTri(libelle), secteur: c.secteur, departement: c.departement, communeSlug: c.communeSlug, commune: c.niveau === "commune" ? libelle : null, famille: c.niveau, recensees: c.recensees, proposees: c.proposees, empreinte: c.empreinte, modifieeLe: change ? maintenant : a!.modifieeLe, politique };
     });
     // Une page qui disparaît du calcul n'a plus rien à lister : sa ligne part, et
     // l'adresse répond d'elle-même selon ce que contient le répertoire.
@@ -285,9 +286,9 @@ export async function recalculerAnnuaire(client: PrismaClient, o: { politique?: 
     for (let i = 0; i < aEcrire.length; i += 5_000) {
       await tx.$executeRawUnsafe(
         `INSERT INTO "FichePublique" (type, cle, chemin, etat, indexable, "dansAnnuaire", "dansPlan", motifs, services, "sourcesDecisives", "sursisJusquau", libelle, "libelleTri", commune, secteur, departement, "communeSlug", famille, anneau, partition, demarche, recensees, proposees, numero, empreinte, "modifieeLe", "decideeLe", "premiereEligibiliteLe", politique)
-         SELECT 'ANNUAIRE', cle, chemin, etat::"EtatPublication", indexable, false, "dansPlan", motifs, '{}', '{}', "sursisJusquau", libelle, "libelleTri", commune, secteur, departement, "communeSlug", famille, 0, 0, false, recensees, proposees, 1, empreinte, "modifieeLe", now(), CASE WHEN indexable THEN now() END, politique
-         FROM jsonb_to_recordset($1::jsonb) AS s(cle text, chemin text, etat text, indexable boolean, "dansPlan" boolean, motifs text[], "sursisJusquau" timestamp, libelle text, "libelleTri" text, commune text, secteur text, departement text, "communeSlug" text, famille text, recensees int, proposees int, empreinte text, "modifieeLe" timestamp, politique text)
-         ON CONFLICT (type, cle) DO UPDATE SET etat = EXCLUDED.etat, indexable = EXCLUDED.indexable, "dansPlan" = EXCLUDED."dansPlan", motifs = EXCLUDED.motifs, "sursisJusquau" = EXCLUDED."sursisJusquau", libelle = EXCLUDED.libelle, "libelleTri" = EXCLUDED."libelleTri", commune = EXCLUDED.commune, famille = EXCLUDED.famille, recensees = EXCLUDED.recensees, proposees = EXCLUDED.proposees,
+         SELECT 'ANNUAIRE', cle, chemin, etat::"EtatPublication", indexable, false, "dansPlan", motifs, '{}', '{}', "sursisJusquau", libelle, "libelleTri", commune, secteur, departement, "communeSlug", famille, 0, partition, false, recensees, proposees, 1, empreinte, "modifieeLe", now(), CASE WHEN indexable THEN now() END, politique
+         FROM jsonb_to_recordset($1::jsonb) AS s(cle text, chemin text, partition int, etat text, indexable boolean, "dansPlan" boolean, motifs text[], "sursisJusquau" timestamp, libelle text, "libelleTri" text, commune text, secteur text, departement text, "communeSlug" text, famille text, recensees int, proposees int, empreinte text, "modifieeLe" timestamp, politique text)
+         ON CONFLICT (type, cle) DO UPDATE SET partition = EXCLUDED.partition, etat = EXCLUDED.etat, indexable = EXCLUDED.indexable, "dansPlan" = EXCLUDED."dansPlan", motifs = EXCLUDED.motifs, "sursisJusquau" = EXCLUDED."sursisJusquau", libelle = EXCLUDED.libelle, "libelleTri" = EXCLUDED."libelleTri", commune = EXCLUDED.commune, famille = EXCLUDED.famille, recensees = EXCLUDED.recensees, proposees = EXCLUDED.proposees,
            numero = "FichePublique".numero + (CASE WHEN "FichePublique".empreinte <> EXCLUDED.empreinte THEN 1 ELSE 0 END), empreinte = EXCLUDED.empreinte, "modifieeLe" = EXCLUDED."modifieeLe", "decideeLe" = now(), "premiereEligibiliteLe" = coalesce("FichePublique"."premiereEligibiliteLe", EXCLUDED."premiereEligibiliteLe"), politique = EXCLUDED.politique`,
         JSON.stringify(aEcrire.slice(i, i + 5_000)),
       );

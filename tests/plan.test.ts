@@ -4,7 +4,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { retirer } from "../src/lib/faits/retraits";
 import { anneauDe, partitionDe } from "../src/lib/publication/commun";
-import { activerPlan, controlerFichier, desactiverPlan, ecrireFichier, ecrireIndex, feuilles, indexActif, lireFichier, plage, preparerPlan, restaurerPlan } from "../src/lib/publication/plan";
+import { activerPlan, ADRESSES_MAX, controlerFichier, desactiverPlan, ecrireFichier, ecrireIndex, feuilles, indexActif, lireFichier, OCTETS_MAX, plage, preparerPlan, restaurerPlan } from "../src/lib/publication/plan";
 import { baseNeuve, type BaseEssai } from "./aide/base";
 import { siren } from "./aide/fichiers";
 
@@ -115,6 +115,33 @@ test("les contrôles voient ce que Google refuserait", () => {
   assert.match(controlerFichier("entreprises", ecrireFichier([{ chemin: "/entreprises/a-1", modifieeLe: le }, { chemin: "/entreprises/a-1", modifieeLe: le }]), 2)[0], /double/);
   for (const chemin of ["/mon-espace/dossier/x", "/entreprises/a?page=2", "/entreprises/a/dossiers", "/admin", "//ailleurs.fr/x", "/signaler/a"]) assert.match(controlerFichier("entreprises", ecrireFichier([{ chemin, modifieeLe: le }]), 1)[0] ?? "", /inattendue/, chemin);
   assert.match(controlerFichier("entreprises", bon.replace("</urlset>\n", ""), 1)[0], /structure/);
+});
+
+test("au-delà des limites du protocole, en nombre ou en poids, un fichier se coupe", async () => {
+  const poser = (type: string, n: number, chemin: string) => base.prisma.$executeRawUnsafe(
+    `INSERT INTO "FichePublique" (type, cle, chemin, etat, indexable, "dansAnnuaire", "dansPlan", motifs, services, "sourcesDecisives", libelle, "libelleTri", secteur, departement, "communeSlug", famille, anneau, partition, demarche, numero, empreinte, "modifieeLe", politique)
+     SELECT '${type}', '${type}-' || i, ${chemin}, 'INDEXABLE', true, true, true, '{}', '{}', '{}', 'x', 'x', 'autre', '', '', 'x', i, i % 4096, false, 1, 'x', now(), 'services' FROM generate_series(1, ${n}) AS i`);
+  // Trop de fiches, trop de pages d'annuaire, et des adresses assez longues pour dépasser cinquante mégaoctets bien avant cinquante mille lignes.
+  await poser("ENTREPRISE", 60_000, `'/entreprises/societe-' || lpad(i::text, 9, '0')`);
+  await poser("ANNUAIRE", 52_000, `'/annuaire/autre/59-nord/commune-' || i`);
+  await poser("BOUTIQUE", 28_000, `'/boutiques/' || repeat('a', 1900) || i`);
+  const b = await preparerPlan(base.prisma);
+  assert.deepEqual([b.etat, b.anomalies], ["ACTIF", []]);
+  for (const [racine, attendues] of [["entreprises", 60_000], ["annuaire", 52_000], ["boutiques", 28_000]] as const) {
+    const siens = b.fichiers.filter((f) => f.nom.startsWith(racine));
+    assert.ok(siens.length >= 2, `${racine} : ${siens.map((f) => f.nom).join(", ")}`);
+    assert.equal(siens.reduce((n, f) => n + f.adresses, 0), attendues);
+    const vues = new Set<string>();
+    for (const f of siens) for (const a of adresses(await lire(f.nom))) vues.add(a);
+    assert.equal(vues.size, attendues, `${racine} : ni oubli, ni doublon`);
+  }
+  for (const f of b.fichiers) assert.ok(f.adresses <= ADRESSES_MAX && f.octets <= OCTETS_MAX, `${f.nom} : ${f.adresses} adresses, ${f.octets} octets`);
+  assert.equal((await indexActif(base.prisma))!.fichiers.length, b.fichiers.length, "l’index cite chaque morceau");
+  // Et si un fichier trop gros était écrit malgré tout, il ne partirait pas.
+  const trop = Array.from({ length: ADRESSES_MAX + 1 }, (_, i) => ({ chemin: `/entreprises/a-${i}`, modifieeLe: LE }));
+  assert.match(controlerFichier("entreprises", ecrireFichier(trop), trop.length).join(), /50001 adresses : le protocole en accepte 50000/);
+  const lourd = Array.from({ length: 24_000 }, (_, i) => ({ chemin: `/entreprises/${"a".repeat(1900)}-${i}`, modifieeLe: LE }));
+  assert.match(controlerFichier("entreprises", ecrireFichier(lourd), lourd.length).join(), /octets : au-delà de la limite/);
 });
 
 test("on garde deux ensembles pour revenir en arrière, pas davantage", async () => {
