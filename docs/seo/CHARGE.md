@@ -84,10 +84,10 @@ Relevés complets, avant et après : [performances](releves/apres-performances.j
 ### Avec de vraies grandes villes
 
 Dans la première base d'essai, les sociétés étaient réparties également entre les villes. Dans la vraie, une sur dix est à
-Paris, et c'est là que votre site tombe en erreur. Mesures refaites avec Paris, Marseille et Nice à leur taille, en remettant la
+Paris, et c'est là que votre site tombait en erreur jusqu'au 26 décembre. Mesures refaites avec Paris, Marseille et Nice à leur taille, en remettant la
 base et le site à froid avant chaque page. Comme chez vous, la base coupe à douze secondes ([relevé](releves/grandes-villes.json)).
 
-| Page, première ouverture | Site en ligne | Le même, avec le correctif `0a3ea98` | Nouvelle version |
+| Page, première ouverture | Site avant le correctif | Site en ligne, avec `0a3ea98` | Nouvelle version |
 |---|---:|---:|---:|
 | Annuaire, « autre », Paris | **erreur 500**, 12,2 s | 0,3 s | 0,3 s |
 | Le même, ville de Paris | **erreur 500**, 12,2 s | 0,5 s | 0,3 s |
@@ -96,8 +96,11 @@ base et le site à froid avant chaque page. Comme chez vous, la base coupe à do
 | Trois fiches de sociétés, statistiques de la base absentes | **erreur 500**, 12,3 s | 1,4 à 1,9 s | 0,3 s |
 
 « Statistiques absentes » : la base tient un résumé de ses tables pour choisir le chemin le plus court. Sans lui, ou quand il se
-trompe de dix fois comme sur Paris, les fiches du site en ligne tombent aussi. On ne peut pas voir d'ici l'état de la vraie base ;
+trompe de dix fois comme sur Paris, les fiches de ce premier site tombent aussi. On ne peut pas voir d'ici l'état de la vraie base ;
 les deux programmes corrigés tiennent dans tous les états essayés.
+
+Sur votre vraie base, plus lente, les grandes pages d'annuaire demandent 2 à 3,5 s à la première visite, et les fiches moins d'une
+seconde ([DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2).
 
 ## 2. La nuit
 

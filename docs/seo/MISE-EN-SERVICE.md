@@ -1,7 +1,7 @@
 # Mettre en service, pas à pas
 
-Au 26 décembre 2026, une seule chose est partie vers la production, avec votre accord : le correctif de la fuite, au début de
-l'étape 1. Tout le reste attend votre décision, et chaque étape se défait.
+Au 26 décembre 2026, deux petits correctifs sont partis vers la production, avec votre accord : la fuite des liens privés et les
+erreurs des grandes villes (étape 1). Tout le reste attend votre décision, et chaque étape se défait.
 
 Les commandes ont été répétées en local sur une copie de l'ancienne base, 120 053 sociétés fictives, **l'ancien site
 allumé pendant toute la préparation**. Les durées indiquées viennent de cette répétition.
@@ -10,7 +10,7 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 
 | Quand | Étape | Ce qui change pour le public |
 |---|---|---|
-| Tout de suite | 1. Trois réparations urgentes : la fuite des liens privés, les erreurs des grandes villes, deux tâches à l'arrêt | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
+| Tout de suite | 1. Trois réparations urgentes : la fuite des liens privés et les erreurs des grandes villes, déjà en ligne ; deux tâches à l'arrêt | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
 | Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
@@ -80,21 +80,16 @@ corrigée se construit seule, la page publique ne montre plus de lien privé, un
 
 ### Les erreurs des grandes villes
 
-Relevé sur votre site le 26 décembre : 5 fiches de sociétés sur 60, et les plus grandes pages de l'annuaire (Paris, Marseille,
-Nice), répondent par une erreur au bout de douze secondes, à chaque visite. Google les prend pour des pages cassées. La cause
-est prouvée ([DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2) : la base lit toutes les sociétés de la ville pour en montrer huit.
+**En ligne depuis le 26 décembre 2026, 13 h 18 UTC** (`0a3ea98`, trois fichiers). Vous n'avez rien à faire.
 
-Le correctif tient dans trois fichiers, `0a3ea98`, et ne dépend de rien d'autre. Sur dix millions de sociétés fictives, ces pages
-passent de l'erreur à moins de deux secondes. Les listes gardent les mêmes sociétés et les mêmes nombres ; seuls peuvent changer
-l'ordre de communes à égalité et le choix des huit entreprises voisines. **Il n'est pas en ligne : il attend votre accord.** Pour
-le publier vous-même :
+Le matin, 5 fiches de sociétés sur 60 et les plus grandes pages de l'annuaire (Paris, Marseille, Nice) répondaient par une erreur
+au bout de douze secondes, à chaque visite. Google les prend pour des pages cassées. La cause est dans
+[DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2. Les neuf pages en erreur ont été relues juste après la mise en ligne : toutes s'ouvrent, les
+fiches en moins d'une seconde, l'annuaire en 2 à 3,5 secondes à la première visite, puis aussitôt.
 
-```bash
-git fetch origin && git push origin 0a3ea98:main
-```
-
-Quelques minutes plus tard, `https://recours-france.fr/annuaire/autre/75-paris` doit s'ouvrir. La nouvelle version du site n'a pas
-ce défaut : si vous passez directement à l'étape 6, ce correctif devient inutile.
+**Une limite :** sur les pages de département les plus peuplées, entre 20 et 46 sur 1 616, la liste des villes ne s'affiche pas.
+La compter prend plus de trois secondes, et la page s'en passe plutôt que d'échouer. Les sociétés, elles, sont bien là. La nouvelle
+version prépare ces listes la nuit : elle n'a pas ce défaut.
 
 ### Les rappels et les contestations ne tournent pas
 

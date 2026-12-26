@@ -1,10 +1,8 @@
 # Ce qui est livré
 
-Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf le correctif de la fuite des liens privés, publié le
-26 décembre 2026 avec votre accord. Pour le reste, c'est vous qui décidez, étape par étape.
-
-**Un second correctif attend votre accord** : `0a3ea98` rend leurs pages à Paris, Marseille et Nice, qui répondent aujourd'hui par
-une erreur. Trois fichiers, pour le site actuel, sans rien d'autre ([MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), étape 1).
+Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf deux petits correctifs publiés le 26 décembre 2026 avec votre
+accord : la fuite des liens privés (`a9d08a3`) et les erreurs des grandes villes (`0a3ea98`). Pour le reste, c'est vous qui
+décidez, étape par étape.
 
 ## Quel document pour quelle question
 

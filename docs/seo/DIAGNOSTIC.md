@@ -105,16 +105,31 @@ Chaque erreur arrive au bout de 12,2 à 12,6 secondes, et revient à chaque visi
   la ville, puis les trie. Le correctif du 3 septembre (`2957ea1`) avait retiré le tri alphabétique ; il ne pouvait pas voir
   l'autre, et le diagnostic d'alors rejouait une requête écrite à la main, sans tri.
 - *Page de l'annuaire* : la liste des communes se regroupe par nom, qu'aucun index ne contient. À Paris, la base ouvre une à
-  une les 235 000 sociétés du secteur « autre ».
+  une les 358 646 sociétés du secteur « autre ».
 
-Un correctif séparé est prêt pour le site en ligne (`0a3ea98`, trois fichiers). Mêmes conditions, base à froid :
+Un correctif séparé (`0a3ea98`, trois fichiers) est en ligne depuis le 26 décembre, 13 h 18 UTC. Essai sur dix millions de
+sociétés, base à froid :
 
-| Page | Site en ligne | Avec le correctif |
+| Page | Avant | Avec le correctif |
 |---|---:|---:|
 | Annuaire, « autre », Paris | **erreur 500**, 12,2 s | 0,3 s |
 | Annuaire, « autre », ville de Paris | **erreur 500**, 12,2 s | 0,5 s |
 | Annuaire, « autre », Bouches-du-Rhône | 5,8 s | 0,4 s |
 | Trois fiches de sociétés, deux à Paris et une à Marseille, statistiques de la base absentes | **erreur 500**, 12,3 s | 1,4 à 1,9 s |
+
+*Lu en ligne* juste après, première visite de chaque page ([relevé](releves/grandes-villes.json)) :
+
+| Les neuf pages en erreur le matin | Avant | Après |
+|---|---:|---:|
+| Cinq fiches de sociétés | **erreur 500**, 12,2 à 12,6 s | 0,4 à 0,8 s |
+| Annuaire, banque, Paris | **erreur 500**, 12,3 s | 2,2 s |
+| Annuaire, « autre » : Paris, Marseille, Nice | **erreur 500**, 12,3 à 12,6 s | 3,3 à 3,4 s, sans la liste des villes |
+
+La vraie base est donc plus lente que l'essai : pour compter les villes, elle met deux à trois secondes dès 35 000 sociétés. Au-delà
+de 55 000 environ, la lecture est coupée à trois secondes et la page s'affiche sans cette liste. 20 pages de département sur 1 616
+dépassent 57 000 sociétés, 46 en dépassent 38 000. Avant, une page de 34 837 sociétés prenait déjà 11,1 secondes : ces pages-là
+étaient donc très probablement en erreur, et n'ont rien perdu. *Probable* : la base doit ouvrir chaque société au lieu de lire le seul
+index ; cela se verrait avec un accès à la base.
 
 Les 22 743 erreurs du 21 décembre étaient déjà 22 650 le 30 septembre (`886ba1c`) : l'essentiel vient d'avant, quand le plan
 de site proposait encore 369 476 adresses, dont toutes les pages de villes. *Probable* : ce sont surtout ces deux lectures.

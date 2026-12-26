@@ -37,10 +37,9 @@ Le développement est terminé et la branche est sur GitHub. Avec l'accord du pr
 (`a9d08a3`), et lui seul, est sur `main` depuis le 26 décembre 2026 à 12 h 05 UTC. La suite lui appartient : finir l'étape 1
 de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus, `APP_URL`), puis les suivantes dans l'ordre.
 
-**En attente de sa décision** : le second correctif, `0a3ea98`, pour les erreurs 500 des grandes villes sur le site en ligne. Il
-part de `a9d08a3`, tient dans trois fichiers et se pose sur `main` par simple avance (`git push origin 0a3ea98:main`). La branche
-de travail le contient déjà, sans effet sur elle. Son accord du 26 décembre ne portait que sur le premier : redemander avant tout
-envoi vers `main`.
+Le second correctif, `0a3ea98` (erreurs 500 des grandes villes), est sur `main` et en ligne depuis le 26 décembre à 13 h 18 UTC,
+avec son accord. Les neuf pages en erreur s'ouvrent toutes. Ces deux accords ne portaient que sur ces deux correctifs : redemander
+avant tout autre envoi vers `main`.
 
 ## Décisions prises
 
@@ -191,7 +190,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 
 - 82 433 adresses proposées à Google, dont **11 628 sociétés** (et non 280, chiffre du 30 septembre) : des milliers de décisions
   de justice sont arrivées depuis.
-- 5 sociétés sur 60 et 4 pages d'annuaire sur 32 en erreur 500, à chaque visite : les grandes villes.
+- 5 sociétés sur 60 et 4 pages d'annuaire sur 32 en erreur 500, à chaque visite : les grandes villes. Corrigé en ligne l'après-midi ;
+  les 20 à 46 départements les plus peuplés s'affichent sans leur liste de villes, trop longue à compter sur la vraie base.
 - 54 fiches sur 55 affirment « aucun compte annuel au registre », sans que personne ait cherché.
 
 ## Reste à signaler au propriétaire

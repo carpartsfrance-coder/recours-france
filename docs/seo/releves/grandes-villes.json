@@ -206,5 +206,184 @@
    "avant_s": 8.45,
    "apres_s": 0.001
   }
+ },
+ "enLigneApresCorrectif": {
+  "le": "2026-12-26T13:18:16Z",
+  "methode": "lecture seule, une page à la fois, première visite après la mise en ligne",
+  "pages": [
+   {
+    "page": "/annuaire/autre/75-paris",
+    "genre": "échouait",
+    "code": "200",
+    "s": 3.44,
+    "cache": "MISS",
+    "societes": 80,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/13-bouches-du-rhone",
+    "genre": "échouait",
+    "code": "200",
+    "s": 3.27,
+    "cache": "MISS",
+    "societes": 80,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/06-alpes-maritimes",
+    "genre": "échouait",
+    "code": "200",
+    "s": 3.43,
+    "cache": "MISS",
+    "societes": 80,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/banque-assurance/75-paris",
+    "genre": "échouait",
+    "code": "200",
+    "s": 2.21,
+    "cache": "MISS",
+    "societes": 80,
+    "communes": 37
+   },
+   {
+    "page": "/entreprises/midrach-a-849825690",
+    "genre": "échouait",
+    "code": "200",
+    "s": 0.36,
+    "cache": "MISS",
+    "societes": 16,
+    "communes": 1
+   },
+   {
+    "page": "/entreprises/atelier-cord-838060762",
+    "genre": "échouait",
+    "code": "200",
+    "s": 0.64,
+    "cache": "MISS",
+    "societes": 19,
+    "communes": 1
+   },
+   {
+    "page": "/entreprises/com-eo-823447271",
+    "genre": "échouait",
+    "code": "200",
+    "s": 0.81,
+    "cache": "MISS",
+    "societes": 16,
+    "communes": 1
+   },
+   {
+    "page": "/entreprises/termil-424043552",
+    "genre": "échouait",
+    "code": "200",
+    "s": 0.37,
+    "cache": "MISS",
+    "societes": 16,
+    "communes": 1
+   },
+   {
+    "page": "/entreprises/caryatid-asset-management-791735418",
+    "genre": "échouait",
+    "code": "200",
+    "s": 0.7,
+    "cache": "MISS",
+    "societes": 16,
+    "communes": 1
+   },
+   {
+    "page": "/",
+    "genre": "témoin",
+    "code": "200",
+    "s": 0.19,
+    "cache": "—",
+    "societes": 0,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre",
+    "genre": "témoin",
+    "code": "200",
+    "s": 0.69,
+    "cache": "—",
+    "societes": 60,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/travaux/01-ain",
+    "genre": "témoin",
+    "code": "200",
+    "s": 1.04,
+    "cache": "MISS",
+    "societes": 80,
+    "communes": 200
+   },
+   {
+    "page": "/entreprises/cyga-consulting-907783732",
+    "genre": "témoin",
+    "code": "200",
+    "s": 0.31,
+    "cache": "MISS",
+    "societes": 24,
+    "communes": 1
+   }
+  ],
+  "autresGrandesPages": [
+   {
+    "page": "/annuaire/restauration/75-paris",
+    "code": 200,
+    "s": 2.77,
+    "societesDuLieu": 34837,
+    "communes": 31
+   },
+   {
+    "page": "/annuaire/commerce-detail/75-paris",
+    "code": 200,
+    "s": 2.9,
+    "societesDuLieu": 33216,
+    "communes": 32
+   },
+   {
+    "page": "/annuaire/immobilier/75-paris",
+    "code": 200,
+    "s": 3.71,
+    "societesDuLieu": 198671,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/69-rhone",
+    "code": 200,
+    "s": 3.28,
+    "societesDuLieu": 99634,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/59-nord",
+    "code": 200,
+    "s": 3.3,
+    "societesDuLieu": 81030,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/33-gironde",
+    "code": 200,
+    "s": 3.28,
+    "societesDuLieu": 71208,
+    "communes": 0
+   },
+   {
+    "page": "/annuaire/autre/31-haute-garonne",
+    "code": 200,
+    "s": 3.34,
+    "societesDuLieu": 57274,
+    "communes": 0
+   }
+  ],
+  "departementsParTaille": {
+   "pages": 1616,
+   "plusDe38000": 46,
+   "plusDe57000": 20
+  }
  }
 }
