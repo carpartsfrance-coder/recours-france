@@ -135,7 +135,8 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 | Site, nuit, première publication, imports et robot dans une machine de 512 Mo et un demi-processeur | relevé | idem |
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 46 fichiers d'essai, 468 essais, tous réussis en 1 min 52 s avec quatre processus.
+Au 26 décembre : 51 fichiers d'essai, 493 essais, tous réussis en 1 min 50 s, dans l'ordre alphabétique d'une base locale comme
+dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
 de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)). Le comparatif

@@ -58,7 +58,7 @@ export default async function Donnees() {
                   <td className="rf-nombres">{formatDate(p.creeLe)}</td>
                   <td><span className={`rf-badge rf-badge--xs ${PUBLICATIONS[p.etat].classe}`}>{PUBLICATIONS[p.etat].libelle}</span></td>
                   <td className="rf-nombres">{formatNombre(p.fiches)}</td><td className="rf-nombres">+{formatNombre(p.entrees)}</td><td className="rf-nombres">−{formatNombre(p.sorties)}</td>
-                  <td>
+                  <td style={{ minWidth: 260 }}>
                     {m.alerte ? <strong style={{ display: "block", fontSize: 13 }}>{m.alerte}</strong> : null}
                     <span className="rf-micro">{Object.entries(m.compte ?? {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${k.startsWith("sortie") ? "−" : "+"}${formatNombre(n)} ${libelleMotif(k.slice(k.indexOf(":") + 1))}`).join(" · ") || "Contenu mis à jour, sans entrée ni sortie"}</span>
                     {p.etat === "BLOQUEE" ? <span className="rf-micro" style={{ display: "block", marginTop: 4 }}>{Object.values(m.exemples ?? {}).flat().slice(0, 5).map((x) => <Link key={x} href={x} target="_blank" style={{ marginRight: 10 }}>{x}</Link>)}</span> : null}
@@ -85,7 +85,7 @@ export default async function Donnees() {
                 <td><strong>{s.source.connecteur.titre}</strong><span className="rf-micro" style={{ display: "block", marginTop: 3 }}>{s.source.editeur} · {s.source.cadence} · {s.automatique ? "lue chaque nuit" : "import à la main"}</span></td>
                 <td><span className={`rf-badge rf-badge--xs ${ETATS[s.etat].classe}`}>{ETATS[s.etat].libelle}</span>{s.arrete ? <span className="rf-micro" style={{ display: "block", marginTop: 5 }}>{ARRETS[s.arrete.etat]}{s.arrete.motif ? ` : ${s.arrete.motif}` : ""}</span> : null}</td>
                 <td className="rf-nombres">{s.dernier ? <>{formatDate(s.dernier.finLe)}<span className="rf-micro" style={{ display: "block", marginTop: 3 }}>{s.jours === 0 ? "aujourd’hui" : `il y a ${s.jours} jour${s.jours! > 1 ? "s" : ""}`} · {fichierDe(s.dernier.millesime)}</span></> : "—"}</td>
-                <td className="rf-micro">{s.dernier ? `Lignes lues : ${formatNombre(s.dernier.lues)} · nouvelles : ${formatNombre(s.dernier.creees)} · modifiées : ${formatNombre(s.dernier.modifiees)} · identiques : ${formatNombre(s.dernier.inchangees)} · écartées : ${formatNombre(s.dernier.rejetees)}` : s.source.aConfirmer ? `À vérifier avant le premier import : ${s.source.aConfirmer}` : "—"}{s.misesDeCote ? <strong style={{ display: "block", marginTop: 3 }}>Mises de côté : {formatNombre(s.misesDeCote)}</strong> : null}</td>
+                <td className="rf-micro" style={{ minWidth: 240 }}>{s.dernier ? `Lignes lues : ${formatNombre(s.dernier.lues)} · nouvelles : ${formatNombre(s.dernier.creees)} · modifiées : ${formatNombre(s.dernier.modifiees)} · identiques : ${formatNombre(s.dernier.inchangees)} · écartées : ${formatNombre(s.dernier.rejetees)}` : s.source.aConfirmer ? `À vérifier avant le premier import : ${s.source.aConfirmer}` : "—"}{s.misesDeCote ? <strong style={{ display: "block", marginTop: 3 }}>Mises de côté : {formatNombre(s.misesDeCote)}</strong> : null}</td>
               </tr>
             ))}
           </tbody>

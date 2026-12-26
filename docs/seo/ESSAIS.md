@@ -6,11 +6,11 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 46 fichiers, 468 essais ; chacun crée puis supprime sa base locale | 1 min 52 s (4 processus) |
+| `npm test` | 51 fichiers, 493 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
 | `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
 | `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 22 contrôles | 12 s |
-| `npm run essai:navigateur` | Premier visiteur et 15 situations, au téléphone et à l'ordinateur ; 64 contrôles et les captures | 25 s |
+| `npm run essai:navigateur` | Premier visiteur et 15 situations, au téléphone et à l'ordinateur ; 64 contrôles et les captures | 32 s |
 | `npm run essai:vague` | Répétition de l'essai A/B/C/D avec des données Google inventées | 1 min 48 s |
 | `npm run mesure:explorer` | Parcours de tout le site par les seuls liens HTML | 18 min pour 120 000 sociétés |
 | `npm run mesure:panne` | La base coupée, puis muette, puis lente, avec 20 visiteurs sur le site | 2 min |
