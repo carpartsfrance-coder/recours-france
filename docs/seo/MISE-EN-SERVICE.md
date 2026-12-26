@@ -1,6 +1,7 @@
 # Mettre en service, pas à pas
 
-Rien de ce qui suit n'a été fait en production. Chaque étape attend votre décision, et chacune se défait.
+Au 26 décembre 2026, une seule chose est partie vers la production, avec votre accord : le correctif de la fuite, au début de
+l'étape 1. Tout le reste attend votre décision, et chaque étape se défait.
 
 Les commandes ont été répétées en local sur une copie de l'ancienne base, 120 053 sociétés fictives, **l'ancien site
 allumé pendant toute la préparation**. Les durées indiquées viennent de cette répétition.
@@ -48,34 +49,20 @@ connexion qui envoie au moins 30 Mbit/s. Coupé, l'import reprend où il en éta
 
 ### La fuite des liens privés
 
-La page publique d'un dossier affiche le lien privé de son auteur. Avec ce lien, on lit tout le récit, on voit le nom des
-pièces et on peut supprimer le dossier. Le correctif tient dans un fichier et se publie seul :
+La page publique d'un dossier affichait le lien privé de son auteur. Avec ce lien, on lit tout le récit, on voit le nom des
+pièces et on peut supprimer le dossier. Le correctif tient dans un fichier, `a9d08a3`. **Il est sur `main` depuis le
+26 décembre 2026**, et Render met en ligne dès que `main` change.
 
-```bash
-git checkout main
-```
-```bash
-git merge --ff-only a9d08a3
-```
-```bash
-git push origin main
-```
-
-Render met en ligne dès que `main` change. Vérifiez ensuite que les courriels partent, depuis l'onglet « Shell » du site
-dans Render (mettez votre adresse) :
+Contrôlez-le dans Render : l'onglet « Events » du site doit montrer un déploiement réussi de `a9d08a3`. Sinon, lancez-le avec
+« Manual Deploy ». Vérifiez ensuite que les courriels partent, car le lien privé n'arrive plus que par là. Dans l'onglet
+« Shell » du site (mettez votre adresse) :
 
 ```bash
 npm run essai:courriel -- vous@exemple.fr
 ```
 
-Revenez ensuite sur la branche, où se trouvent les nouvelles commandes :
-
-```bash
-git checkout claude/amazing-bohr-voiras
-```
-
-Puis comptez les liens restés ouverts, et fermez-les. Personne ne perd son dossier : la page d'un lien fermé propose d'en
-recevoir un nouveau par courriel.
+Enfin, depuis votre ordinateur et la branche `claude/amazing-bohr-voiras`, comptez les liens restés ouverts, et fermez-les.
+Personne ne perd son dossier : la page d'un lien fermé propose d'en recevoir un nouveau par courriel.
 
 ```bash
 bash scripts/sur-production.sh npm run liens-prives

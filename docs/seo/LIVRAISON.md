@@ -1,6 +1,7 @@
 # Ce qui est livré
 
-Une page pour s'y retrouver. Rien de tout cela n'est en ligne : c'est vous qui décidez, étape par étape.
+Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf le correctif de la fuite des liens privés, publié le
+26 décembre 2026 avec votre accord. Pour le reste, c'est vous qui décidez, étape par étape.
 
 ## Quel document pour quelle question
 

@@ -5,7 +5,8 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 
 ## Règles à ne pas oublier
 
-- Rien en production, aucun `push` sans l'accord du propriétaire. Branche locale `claude/amazing-bohr-voiras`.
+- Rien en production, aucun `push` sans l'accord du propriétaire. Branche de travail `claude/amazing-bohr-voiras`, envoyée sur
+  GitHub le 26 décembre 2026 avec son accord.
 - Aucune collecte massive en direct. Les connecteurs se testent sur des exemples locaux.
 - Les outils d'essai refusent toute base qui n'est pas locale et nommée comme telle (`scripts/essais/base-locale.ts`).
 - Sociétés fictives : SIREN commençant par `00`.
@@ -32,8 +33,9 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 - [x] Mesures de charge, coût par lot, extrapolation ([CHARGE.md](CHARGE.md))
 - [x] Livraison ([LIVRAISON.md](LIVRAISON.md), [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md))
 
-Le développement est terminé. La suite appartient au propriétaire : pousser la branche, puis suivre
-[MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) dans l'ordre, en commençant par les deux réparations urgentes.
+Le développement est terminé et la branche est sur GitHub. Avec l'accord du propriétaire, le correctif de la fuite
+(`a9d08a3`), et lui seul, est sur `main` depuis le 26 décembre 2026 à 12 h 05 UTC. La suite lui appartient : finir l'étape 1
+de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus, `APP_URL`), puis les suivantes dans l'ordre.
 
 ## Décisions prises
 
@@ -176,8 +178,9 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.
-- **Fuite en ligne aujourd'hui** : la page publique d'un dossier affiche son lien privé. Le correctif `a9d08a3`, écrit à
-  part, se met en ligne seul ; `npm run liens-prives -- --appliquer` ferme ensuite les liens déjà vus, une fois.
+- **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. Le correctif `a9d08a3` est sur `main`.
+  Restent deux gestes, une fois : vérifier que les courriels partent, puis fermer les liens déjà vus avec
+  `npm run liens-prives -- --appliquer`.
 - Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
   « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.
