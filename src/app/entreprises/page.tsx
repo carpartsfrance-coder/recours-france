@@ -2,11 +2,13 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
 import { RechercheRegistre } from "@/components/recherche-registre";
+import { nomAffiche } from "@/lib/boutiques";
 import { jourLong } from "@/lib/dates";
 import { communeEnTitre, formatNombre, formatSiren } from "@/lib/format";
 import { cheminDepartement, cheminSecteur, libelleSecteur, nomDepartement } from "@/lib/maillage";
-import { LONGUEUR_MIN, PLAFOND_COMPTE, chercherEntreprises, clausesRecherche, compterResultats } from "@/lib/recherche";
+import { LONGUEUR_MIN, PLAFOND_COMPTE, lireSaisie, rechercher } from "@/lib/recherche";
 import { DEPARTEMENTS, SECTEURS, libelleActivite } from "@/lib/referentiels/naf";
+import { typo } from "@/lib/typographie";
 
 /**
  * Recherche d'une entreprise dans le catalogue.
@@ -41,11 +43,9 @@ export async function generateMetadata({ searchParams }: { searchParams: Recherc
 
 export default async function RechercheEntreprises({ searchParams }: { searchParams: Recherche }) {
   const { saisie, secteur, departement } = await lire(searchParams);
-  const cherchable = clausesRecherche(saisie).length > 0;
+  const cherchable = lireSaisie(saisie) !== null;
   const filtre = { secteur: secteur || undefined, departement: departement || undefined };
-  const [resultats, total] = cherchable
-    ? await Promise.all([chercherEntreprises(saisie, { ...filtre, limite: 25 }), compterResultats(saisie, filtre)])
-    : [[], 0];
+  const { resultats, total, sites } = await rechercher(saisie, { ...filtre, limite: 25 });
 
   return (
     <Page
@@ -87,12 +87,32 @@ export default async function RechercheEntreprises({ searchParams }: { searchPar
             </p>
           ) : null}
 
-          {cherchable ? (
+          {sites.length ? (
+            <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+              {sites.map((b) => (
+                <li key={b.domaine} className="rf-resultat">
+                  <div className="rf-resultat__principal">
+                    <Link href={`/boutiques/${b.slug}`} className="rf-resultat__nom">{nomAffiche(b.domaine)}</Link>
+                    <p className="rf-mt-6" style={{ fontSize: 13.5, color: "var(--rf-texte-2)" }}>{typo(b.resume ?? (b.vendeur ? `${b.commerce ? "Vendeur" : "Site de"} : ${b.vendeur}` : "Site marchand. Vendeur non identifié à ce jour"))}</p>
+                  </div>
+                  <div className="rf-resultat__actions"><Link href={`/boutiques/${b.slug}`} className="rf-btn rf-btn--secondaire rf-btn--sm">Voir la fiche du site</Link></div>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+
+          {cherchable && (resultats.length > 0 || sites.length === 0) ? (
             <>
               <p style={{ padding: "12px 20px", background: "var(--rf-fond-leger)", fontSize: 13.5 }}>
-                <strong>{total > PLAFOND_COMPTE ? `Plus de ${formatNombre(PLAFOND_COMPTE)}` : formatNombre(total)}</strong>{" "}
-                {total > 1 ? "entreprises correspondent" : "entreprise correspond"} à « {saisie} »
-                {total > resultats.length && resultats.length > 0 ? ` ; les ${resultats.length} premières sont affichées, précisez le nom ou le département.` : "."}
+                {total === null ? (
+                  <>Nous n’avons pas pu tout parcourir pour « {saisie} »{resultats.length ? " : voici les entreprises qui portent exactement ce nom" : ""}. Précisez le nom ou le département.</>
+                ) : (
+                  <>
+                    <strong>{total > PLAFOND_COMPTE ? `Plus de ${formatNombre(PLAFOND_COMPTE)}` : formatNombre(total)}</strong>{" "}
+                    {total > 1 ? "entreprises correspondent" : "entreprise correspond"} à « {saisie} »
+                    {total > resultats.length && resultats.length > 0 ? ` ; les ${resultats.length} premières sont affichées, précisez le nom ou le département.` : "."}
+                  </>
+                )}
               </p>
               <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
                 {resultats.map((e) => (

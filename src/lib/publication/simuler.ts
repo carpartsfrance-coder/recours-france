@@ -8,10 +8,10 @@
 import type { PrismaClient } from "@prisma/client";
 import { LIBELLES_FAMILLE } from "../referentiels/familles";
 import { libelleSecteur } from "../referentiels/naf";
-import { simulerListes, type Niveau, type SimulationListes } from "./annuaire";
+import { placer, simulerListes, type Niveau, type Places, type SimulationListes } from "./annuaire";
 import { deciderPublication, libelleMotif, SURSIS_BASCULE_JOURS, type Politique } from "./decider";
-import { neutraliser, regrouperDoublons, signature, textePrincipal } from "./doublons";
-import { versLigne, type Ligne } from "./ligne";
+import { Empreintes, neutraliser, signature, textePrincipal } from "./doublons";
+import { versLigne } from "./ligne";
 import { composer, contexteCourant, precedentes, SOCIETES_AVEC_FAITS, type TypeSuivi } from "./reconstruire";
 
 const PAQUET = 250;
@@ -58,8 +58,10 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
   const [{ n }] = await client.$queryRawUnsafe<{ n: number }[]>(`SELECT greatest(reltuples, 0)::int AS n FROM pg_class WHERE oid = '"Entreprise"'::regclass`);
   r.societesEnBase = n;
 
-  const proposees: Pick<Ligne, "type" | "secteur" | "departement" | "communeSlug">[] = [];
-  const signatures: { cle: string; signature: Uint32Array; gabarit: Uint32Array }[] = [];
+  // La base entière passe ici : on n'en retient que des nombres, des empreintes et des adresses.
+  const places: Places = new Map();
+  const chemins: string[] = [];
+  const [textes, gabarits] = [new Empreintes(), new Empreintes()];
   const sources: Record<TypeSuivi, string> = {
     ENTREPRISE: `SELECT f.siren AS cle FROM (${SOCIETES_AVEC_FAITS}) f WHERE f.siren <> ''`,
     BOUTIQUE: `SELECT domaine AS cle FROM "Boutique"`,
@@ -67,7 +69,8 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
   for (const type of ["ENTREPRISE", "BOUTIQUE"] as const) {
     // Un échantillon se tire au hachage de la clé : même tirage à chaque fois,
     // sans favoriser les sociétés anciennes ou les premiers départements.
-    const cles = (await client.$queryRawUnsafe<{ cle: string }[]>(`SELECT cle FROM (${sources[type]}) t ORDER BY ${o.echantillon ? `md5(cle) LIMIT ${Math.floor(o.echantillon)}` : "cle"}`)).map((x) => x.cle);
+    const [{ liste }] = await client.$queryRawUnsafe<{ liste: string | null }[]>(`SELECT string_agg(cle, E'\\n' ORDER BY cle) AS liste FROM (SELECT cle FROM (${sources[type]}) s${o.echantillon ? ` ORDER BY md5(cle) LIMIT ${Math.floor(o.echantillon)}` : ""}) t`);
+    const cles = liste ? liste.split("\n") : [];
     r.candidates[type] = o.echantillon ? Number((await client.$queryRawUnsafe<{ n: bigint }[]>(`SELECT count(*) AS n FROM (${sources[type]}) t`))[0].n) : cles.length;
     for (let i = 0; i < cles.length; i += PAQUET) {
       const paquet = cles.slice(i, i + PAQUET);
@@ -83,14 +86,15 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
         if (actuelle) r.avant++;
         if (visee.etat === "INDEXABLE") {
           r.apres++;
-          const l = versLigne(f, visee);
-          proposees.push({ type: l.type, secteur: l.secteur, departement: l.departement, communeSlug: l.communeSlug });
+          placer(places, versLigne(f, visee));
         }
         if (visee.aEnrichir) r.aCompleter++;
         if (seche.etat === "INDEXABLE") {
           for (const s of seche.services) plus(r.parService, s);
           const texte = textePrincipal(c);
-          signatures.push({ cle: c.chemin, signature: signature(neutraliser(texte, c, false)), gabarit: signature(neutraliser(texte, c, true)) });
+          chemins.push(c.chemin);
+          textes.ajouter(signature(neutraliser(texte, c, false)));
+          gabarits.ajouter(signature(neutraliser(texte, c, true)));
         }
         if (!actuelle && visee.etat === "INDEXABLE") {
           noter(r.entrees, visee.motifs, c.chemin, LIBELLES_FAMILLE[c.famille], libelleSecteur(c.secteur), departement);
@@ -104,13 +108,12 @@ export async function simuler(client: PrismaClient, o: { regle?: Politique; echa
     }
   }
 
-  if (!o.echantillon) r.listes = await simulerListes(client, proposees, { politique: regle, maintenant });
+  if (!o.echantillon) r.listes = await simulerListes(client, places, { politique: regle, maintenant });
 
-  const doublons = regrouperDoublons(signatures);
-  const gabarit = regrouperDoublons(signatures.map((s) => ({ cle: s.cle, signature: s.gabarit })));
-  const somme = (g: string[][]) => g.reduce((t, x) => t + x.length, 0);
-  const part = (k: number) => (signatures.length ? Math.round((k / signatures.length) * 1000) / 10 : 0);
-  r.doublons = { fiches: somme(doublons), groupes: doublons.length, part: part(somme(doublons)), plusGrands: doublons.slice(0, 5).map((g) => g.slice(0, 5)), partGabarit: part(somme(gabarit)) };
+  const doublons = textes.regrouper();
+  const somme = (g: number[][]) => g.reduce((t, x) => t + x.length, 0);
+  const part = (k: number) => (chemins.length ? Math.round((k / chemins.length) * 1000) / 10 : 0);
+  r.doublons = { fiches: somme(doublons), groupes: doublons.length, part: part(somme(doublons)), plusGrands: doublons.slice(0, 5).map((g) => g.slice(0, 5).map((i) => chemins[i])), partGabarit: part(somme(gabarits.regrouper())) };
 
   if (r.avant && r.sortiesImmediates.total > Math.max(50, r.avant * 0.05)) r.alertes.push(`${r.sortiesImmediates.total} fiches déjà proposées sortiraient aussitôt : plus de 5 % du total.`);
   if (r.sortiesATerme.total) r.alertes.push(`${r.sortiesATerme.total} fiches auraient ${SURSIS_BASCULE_JOURS} jours pour être complétées avant de sortir.`);

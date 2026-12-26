@@ -119,8 +119,8 @@ describe("la mémoire de Sirene", () => {
     await noms(LIGNES);
     const trouvees = await q.chercherEntreprises("maison des pneus");
     assert.deepEqual(trouvees.map((e) => [e.siren, e.ancienNom?.nom ?? null]), [[siren(1), "MAISON DES PNEUS"], [siren(2), null]]);
-    assert.equal(await q.compterResultats("Maison des Pneus SARL"), 1, "la forme juridique ne compte pas");
-    assert.equal(await q.compterResultats("maison des pneus"), 2);
+    assert.equal((await q.rechercher("Maison des Pneus SARL")).total, 1, "la forme juridique ne compte pas");
+    assert.equal((await q.rechercher("maison des pneus")).total, 2);
     assert.deepEqual((await q.chercherEntreprises("maison des pneus", { departement: "75" })).length, 0);
     await r.retirer(base.prisma, { type: "ENTREPRISE", cle: siren(1), origine: "MODERATION", motif: "Essai" });
     assert.deepEqual((await q.chercherEntreprises("maison des pneus")).map((e) => e.siren), [siren(2)]);

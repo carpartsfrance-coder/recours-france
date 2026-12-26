@@ -1,9 +1,10 @@
 import Link from "next/link";
 import type { Metadata } from "next";
 import { Page } from "@/components/chrome";
+import { nomAffiche } from "@/lib/boutiques";
 import { prisma } from "@/lib/db";
 import { communeEnTitre, formatNombre, formatSiren } from "@/lib/format";
-import { chercherEntreprises } from "@/lib/recherche";
+import { rechercher } from "@/lib/recherche";
 import { libelleActivite } from "@/lib/referentiels/naf";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +40,7 @@ export default async function Signaler({
   const { q } = await searchParams;
   const requete = (q ?? "").trim();
 
-  const trouvees = await chercherEntreprises(requete, { limite: 12 });
+  const { resultats: trouvees, sites } = await rechercher(requete, { limite: 12 });
   const declarations = new Map(
     (trouvees.length
       ? await prisma.signalement.groupBy({ by: ["entrepriseId"], where: { entrepriseId: { in: trouvees.map((e) => e.id) }, moderation: "PUBLIE" }, _count: true })
@@ -80,13 +81,24 @@ export default async function Signaler({
           {requete ? (
             <>
               <h2 className="rfx-h2 rfx-h2--secondaire" style={{ marginTop: 32, fontSize: 18 }}>
-                {trouvees.length > 0
+                {trouvees.length + sites.length > 0
                   ? `Résultats pour «\u00A0${requete}\u00A0»`
                   : `Aucun résultat pour «\u00A0${requete}\u00A0»`}
               </h2>
 
-              {trouvees.length > 0 ? (
+              {trouvees.length + sites.length > 0 ? (
                 <ul className="rfx-liste" style={{ marginTop: 14 }}>
+                  {sites.map((b) => (
+                    <li key={b.domaine}>
+                      <a href={`/boutiques/${b.slug}/signaler`} rel="nofollow">
+                        <span style={{ minWidth: 0 }}>
+                          <span style={{ display: "block", fontWeight: 600 }}>{nomAffiche(b.domaine)}</span>
+                          <span className="rfx-mention">{b.vendeur ? `Site marchand · vendeur : ${b.vendeur}` : "Site marchand"}</span>
+                        </span>
+                        <span className="rfx-liste__compteur">→</span>
+                      </a>
+                    </li>
+                  ))}
                   {trouvees.map((e) => (
                     <li key={e.slug}>
                       <Link href={`/signaler/${e.slug}`}>

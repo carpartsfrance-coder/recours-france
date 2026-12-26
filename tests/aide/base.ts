@@ -61,12 +61,20 @@ export function pousserSchema(base: string, schema: string): string {
 
 const existe = (base: string) => psql("postgres", `SELECT count(*) FROM pg_database WHERE datname = '${base}'`) === "1";
 
+/**
+ * L'ordre alphabétique dépend de la base : celle de l'hébergeur trie en anglais,
+ * sans regarder les tirets, une base neuve trie souvent octet par octet. Avec
+ * TRI_ESSAI=en-US, tous les essais tournent dans l'ordre de l'hébergeur.
+ */
+const TRI = process.env.TRI_ESSAI?.replace(/[^A-Za-z-]/g, "");
+const TRIER = TRI ? ` TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER icu ICU_LOCALE '${TRI}' LOCALE 'C.UTF-8'` : "";
+
 /** Le modèle est construit sous un nom provisoire puis renommé : deux tests lancés ensemble ne se marchent pas dessus. */
 export function modele(schema = path.join(RACINE, "prisma/schema.prisma")): string {
-  const nom = `recours_test_modele_${createHash("sha256").update(readFileSync(schema)).digest("hex").slice(0, 12)}`;
+  const nom = `recours_test_modele_${createHash("sha256").update(readFileSync(schema)).update(TRIER).digest("hex").slice(0, 12)}`;
   if (existe(nom)) return nom;
   const provisoire = `recours_test_prep_${randomBytes(5).toString("hex")}`;
-  psql("postgres", `CREATE DATABASE ${provisoire}`);
+  psql("postgres", `CREATE DATABASE ${provisoire}${TRIER}`);
   pousserSchema(provisoire, schema);
   try {
     psql("postgres", `ALTER DATABASE ${provisoire} RENAME TO ${nom}`);

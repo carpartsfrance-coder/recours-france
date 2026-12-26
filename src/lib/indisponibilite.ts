@@ -58,6 +58,12 @@ export function borner(adresse: string | undefined, delaiMs: number): string | u
   }
 }
 
+/** La base répond, mais cette requête-là a dépassé son temps. */
+export const estTropLong = (erreur: unknown): boolean => {
+  const e = erreur as { code?: string; message?: string; meta?: { code?: string } } | null;
+  return e?.meta?.code === "57014" || /57014|statement timeout/i.test(e?.message ?? "");
+};
+
 /** La base a redémarré : cette connexion est morte, une autre répondra. */
 export const estConnexionPerimee = (erreur: unknown): boolean => (erreur as { code?: string } | null)?.code === "P1017";
 

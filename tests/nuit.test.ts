@@ -101,6 +101,15 @@ test("une seule exécution à la fois, et seulement les étapes demandées", asy
   await assert.rejects(nuit(base.prisma, { seulement: ["fiche"] }), /Étape inconnue : fiche/);
 });
 
+test("une nuit tuée net ne bloque pas la suivante plus d’un quart d’heure", async () => {
+  const reste: number[] = [];
+  const lire = async () => { const v = await base.prisma.verrouTache.findUnique({ where: { nom: "nuit" } }); reste.push((v!.expireLe.getTime() - Date.now()) / 60_000); };
+  await nuit(base.prisma, { dossier, seulement: ["collecte"], choisies: ["temoin"], sources: { temoin: source(async () => { await lire(); return []; }) } });
+  assert.equal(reste.length, 1);
+  assert.ok(reste[0] > 10 && reste[0] <= 15.1, `${reste[0]} minutes`);
+  assert.equal(await base.prisma.verrouTache.count(), 0, "une nuit finie le rend aussitôt");
+});
+
 test("avec un accès à la Search Console, la nuit relève la recherche puis le panel, dans la limite du jour", async () => {
   const { SearchConsole, ErreurGoogle } = await import("../src/lib/mesure/search-console");
   const jour = (n: number) => new Date(LE.getTime() + n * 86_400_000);

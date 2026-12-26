@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { test } from "node:test";
 import { REESSAYER_APRES_S, borner, estPanneBase, installerReponse503, oublierPanne, signalerPanne } from "../src/lib/indisponibilite";
 import { jsonPourBalise } from "../src/lib/json-balise";
-import { clausesRecherche } from "../src/lib/recherche";
+import { aSonTour, lireSaisie } from "../src/lib/recherche";
 import { famillesPour } from "../src/lib/tunnel-refonte";
 import { familleActeur } from "../src/lib/referentiels/familles";
 
@@ -56,11 +56,25 @@ test("un nom d'entreprise ne peut pas fermer la balise des données structurées
 });
 
 test("la saisie désigne un SIREN, un SIRET, un site ou un nom", () => {
-  assert.deepEqual(clausesRecherche("055 800 296"), [{ siren: "055800296" }]);
-  assert.deepEqual(clausesRecherche("05580029600017"), [{ siren: "055800296" }]);
-  assert.equal(clausesRecherche("ab").length, 0);
-  assert.equal(clausesRecherche("www.allopneus.com").length, 3);
-  assert.ok(!JSON.stringify(clausesRecherche("7night")).includes("siren"));
+  assert.deepEqual(lireSaisie("055 800 296"), { siren: "055800296" });
+  assert.deepEqual(lireSaisie("05580029600017"), { siren: "055800296" });
+  for (const v of ["", "ab", "   ", "...", "&&& !"]) assert.equal(lireSaisie(v), null, v);
+  assert.deepEqual(lireSaisie("www.allopneus.com"), { nom: "www.allopneus.com", domaine: "allopneus.com" });
+  assert.deepEqual(lireSaisie("7night"), { nom: "7night", domaine: null });
+});
+
+test("trois recherches larges à la fois : les autres attendent leur tour, sans attendre sans fin", async () => {
+  let [ensemble, maximum] = [0, 0];
+  const large = async () => { maximum = Math.max(maximum, ++ensemble); await new Promise((r) => setTimeout(r, 30)); ensemble--; return "fait"; };
+  assert.deepEqual(await Promise.all(Array.from({ length: 10 }, () => aSonTour(large))), Array(10).fill("fait"));
+  assert.equal(maximum, 3);
+  // Une recherche en échec rend sa place ; celle qui a trop attendu renonce sans la prendre.
+  const longue = () => new Promise<string>((r) => setTimeout(() => r("fait"), 120));
+  const [a, b, c, d, e] = await Promise.all([aSonTour(longue), aSonTour(longue), aSonTour(async () => { await longue(); throw new Error("panne"); }).catch(() => "échec"), aSonTour(large, 20), aSonTour(large, 1_000)]);
+  assert.deepEqual([a, b, c, d, e], ["fait", "fait", "échec", null, "fait"]);
+  maximum = 0;
+  await Promise.all(Array.from({ length: 6 }, () => aSonTour(large)));
+  assert.equal(maximum, 3, "aucune place perdue, aucune en trop");
 });
 
 test("un vendeur de pneus ouvre sur un achat, un garage sur une prestation", () => {

@@ -2,11 +2,12 @@
  * Recherche dans le catalogue. Une seule écriture pour la page de recherche,
  * l'entrée du parcours et l'API.
  */
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { RATTACHEMENTS_PROUVES, normaliserDomaine } from "./boutiques";
 import { versJour } from "./dates";
 import { masquer, restrictions } from "./faits/retraits";
+import { estTropLong } from "./indisponibilite";
 import { cleNom } from "./publication/commun";
 import { estCommerce, familleActeur } from "./referentiels/familles";
 
@@ -20,18 +21,15 @@ export const LONGUEUR_MIN = 3;
  * égalité. En deçà, la saisie est un nom qui contient des chiffres : « 7night »
  * cherché comme « 7 » renvoyait la moitié du catalogue.
  */
-export function clausesRecherche(saisie: string): Prisma.EntrepriseWhereInput[] {
-  const q = saisie.trim();
-  const chiffres = q.replace(/[\s.]/g, "");
-  if (/^\d{9}$/.test(chiffres)) return [{ siren: chiffres }];
-  if (/^\d{14}$/.test(chiffres)) return [{ siren: chiffres.slice(0, 9) }];
-  if (q.length < LONGUEUR_MIN) return [];
-  const domaine = q.includes(".") ? normaliserDomaine(q) : null;
-  return [
-    { denomination: { contains: q, mode: "insensitive" } },
-    { enseigne: { contains: q, mode: "insensitive" } },
-    ...(domaine ? [{ boutiques: { some: { domaine } } }] : []),
-  ];
+export type Saisie = { siren: string } | { nom: string; domaine: string | null };
+export function lireSaisie(saisie: string): Saisie | null {
+  const nom = saisie.trim().slice(0, 120);
+  const chiffres = nom.replace(/[\s.]/g, "");
+  if (/^\d{9}$/.test(chiffres)) return { siren: chiffres };
+  if (/^\d{14}$/.test(chiffres)) return { siren: chiffres.slice(0, 9) };
+  // Sans lettre ni chiffre, l'index ne filtre rien et la base lirait tout.
+  if (nom.length < LONGUEUR_MIN || !/[\p{L}\p{N}]/u.test(nom)) return null;
+  return { nom, domaine: nom.includes(".") ? normaliserDomaine(nom) : null };
 }
 
 export const CHAMPS_RESULTAT = {
@@ -67,10 +65,6 @@ async function anciensTitulaires(saisie: string): Promise<Map<string, AncienNom>
 }
 
 type Filtre = { secteur?: string; departement?: string };
-const ou = (saisie: string, anciens: Map<string, AncienNom>, filtre: Filtre): Prisma.EntrepriseWhereInput => ({
-  OR: [...clausesRecherche(saisie), ...(anciens.size ? [{ siren: { in: [...anciens.keys()] } }] : [])],
-  ...(filtre.secteur ? { secteur: filtre.secteur } : {}), ...(filtre.departement ? { departement: filtre.departement } : {}),
-});
 
 /**
  * Les retraits et les masques s'appliquent après lecture : ils sont rares, et la
@@ -82,49 +76,134 @@ async function sansRetraits(lignes: ResultatRecherche[], cherche: string): Promi
   return lignes.flatMap((l) => {
     const m = masquer(l, limites.get(l.siren));
     if (!m) return [];
-    const parEnseigneSeule = m.enseigne !== l.enseigne && !l.ancienNom && l.enseigne!.toLocaleLowerCase("fr").includes(cherche) && !l.denomination.toLocaleLowerCase("fr").includes(cherche);
+    const parEnseigneSeule = m.enseigne !== l.enseigne && !l.ancienNom && plat(l.enseigne!).includes(cherche) && !plat(l.denomination).includes(cherche);
     return parEnseigneSeule ? [] : [m];
   });
 }
 
-/**
- * Sans tri en base, et c'est voulu : avec « ORDER BY denomination LIMIT 25 »,
- * PostgreSQL remonte l'index alphabétique entier au lieu d'interroger les
- * trigrammes — 41 secondes mesurées en production sur « boulangerie ». Quelques
- * lignes se rangent en mémoire.
- */
-export async function chercherEntreprises(
-  saisie: string,
-  { limite = 25, ...filtre }: { limite?: number } & Filtre = {},
-): Promise<ResultatRecherche[]> {
-  if (clausesRecherche(saisie).length === 0) return [];
-  const anciens = await anciensTitulaires(saisie);
-  // Sans ordre en base, un nom courant remplirait la page avant l'ancien nom exact.
-  const [lignes, retrouvees] = await Promise.all([
-    prisma.entreprise.findMany({ where: ou(saisie, new Map(), filtre), select: CHAMPS_RESULTAT, take: limite }),
-    anciens.size ? prisma.entreprise.findMany({ where: { AND: [{ siren: { in: [...anciens.keys()] } }, filtre] }, select: CHAMPS_RESULTAT }) : [],
-  ]);
-  const connues = new Set(lignes.map((l) => l.siren));
-  const toutes = [...lignes, ...retrouvees.filter((l) => !connues.has(l.siren))].map((l) => ({ ...l, ancienNom: anciens.get(l.siren) ?? null }));
-  const cherche = saisie.trim().toLocaleLowerCase("fr");
-  const rang = (e: ResultatRecherche) => {
-    const nom = e.denomination.toLocaleLowerCase("fr");
-    return nom === cherche ? 0 : e.ancienNom ? 1 : nom.startsWith(cherche) ? 2 : 3;
-  };
-  return (await sansRetraits(toutes, cherche)).sort((a, b) => rang(a) - rang(b) || a.denomination.localeCompare(b.denomination, "fr") || a.siren.localeCompare(b.siren)).slice(0, limite);
+/** Compter exactement les 12 892 « boulangerie » relit autant de pages que la recherche elle-même. */
+export const PLAFOND_COMPTE = 1000;
+
+type Candidate = { siren: string; denomination: string; enseigne: string | null; active: boolean };
+function plat(s: string): string { return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+/** Le répertoire écrit les noms en capitales et sans accents. Une égalité se lit dans l'index, quelle que soit la taille de la base. */
+async function parNomExact(nom: string, filtre: Filtre, limite: number): Promise<Candidate[]> {
+  const ecritures = [...new Set([nom, nom.toUpperCase(), plat(nom).toUpperCase()])];
+  const l = await prisma.entreprise.findMany({ where: { denomination: { in: ecritures }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true }, take: limite });
+  return l.map(({ etatAdministratif, ...e }) => ({ ...e, active: etatAdministratif === "ACTIVE" }));
 }
 
-/** Plafonné : compter exactement les 12 892 « boulangerie » relit autant de pages que la recherche elle-même. */
-export const PLAFOND_COMPTE = 1000;
-export async function compterResultats(saisie: string, filtre: Filtre = {}): Promise<number> {
-  if (clausesRecherche(saisie).length === 0) return 0;
-  const lignes = await prisma.entreprise.findMany({
-    where: ou(saisie, await anciensTitulaires(saisie), filtre),
-    select: { id: true },
-    take: PLAFOND_COMPTE + 1,
-  });
-  return lignes.length;
+/** Le vendeur d'un site, s'il est établi. Une piste non confirmée se lit sur la fiche du site, qui dit que c'en est une. */
+const parSite = async (domaine: string, filtre: Filtre): Promise<Candidate[]> =>
+  (await prisma.boutique.findMany({ where: { domaine, rattachementSource: { in: [...RATTACHEMENTS_PROUVES] }, entreprise: { is: filtre } }, select: { entreprise: { select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true } } } }))
+    .flatMap(({ entreprise: e }) => (e ? [{ siren: e.siren, denomination: e.denomination, enseigne: e.enseigne, active: e.etatAdministratif === "ACTIVE" }] : []));
+
+/** Au-delà, on se contente du nom exact : la recherche ne prend pas la place des fiches. */
+const DELAI_LARGE_MS = 6_000;
+
+/**
+ * Les noms et les enseignes qui contiennent la saisie, jusqu'à mille un.
+ *
+ * « MATERIALIZED » n'est pas un détail. Avec une simple limite, PostgreSQL parie
+ * qu'il croisera vite assez de réponses et lit la table depuis le début ; pour un
+ * nom rare il la lit en entier : sept secondes sur dix millions de sociétés, vingt
+ * à plusieurs. Ici il prépare la recherche complète, donc par l'index, et s'arrête
+ * quand même à la limite : moins d'un dixième de seconde.
+ *
+ * Sans tri en base, et c'est voulu : avec « ORDER BY denomination », il remonterait
+ * l'index alphabétique entier — 41 secondes mesurées en production.
+ */
+async function parMorceau(nom: string, filtre: Filtre): Promise<Candidate[] | null> {
+  const motifs = [...new Set([nom, plat(nom)])].map((m) => `%${m.replace(/[\\%_]/g, "\\$&")}%`);
+  const contient = Prisma.join(motifs.flatMap((m) => [Prisma.sql`denomination ILIKE ${m}`, Prisma.sql`enseigne ILIKE ${m}`]), " OR ");
+  const secteur = filtre.secteur ? Prisma.sql`AND secteur = ${filtre.secteur}` : Prisma.empty;
+  const departement = filtre.departement ? Prisma.sql`AND departement = ${filtre.departement}` : Prisma.empty;
+  try {
+    const [, lignes] = await prisma.$transaction([
+      prisma.$executeRawUnsafe(`SET LOCAL statement_timeout = ${DELAI_LARGE_MS}`),
+      prisma.$queryRaw<Candidate[]>`WITH t AS MATERIALIZED (SELECT siren, denomination, enseigne, "etatAdministratif" = 'ACTIVE' AS active FROM "Entreprise" WHERE (${contient}) ${secteur} ${departement}) SELECT * FROM t LIMIT ${PLAFOND_COMPTE + 1}`,
+    ]);
+    return lignes;
+  } catch (e) {
+    if (estTropLong(e)) return null;
+    throw e;
+  }
 }
+
+/**
+ * Pas plus de trois recherches larges à la fois.
+ *
+ * Un mot très courant occupe la base une demi-seconde. Vingt en même temps ne
+ * doivent pas prendre toutes les connexions : une fiche demandée au même moment,
+ * par un lecteur ou par un robot, passe d'abord.
+ */
+const A_LA_FOIS = 3;
+const PATIENCE_MS = 6_000;
+const guichet = ((globalThis as unknown as { __rechercheGuichet?: { occupees: number; file: (() => void)[] } }).__rechercheGuichet ??= { occupees: 0, file: [] });
+export async function aSonTour<T>(travail: () => Promise<T>, patienceMs = PATIENCE_MS): Promise<T | null> {
+  if (guichet.occupees < A_LA_FOIS) guichet.occupees++;
+  else {
+    // La place est transmise de la main à la main : le compte ne bouge pas.
+    const servi = await new Promise<boolean>((suite) => {
+      const tour = () => { clearTimeout(limite); suite(true); };
+      const limite = setTimeout(() => { guichet.file.splice(guichet.file.indexOf(tour), 1); suite(false); }, patienceMs);
+      guichet.file.push(tour);
+    });
+    if (!servi) return null;
+  }
+  try { return await travail(); } finally { const suivant = guichet.file.shift(); if (suivant) suivant(); else guichet.occupees--; }
+}
+
+export type Recherche = {
+  resultats: ResultatRecherche[];
+  /** Plafonné à mille un. `null` : trop large pour être faite à temps, seuls les noms exacts sont là. */
+  total: number | null;
+  /** La saisie est l'adresse d'un site marchand que nous connaissons. */
+  sites: BoutiqueTrouvee[];
+};
+
+/** Les sociétés qui répondent à la saisie, la plus probable d'abord. */
+export async function rechercher(saisie: string, { limite = 25, ...filtre }: { limite?: number } & Filtre = {}): Promise<Recherche> {
+  const s = lireSaisie(saisie);
+  if (!s) return { resultats: [], total: 0, sites: [] };
+  if ("siren" in s) {
+    const l = await prisma.entreprise.findMany({ where: { siren: s.siren, ...filtre }, select: CHAMPS_RESULTAT });
+    const resultats = await sansRetraits(l.map((e) => ({ ...e, ancienNom: null })), "");
+    return { resultats, total: resultats.length, sites: [] };
+  }
+  const anciens = await anciensTitulaires(s.nom);
+  const [exactes, larges, duSite, dAvant, sites] = await Promise.all([
+    parNomExact(s.nom, filtre, limite),
+    aSonTour(() => parMorceau(s.nom, filtre)),
+    s.domaine ? parSite(s.domaine, filtre) : [],
+    anciens.size ? prisma.entreprise.findMany({ where: { siren: { in: [...anciens.keys()] }, ...filtre }, select: { siren: true, denomination: true, enseigne: true, etatAdministratif: true } }) : [],
+    s.domaine ? chercherBoutiques(s.domaine, 3) : [],
+  ]);
+  const vues = new Map<string, Candidate>();
+  for (const c of [...exactes, ...duSite, ...dAvant.map(({ etatAdministratif, ...e }) => ({ ...e, active: etatAdministratif === "ACTIVE" })), ...(larges ?? [])]) vues.set(c.siren, c);
+
+  const cherche = plat(s.nom);
+  const site = new Set(duSite.map((c) => c.siren));
+  const rang = (c: Candidate): number => {
+    const noms = [plat(c.denomination), plat(c.enseigne ?? "")];
+    if (noms.includes(cherche) || site.has(c.siren)) return 0;
+    if (anciens.has(c.siren)) return 1;
+    if (noms.some((n) => n.startsWith(cherche))) return 2;
+    return noms.some((n) => n.includes(` ${cherche}`)) ? 3 : 4;
+  };
+  const choisies = [...vues.values()].map((c) => ({ c, r: rang(c) }))
+    .sort((a, b) => a.r - b.r || Number(b.c.active) - Number(a.c.active) || a.c.denomination.localeCompare(b.c.denomination, "fr") || a.c.siren.localeCompare(b.c.siren))
+    // Quelques-unes de plus : une société retirée ne laisse pas de trou.
+    .slice(0, limite + 5).map(({ c }) => c.siren);
+  const place = new Map(choisies.map((siren, i) => [siren, i]));
+  const lignes = (await prisma.entreprise.findMany({ where: { siren: { in: choisies } }, select: CHAMPS_RESULTAT }))
+    .map((l) => ({ ...l, ancienNom: anciens.get(l.siren) ?? null })).sort((a, b) => place.get(a.siren)! - place.get(b.siren)!);
+  const visibles = await sansRetraits(lignes, cherche);
+  return { resultats: visibles.slice(0, limite), total: larges ? vues.size - (lignes.length - visibles.length) : null, sites };
+}
+
+export const chercherEntreprises = async (saisie: string, o: Parameters<typeof rechercher>[1] = {}): Promise<ResultatRecherche[]> => (await rechercher(saisie, o)).resultats;
 
 // ── Boutiques ────────────────────────────────────────────────────────────────
 

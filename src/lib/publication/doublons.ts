@@ -61,22 +61,52 @@ export function signature(mots: string[]): Uint32Array {
 }
 export const ressemblance = (a: Uint32Array, b: Uint32Array): number => { let n = 0; for (let k = 0; k < SIGNATURE; k++) if (a[k] === b[k]) n++; return n / SIGNATURE; };
 
+/**
+ * Les empreintes de toutes les fiches, rangées côte à côte.
+ *
+ * Une simulation complète en compare plus d'un million. Deux octets par case
+ * suffisent (deux textes différents tombent d'accord par hasard une fois sur
+ * 65 536) et un seul grand tableau remplace un million de petits.
+ */
+export class Empreintes {
+  private cases = new Uint16Array(SIGNATURE * 1_024);
+  nombre = 0;
+
+  ajouter(s: Uint32Array): void {
+    const debut = this.nombre++ * SIGNATURE;
+    if (debut + SIGNATURE > this.cases.length) { const plus = new Uint16Array(this.cases.length * 2); plus.set(this.cases); this.cases = plus; }
+    for (let k = 0; k < SIGNATURE; k++) this.cases[debut + k] = s[k];
+  }
+
+  /** Les rangs des fiches dont le texte propre se ressemble à plus de 85 %, groupe par groupe, du plus grand au plus petit. */
+  regrouper(seuil = 0.85): number[][] {
+    const { cases, nombre } = this;
+    const parent = Int32Array.from({ length: nombre }, (_, i) => i);
+    const racine = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+    const pareilles = (i: number, j: number): boolean => { let n = 0; for (let k = 0; k < SIGNATURE; k++) if (cases[i * SIGNATURE + k] === cases[j * SIGNATURE + k]) n++; return n / SIGNATURE >= seuil; };
+    const lignes = SIGNATURE / BANDES;
+    for (let b = 0; b < BANDES; b++) {
+      const seaux = new Map<number, number>();
+      for (let i = 0; i < nombre; i++) {
+        const o = i * SIGNATURE + b * lignes;
+        const cle = (((cases[o] | (cases[o + 1] << 16)) >>> 0) % 2_097_152) * 4_294_967_296 + ((cases[o + 2] | (cases[o + 3] << 16)) >>> 0);
+        const premier = seaux.get(cle);
+        // On compare au premier du seau, pas à tous : le calcul reste proportionnel au nombre de fiches.
+        if (premier === undefined) seaux.set(cle, i);
+        else if (racine(premier) !== racine(i) && pareilles(premier, i)) parent[racine(i)] = racine(premier);
+      }
+    }
+    const taille = new Int32Array(nombre);
+    for (let i = 0; i < nombre; i++) taille[racine(i)]++;
+    const groupes = new Map<number, number[]>();
+    for (let i = 0; i < nombre; i++) { const r = racine(i); if (taille[r] < 2) continue; const g = groupes.get(r); if (g) g.push(i); else groupes.set(r, [i]); }
+    return [...groupes.values()].sort((a, b) => b.length - a.length);
+  }
+}
+
 /** Regroupe les fiches dont le texte propre se ressemble à plus de 85 %. */
 export function regrouperDoublons(fiches: { cle: string; signature: Uint32Array }[], seuil = 0.85): string[][] {
-  const parent = fiches.map((_, i) => i);
-  const racine = (i: number): number => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  const lignes = SIGNATURE / BANDES;
-  for (let b = 0; b < BANDES; b++) {
-    const seaux = new Map<string, number>();
-    for (let i = 0; i < fiches.length; i++) {
-      const cle = fiches[i].signature.subarray(b * lignes, (b + 1) * lignes).join();
-      const premier = seaux.get(cle);
-      // On compare au premier du seau, pas à tous : le calcul reste proportionnel au nombre de fiches.
-      if (premier === undefined) seaux.set(cle, i);
-      else if (racine(premier) !== racine(i) && ressemblance(fiches[premier].signature, fiches[i].signature) >= seuil) parent[racine(i)] = racine(premier);
-    }
-  }
-  const groupes = new Map<number, string[]>();
-  for (let i = 0; i < fiches.length; i++) { const r = racine(i); groupes.set(r, [...(groupes.get(r) ?? []), fiches[i].cle]); }
-  return [...groupes.values()].filter((g) => g.length > 1).sort((a, b) => b.length - a.length);
+  const e = new Empreintes();
+  for (const f of fiches) e.ajouter(f.signature);
+  return e.regrouper(seuil).map((g) => g.map((i) => fiches[i].cle));
 }

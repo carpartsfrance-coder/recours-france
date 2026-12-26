@@ -173,6 +173,8 @@ export function deciderListe(niveau: Niveau, compte: { recensees: number; propos
 export type Endroit = { niveau: Niveau; secteur: string; departement: string; communeSlug: string };
 export type SimulationListes = Record<Niveau, { avant: number; apres: number; entrees: number; sorties: number; enSursis: number }>;
 const NIVEAUX: Niveau[] = ["secteur", "departement", "commune", "boutiques"];
+/** Listes traitées à la fois. Il y en a trois cent mille : ensemble, elles ne tiennent pas dans la mémoire d'un petit serveur. */
+const PAR_LOT = 5_000;
 const cleEndroit = (e: Endroit) => [e.niveau, e.secteur, e.departement, e.communeSlug].join("|");
 
 /** Les listes où une fiche proposée prend place. */
@@ -184,34 +186,44 @@ export function endroitsDe(f: { type: string; secteur: string; departement: stri
   return l;
 }
 
-/** Quelles listes seraient proposées si ces fiches-là étaient publiées ? Ne fait que lire. */
-export async function simulerListes(client: Client, fiches: { type: string; secteur: string; departement: string; communeSlug: string }[], c: { politique: Politique; maintenant: Date }): Promise<SimulationListes> {
-  type Ligne = Endroit & { recensees: number; avant: ListeAvant | null };
-  const lieux = new Map<string, Ligne & { proposees: number }>();
-  const lignes = await client.$queryRawUnsafe<(ListeAvant & Endroit & { recensees: number })[]>(`SELECT famille AS niveau, secteur, departement, "communeSlug", coalesce(recensees, 0) AS recensees, indexable, politique, "sursisJusquau", empreinte, "modifieeLe" FROM "FichePublique" WHERE type = 'ANNUAIRE'`);
-  for (const l of lignes) lieux.set(cleEndroit(l), { niveau: l.niveau, secteur: l.secteur, departement: l.departement, communeSlug: l.communeSlug, recensees: l.recensees, avant: l, proposees: 0 });
-  // Avant le premier calcul de l'annuaire, le décompte de chaque nuit dit ce qui est proposé.
-  if (!lignes.length) for (const x of await client.compteurAnnuaire.findMany({ where: { nombre: { gt: 0 } } })) {
-    const e: Endroit = { niveau: x.departement ? "departement" : "secteur", secteur: x.secteur, departement: x.departement, communeSlug: "" };
-    lieux.set(cleEndroit(e), { ...e, recensees: x.nombre, avant: null, proposees: 0 });
-  }
-  for (const f of fiches) for (const e of endroitsDe(f)) {
+/** Combien de fiches proposées dans chaque liste. On n'en garde que le nombre : un million de fiches ne tiendraient pas en mémoire. */
+export type Places = Map<string, Endroit & { proposees: number }>;
+export function placer(places: Places, f: Parameters<typeof endroitsDe>[0]): void {
+  for (const e of endroitsDe(f)) {
     const cle = cleEndroit(e);
-    const l = lieux.get(cle) ?? { ...e, recensees: 0, avant: null, proposees: 0 };
-    l.proposees++;
-    lieux.set(cle, l);
+    const l = places.get(cle);
+    if (l) l.proposees++; else places.set(cle, { ...e, proposees: 1 });
   }
+}
+
+/** Quelles listes seraient proposées si ces fiches-là étaient publiées ? Ne fait que lire. */
+export async function simulerListes(client: Client, places: Places, c: { politique: Politique; maintenant: Date }): Promise<SimulationListes> {
   const bilan = Object.fromEntries(NIVEAUX.map((n) => [n, { avant: 0, apres: 0, entrees: 0, sorties: 0, enSursis: 0 }])) as SimulationListes;
-  for (const l of lieux.values()) {
+  const reste = new Map(places);
+  let dejaCalcule = false;
+  const juger = (l: Endroit & { recensees: number }, enLigne: ListeAvant | null) => {
+    const cle = cleEndroit(l);
+    const compte = { recensees: l.recensees, proposees: reste.get(cle)?.proposees ?? 0 };
+    reste.delete(cle);
     const b = bilan[l.niveau];
-    const avant = l.avant ? l.avant.indexable : !lignes.length && deciderListe(l.niveau, l, { politique: "origine", maintenant: c.maintenant }).indexable;
-    const apres = deciderListe(l.niveau, l, { ...c, avant: l.avant, nouvelle: !l.avant && lignes.length > 0 });
+    const avant = enLigne ? enLigne.indexable : !dejaCalcule && deciderListe(l.niveau, compte, { politique: "origine", maintenant: c.maintenant }).indexable;
+    const apres = deciderListe(l.niveau, compte, { ...c, avant: enLigne, nouvelle: !enLigne && dejaCalcule });
     if (avant) b.avant++;
     if (apres.indexable) b.apres++;
     if (!avant && apres.indexable) b.entrees++;
     if (avant && !apres.indexable) b.sorties++;
     if (apres.motif === "sursis") b.enSursis++;
+  };
+  for (let cle = ""; ;) {
+    const lignes = await client.$queryRawUnsafe<(ListeAvant & Endroit & { cle: string; recensees: number })[]>(`SELECT cle, famille AS niveau, secteur, departement, "communeSlug", coalesce(recensees, 0) AS recensees, indexable, politique, "sursisJusquau", empreinte, "modifieeLe" FROM "FichePublique" WHERE type = 'ANNUAIRE' AND cle > $1 ORDER BY cle LIMIT ${PAR_LOT}`, cle);
+    if (!lignes.length) break;
+    dejaCalcule = true;
+    cle = lignes[lignes.length - 1].cle;
+    for (const l of lignes) juger(l, l);
   }
+  // Avant le premier calcul de l'annuaire, le décompte de chaque nuit dit ce qui est proposé.
+  if (!dejaCalcule) for (const x of await client.compteurAnnuaire.findMany({ where: { nombre: { gt: 0 } } })) juger({ niveau: x.departement ? "departement" : "secteur", secteur: x.secteur, departement: x.departement, communeSlug: "", recensees: x.nombre }, null);
+  for (const l of [...reste.values()]) juger({ ...l, recensees: 0 }, null);
   return bilan;
 }
 
@@ -219,12 +231,13 @@ export async function simulerListes(client: Client, fiches: { type: string; sect
 
 export type BilanAnnuaire = { dureeMs: number; pages: number; proposees: number; entrees: number; sorties: number; parNiveau: Record<Niveau, { pages: number; proposees: number }>; ecrites: number };
 type Compte = { niveau: Niveau; secteur: string; departement: string; communeSlug: string; commune: string | null; recensees: number; proposees: number; empreinte: string; chemin: string; libelle: string };
+type Enligne = { aIndexable: boolean; aPolitique: string; aSursis: Date | null; aEmpreinte: string; aModifiee: Date };
 
 const LISIBLES = JSON.stringify(DEPARTEMENTS.map((d) => ({ code: d.code, segment: slugDepartement(d.code), nom: d.nom })));
 const CODES_SECTEURS = SECTEURS.map((s) => s.code);
 
-/** Compte tout en un seul passage sur le répertoire, étage par étage. */
-async function recenser(tx: Client): Promise<Compte[]> {
+/** Compte tout en un seul passage sur le répertoire, étage par étage. Le résultat reste dans la base, dans la table provisoire « compte ». */
+async function recenser(tx: Client): Promise<void> {
   await tx.$executeRawUnsafe(`CREATE TEMP TABLE lieu ON COMMIT DROP AS SELECT * FROM jsonb_to_recordset($1::jsonb) AS d(code text, segment text, nom text)`, LISIBLES);
   await tx.$executeRawUnsafe(
     `CREATE TEMP TABLE recensement ON COMMIT DROP AS
@@ -234,8 +247,9 @@ async function recenser(tx: Client): Promise<Compte[]> {
   );
   // Une page vaut par les fiches qu'elle liste : c'est leur ensemble, et lui
   // seul, qui date la page. Un nombre de sociétés recensées qui bouge n'y change rien.
-  return tx.$queryRawUnsafe<Compte[]>(
-    `WITH p AS (
+  await tx.$executeRawUnsafe(
+    `CREATE TEMP TABLE compte ON COMMIT DROP AS
+     WITH p AS (
        SELECT secteur, departement, "communeSlug", max(commune) AS commune, count(*)::int AS n, md5(string_agg(cle, ',' ORDER BY cle)) AS e
        FROM "FichePublique" WHERE type = 'ENTREPRISE' AND indexable GROUP BY 1, 2, 3
      ), t AS (
@@ -256,6 +270,8 @@ async function recenser(tx: Client): Promise<Compte[]> {
        coalesce(l.nom, x.secteur) AS libelle
      FROM x LEFT JOIN lieu l ON l.code = x.departement WHERE x.niveau IN ('secteur', 'boutiques') OR l.code IS NOT NULL`,
   );
+  await tx.$executeRawUnsafe(`CREATE UNIQUE INDEX compte_chemin ON compte (chemin)`);
+  await tx.$executeRawUnsafe(`ANALYZE compte`);
 }
 
 const libelleDe = (c: Compte): string => (c.niveau === "commune" ? communeEnTitre(c.commune ?? c.communeSlug) : c.niveau === "departement" ? c.libelle : (SECTEURS.find((s) => s.code === c.secteur)?.libelle ?? c.secteur));
@@ -266,37 +282,44 @@ export async function recalculerAnnuaire(client: PrismaClient, o: { politique?: 
   const politique = o.politique ?? politiqueActive();
   const maintenant = o.maintenant ?? new Date();
   return client.$transaction(async (tx) => {
-    const [comptes, lignes] = [await recenser(tx), await tx.$queryRawUnsafe<(ListeAvant & { cle: string })[]>(`SELECT cle, indexable, politique, "sursisJusquau", empreinte, "modifieeLe" FROM "FichePublique" WHERE type = 'ANNUAIRE'`)];
-    const avant = new Map(lignes.map((l) => [l.cle, l]));
+    await recenser(tx);
+    const [{ dejaCalcule }] = await tx.$queryRawUnsafe<{ dejaCalcule: boolean }[]>(`SELECT EXISTS (SELECT 1 FROM "FichePublique" WHERE type = 'ANNUAIRE') AS "dejaCalcule"`);
     const parNiveau = Object.fromEntries(NIVEAUX.map((n) => [n, { pages: 0, proposees: 0 }])) as BilanAnnuaire["parNiveau"];
     let [entrees, sorties] = [0, 0];
-    const aEcrire = comptes.map((c) => {
-      const a = avant.get(c.chemin) ?? null;
-      const d = deciderListe(c.niveau, c, { politique, maintenant, avant: a, nouvelle: !a && lignes.length > 0 });
-      const change = !a || a.empreinte !== c.empreinte;
-      parNiveau[c.niveau].pages++;
-      if (d.indexable) parNiveau[c.niveau].proposees++;
-      if (a && d.indexable && !a.indexable) entrees++;
-      if (a?.indexable && !d.indexable) sorties++;
-      const libelle = libelleDe(c);
-      return { cle: c.chemin, chemin: c.chemin, partition: partitionDe(`ANNUAIRE:${c.chemin}`), etat: d.indexable ? "INDEXABLE" : "CONSULTABLE", indexable: d.indexable, dansPlan: d.indexable, motifs: [d.motif], sursisJusquau: d.sursisJusquau, libelle, libelleTri: cleTri(libelle), secteur: c.secteur, departement: c.departement, communeSlug: c.communeSlug, commune: c.niveau === "commune" ? libelle : null, famille: c.niveau, recensees: c.recensees, proposees: c.proposees, empreinte: c.empreinte, modifieeLe: change ? maintenant : a!.modifieeLe, politique };
-    });
-    // Une page qui disparaît du calcul n'a plus rien à lister : sa ligne part, et
-    // l'adresse répond d'elle-même selon ce que contient le répertoire.
-    await tx.$executeRawUnsafe(`DELETE FROM "FichePublique" WHERE type = 'ANNUAIRE' AND cle <> ALL($1::text[])`, aEcrire.map((l) => l.cle));
-    for (let i = 0; i < aEcrire.length; i += 5_000) {
+    for (let apres = ""; ;) {
+      const lot = await tx.$queryRawUnsafe<(Compte & (Enligne | Record<keyof Enligne, null>))[]>(
+        `SELECT c.*, a.indexable AS "aIndexable", a.politique AS "aPolitique", a."sursisJusquau" AS "aSursis", a.empreinte AS "aEmpreinte", a."modifieeLe" AS "aModifiee"
+         FROM compte c LEFT JOIN "FichePublique" a ON a.type = 'ANNUAIRE' AND a.cle = c.chemin WHERE c.chemin > $1 ORDER BY c.chemin LIMIT ${PAR_LOT}`, apres,
+      );
+      if (!lot.length) break;
+      apres = lot[lot.length - 1].chemin;
+      const aEcrire = lot.map((c) => {
+        const a: ListeAvant | null = c.aModifiee ? { indexable: c.aIndexable, politique: c.aPolitique, sursisJusquau: c.aSursis, empreinte: c.aEmpreinte, modifieeLe: c.aModifiee } : null;
+        const d = deciderListe(c.niveau, c, { politique, maintenant, avant: a, nouvelle: !a && dejaCalcule });
+        const change = !a || a.empreinte !== c.empreinte;
+        parNiveau[c.niveau].pages++;
+        if (d.indexable) parNiveau[c.niveau].proposees++;
+        if (a && d.indexable && !a.indexable) entrees++;
+        if (a?.indexable && !d.indexable) sorties++;
+        const libelle = libelleDe(c);
+        return { cle: c.chemin, chemin: c.chemin, partition: partitionDe(`ANNUAIRE:${c.chemin}`), etat: d.indexable ? "INDEXABLE" : "CONSULTABLE", indexable: d.indexable, dansPlan: d.indexable, motifs: [d.motif], sursisJusquau: d.sursisJusquau, libelle, libelleTri: cleTri(libelle), secteur: c.secteur, departement: c.departement, communeSlug: c.communeSlug, commune: c.niveau === "commune" ? libelle : null, famille: c.niveau, recensees: c.recensees, proposees: c.proposees, empreinte: c.empreinte, modifieeLe: change ? maintenant : a.modifieeLe, politique };
+      });
       await tx.$executeRawUnsafe(
         `INSERT INTO "FichePublique" (type, cle, chemin, etat, indexable, "dansAnnuaire", "dansPlan", motifs, services, "sourcesDecisives", "sursisJusquau", libelle, "libelleTri", commune, secteur, departement, "communeSlug", famille, anneau, partition, demarche, recensees, proposees, numero, empreinte, "modifieeLe", "decideeLe", "premiereEligibiliteLe", politique)
          SELECT 'ANNUAIRE', cle, chemin, etat::"EtatPublication", indexable, false, "dansPlan", motifs, '{}', '{}', "sursisJusquau", libelle, "libelleTri", commune, secteur, departement, "communeSlug", famille, 0, partition, false, recensees, proposees, 1, empreinte, "modifieeLe", now(), CASE WHEN indexable THEN now() END, politique
          FROM jsonb_to_recordset($1::jsonb) AS s(cle text, chemin text, partition int, etat text, indexable boolean, "dansPlan" boolean, motifs text[], "sursisJusquau" timestamp, libelle text, "libelleTri" text, commune text, secteur text, departement text, "communeSlug" text, famille text, recensees int, proposees int, empreinte text, "modifieeLe" timestamp, politique text)
          ON CONFLICT (type, cle) DO UPDATE SET partition = EXCLUDED.partition, etat = EXCLUDED.etat, indexable = EXCLUDED.indexable, "dansPlan" = EXCLUDED."dansPlan", motifs = EXCLUDED.motifs, "sursisJusquau" = EXCLUDED."sursisJusquau", libelle = EXCLUDED.libelle, "libelleTri" = EXCLUDED."libelleTri", commune = EXCLUDED.commune, famille = EXCLUDED.famille, recensees = EXCLUDED.recensees, proposees = EXCLUDED.proposees,
            numero = "FichePublique".numero + (CASE WHEN "FichePublique".empreinte <> EXCLUDED.empreinte THEN 1 ELSE 0 END), empreinte = EXCLUDED.empreinte, "modifieeLe" = EXCLUDED."modifieeLe", "decideeLe" = now(), "premiereEligibiliteLe" = coalesce("FichePublique"."premiereEligibiliteLe", EXCLUDED."premiereEligibiliteLe"), politique = EXCLUDED.politique`,
-        JSON.stringify(aEcrire.slice(i, i + 5_000)),
+        JSON.stringify(aEcrire),
       );
     }
+    // Une page qui disparaît du calcul n'a plus rien à lister : sa ligne part, et
+    // l'adresse répond d'elle-même selon ce que contient le répertoire.
+    await tx.$executeRawUnsafe(`DELETE FROM "FichePublique" f WHERE f.type = 'ANNUAIRE' AND NOT EXISTS (SELECT 1 FROM compte c WHERE c.chemin = f.cle)`);
     // L'ancienne table de décomptes reste tenue à jour : le code précédent la lit.
     await tx.$executeRawUnsafe(`DELETE FROM "CompteurAnnuaire"`);
     await tx.$executeRawUnsafe(`INSERT INTO "CompteurAnnuaire" (secteur, departement, nombre, "calculeLe") SELECT secteur, departement, recensees, now() FROM "FichePublique" WHERE type = 'ANNUAIRE' AND famille IN ('secteur', 'departement')`);
-    return { dureeMs: Date.now() - debut, pages: aEcrire.length, proposees: aEcrire.filter((l) => l.indexable).length, entrees, sorties, parNiveau, ecrites: aEcrire.length };
+    const somme = (k: "pages" | "proposees") => NIVEAUX.reduce((n, x) => n + parNiveau[x][k], 0);
+    return { dureeMs: Date.now() - debut, pages: somme("pages"), proposees: somme("proposees"), entrees, sorties, parNiveau, ecrites: somme("pages") };
   }, { timeout: 900_000, maxWait: 20_000 });
 }

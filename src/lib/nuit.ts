@@ -161,6 +161,8 @@ export const ETAPES: Etape[] = [
   },
 ];
 
+const VERROU_S = 15 * 60;
+
 export type EtapeFaite = { nom: NomTache; etat: "FAITE" | "ETEINTE" | "ECHEC"; dureeMs: number; motif: string | null };
 export type BilanNuit = { etapes: EtapeFaite[]; aSurveiller: string[]; dureeMs: number; occupee: boolean };
 
@@ -192,8 +194,12 @@ export async function nuit(client: PrismaClient, o: OptionsNuit = {}): Promise<B
     }
   };
   try {
-    // Six heures : au-delà, une exécution figée ne doit pas bloquer la suivante.
-    await avecVerrou(client, "nuit", (v) => derouler(() => v.prolonger()), 6 * 3_600);
+    // Un quart d'heure, prolongé chaque minute tant que le programme vit : tué net,
+    // par manque de mémoire par exemple, il ne bloque pas la nuit suivante.
+    await avecVerrou(client, "nuit", async (v) => {
+      const battement = setInterval(() => void v.prolonger().catch(() => undefined), 60_000);
+      try { await derouler(() => v.prolonger()); } finally { clearInterval(battement); }
+    }, VERROU_S);
   } catch (e) {
     if (!(e instanceof VerrouPris)) throw e;
     return { etapes: [], aSurveiller: [], dureeMs: Date.now() - debut, occupee: true };
