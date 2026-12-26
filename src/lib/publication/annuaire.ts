@@ -18,6 +18,7 @@ import type { PrismaClient } from "@prisma/client";
 import type { Client } from "../faits/retraits";
 import { communeEnTitre } from "../format";
 import { DEPARTEMENTS, SECTEURS, slugDepartement } from "../maillage";
+import { reglage } from "../options";
 import { PAR_PAGE, nombreDePages } from "../pagination";
 import { partitionDe } from "./commun";
 import { SURSIS_BASCULE_JOURS, SURSIS_COLLECTE_JOURS, politiqueActive, type Politique } from "./decider";
@@ -27,7 +28,7 @@ export type Niveau = "secteur" | "departement" | "commune" | "boutiques";
 export type Perimetre = { type: "ENTREPRISE" | "BOUTIQUE"; secteur: string; departement: string; communeSlug?: string };
 
 /** Une liste n'est proposée à Google que si elle mène à assez de fiches utiles. */
-export const SEUIL_LISTE = Math.max(1, Number(process.env.SEUIL_LISTE ?? 10));
+export const SEUIL_LISTE = reglage("SEUIL_LISTE", 10, { min: 1 });
 /** Elle ne sort qu'une fois descendue nettement plus bas : une fiche en moins ne la fait pas clignoter. */
 const SEUIL_SORTIE = Math.ceil(SEUIL_LISTE * 0.7);
 /** Autres sociétés recensées, montrées quand la liste d'une commune est courte. */

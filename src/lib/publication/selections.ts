@@ -15,7 +15,7 @@ import { jourLong, versJour } from "../dates";
 import type { Client } from "../faits/retraits";
 import { LIBELLES_CATEGORIE } from "../format";
 import { SECTEURS } from "../maillage";
-import { allumee } from "../options";
+import { allumee, reglage } from "../options";
 import { estEssai } from "./charger";
 import { ancreDe, versLien, type Cible } from "./liens";
 
@@ -24,7 +24,7 @@ const MINIMUM = 3;
 const PAR_SECTEUR = 8;
 const ACCUEIL = 8;
 /** Une entreprise en fin de liste avec trois visites ne dirait rien de ce que les gens cherchent. */
-export const SEUIL_CONSULTATIONS = Math.max(1, Number(process.env.SEUIL_CONSULTATIONS ?? 20));
+export const SEUIL_CONSULTATIONS = reglage("SEUIL_CONSULTATIONS", 20, { min: 1 });
 
 export type LigneSelection = { chemin: string; libelle: string; detail: string | null; valeur: number | null };
 export const DEMARCHES = "accueil:demarches";

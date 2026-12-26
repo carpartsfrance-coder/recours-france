@@ -13,6 +13,7 @@ import type { PrismaClient } from "@prisma/client";
 import { avecVerrou } from "../collecte/verrou";
 import { ANCIEN_NOM_UTILE_ANS } from "../connecteurs/sirene-historique";
 import type { Client } from "../faits/retraits";
+import { reglage } from "../options";
 import { chargerBoutiques, chargerEntreprises, type DonneesBoutique, type DonneesEntreprise } from "./charger";
 import { composerBoutique } from "./composer-boutique";
 import { composerEntreprise } from "./composer-entreprise";
@@ -26,7 +27,7 @@ export type TypeSuivi = "ENTREPRISE" | "BOUTIQUE";
 export type CleFiche = { type: TypeSuivi; cle: string };
 
 const PAQUET = 200;
-const PAR_PUBLICATION = Number(process.env.FICHES_PAR_PUBLICATION ?? 5_000);
+const PAR_PUBLICATION = reglage("FICHES_PAR_PUBLICATION", 5_000, { min: 1 });
 /** Une journée ne doit pas retirer plus de cinq pour cent des fiches proposées sans qu'une personne l'ait vu. */
 const SORTIES_MAX_POURCENT = 5;
 const SORTIES_TOUJOURS_ADMISES = 50;

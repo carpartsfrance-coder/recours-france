@@ -22,7 +22,7 @@ import { photographier } from "./mesure/conduire";
 import { budgetInspections, inspecterPages, releverPerformances } from "./mesure/relever-google";
 import { panelARelever } from "./mesure/releves";
 import { SearchConsole } from "./mesure/search-console";
-import { robotActif, sourcesChoisies } from "./options";
+import { reglage, robotActif, sourcesChoisies } from "./options";
 import { recalculerAnnuaire } from "./publication/annuaire";
 import { preparerPlan } from "./publication/plan";
 import { purger } from "./publication/purge";
@@ -47,7 +47,7 @@ type Contexte = { client: PrismaClient; maintenant: Date; aujourdhui: Jour; dire
 type Etape = { nom: NomTache; quoi: string; /** Pourquoi elle ne tourne pas, ou null. */ eteinte?: (c: Contexte) => string | null; faire: (c: Contexte) => Promise<Bilan & { aSurveiller?: string[] }> };
 
 const nf = (n: number) => n.toLocaleString("fr-FR");
-const entier = (nom: string, defaut: number, max: number) => { const n = Number(process.env[nom]); return Number.isFinite(n) && n > 0 ? Math.min(Math.floor(n), max) : defaut; };
+const entier = (nom: string, defaut: number, max: number) => Math.floor(reglage(nom, defaut, { min: 1, max }));
 
 export const ETAPES: Etape[] = [
   {

@@ -6,17 +6,17 @@
  * celles-là qu'il faut effacer du cache, et pas tout le secteur.
  */
 import type { Client } from "../faits/retraits";
-import { allumee } from "../options";
+import { allumee, reglage } from "../options";
 
 /** De quatre à huit liens par bloc, réglable. Zéro éteint les blocs. */
-export const LIENS_PAR_BLOC = Math.min(8, Math.max(0, Math.trunc(Number(process.env.LIENS_PAR_BLOC ?? 6)) || 0));
+export const LIENS_PAR_BLOC = Math.trunc(reglage("LIENS_PAR_BLOC", 6, { max: 8 }));
 /** Des lignes lues en plus, pour écarter ce que la page relie déjà sans raccourcir le bloc. */
 export const MARGE = 12;
 /**
  * En dessous, les contacts vérifiés d'un secteur seraient les mêmes sur toutes
  * ses fiches : ce ne serait plus une suggestion, mais un pied de page.
  */
-export const VIVIER_CONTACTS = Math.max(1, Number(process.env.VIVIER_CONTACTS ?? 18));
+export const VIVIER_CONTACTS = reglage("VIVIER_CONTACTS", 18, { min: 1 });
 
 export type Cible = { type: "ENTREPRISE" | "BOUTIQUE"; cle: string; chemin: string; libelle: string; commune: string | null; famille: string; services: string[]; demarche: boolean; demarcheVerifieeLe: Date | null };
 export type Suivi = "ENTREPRISE" | "BOUTIQUE";

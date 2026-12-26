@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { estConnexionPerimee, estPanneBase, signalerPanne, signalerReprise } from "./indisponibilite";
+import { reglage } from "./options";
 
 /**
  * Toute requête est bornée dans le temps.
@@ -16,7 +17,7 @@ import { estConnexionPerimee, estPanneBase, signalerPanne, signalerReprise } fro
  * Cette limite était écrite mais jamais transmise au client : aucune requête
  * n'était bornée.
  */
-const DELAI_MAX_MS = process.env.NEXT_RUNTIME ? Number(process.env.DELAI_REQUETE_MS ?? 10_000) : 0;
+const DELAI_MAX_MS = process.env.NEXT_RUNTIME ? reglage("DELAI_REQUETE_MS", 10_000) : 0;
 
 function avecDelai(url: string | undefined): string | undefined {
   if (!url || DELAI_MAX_MS <= 0) return url;

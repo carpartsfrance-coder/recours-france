@@ -8,6 +8,7 @@ import { ajouterJours, ecartJours, versJour, type Jour } from "../dates";
 import type { Client, Restrictions } from "../faits/retraits";
 import type { TypeDeQuestion } from "../faits/verifications";
 import { avecJustificatif } from "../format";
+import { reglage } from "../options";
 import type { Canal, ServiceConstate } from "../parcours/parcours";
 import { VALIDITE } from "../robot/validite";
 import type { DossierBrut, EnControle, SocieteCitee } from "./charger";
@@ -16,7 +17,7 @@ import type { Dossiers, DossierPublic, RappelPublic, RegleVente, Societe, Taux }
 export type { Client };
 
 /** Au moins vingt dossiers pour afficher un taux ou une médiane. Réglable, jamais sous dix. */
-export const SEUIL_TAUX = Math.max(10, Number(process.env.SEUIL_DOSSIERS ?? 20));
+export const SEUIL_TAUX = reglage("SEUIL_DOSSIERS", 20, { min: 10 });
 /** Sous cet effectif, la répartition des motifs n'apprend rien et peut désigner quelqu'un. */
 const SEUIL_MOTIFS = 5;
 const DERNIERS_DOSSIERS = 6;

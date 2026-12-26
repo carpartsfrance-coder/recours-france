@@ -8,11 +8,12 @@
  * calcul exact sans relire le groupe.
  */
 import { annee } from "../dates";
+import { reglage } from "../options";
 import { normaliserNaf } from "../referentiels/naf";
 import { autonomie, evolution, margeNette, type Exercice, type Position } from "./finances";
 
 /** Nombre minimal d'autres sociétés. Réglable, jamais sous dix. */
-export const SEUIL_COMPARABLES = Math.max(10, Number(process.env.SEUIL_COMPARABLES ?? 30));
+export const SEUIL_COMPARABLES = reglage("SEUIL_COMPARABLES", 30, { min: 10 });
 
 const TRANCHES: [number, string, string][] = [
   [300_000, "t0", "moins de 300 000 € de ventes"],

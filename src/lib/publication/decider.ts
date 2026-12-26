@@ -14,6 +14,7 @@ import { aDesMontants } from "../analyse/finances";
 import { absolu } from "../adresse";
 import { ajouterJours, ecartJours, jourLong, versJour, type Jour } from "../dates";
 import { boutiqueIndexable, ficheIndexable } from "../indexation";
+import { reglage } from "../options";
 import { vendAuxParticuliers, type Famille } from "../referentiels/familles";
 import { memeNom, partitionDe, PARTITIONS } from "./commun";
 import { ancienNomUtile, recente } from "./composer-entreprise";
@@ -28,7 +29,8 @@ export const politiqueActive = (): Politique => (process.env.REGLE_INDEXATION ==
  * entrées sans retirer une seule page déjà proposée. Le tirage dépend de la clé
  * seule, il est donc le même d'un jour à l'autre.
  */
-export const ouvertureActive = (): number => Math.round((Math.min(100, Math.max(0, Number(process.env.OUVERTURE_FICHES ?? 100))) / 100) * PARTITIONS);
+// Illisible, elle ferme : mieux vaut retarder des entrées que tout ouvrir sur une faute de frappe.
+export const ouvertureActive = (): number => Math.round((reglage("OUVERTURE_FICHES", 100, { max: 100, illisible: 0 }) / 100) * PARTITIONS);
 
 export type CleService =
   | "parcours_verifie" | "vendeur_distingue" | "identite_historique" | "qualification_verifiable" | "chronologie_utile"
@@ -109,9 +111,9 @@ export type Decision = {
 };
 
 /** Une collecte manquée ne fait pas sortir une fiche : on revérifie d'abord. */
-export const SURSIS_COLLECTE_JOURS = Number(process.env.SURSIS_COLLECTE_JOURS ?? 45);
+export const SURSIS_COLLECTE_JOURS = reglage("SURSIS_COLLECTE_JOURS", 45);
 /** Le changement de règle, lui, laisse le temps au robot de passer partout. */
-export const SURSIS_BASCULE_JOURS = Number(process.env.SURSIS_BASCULE_JOURS ?? 180);
+export const SURSIS_BASCULE_JOURS = reglage("SURSIS_BASCULE_JOURS", 180);
 
 const RECLAMER = new Set(["FORMULAIRE", "EMAIL", "TELEPHONE", "ESPACE_CLIENT", "ADRESSE_RECLAMATION", "RESILIATION"]);
 /** Une administration ou une SCI n'a pas de clients : aucune fiche de réclamation n'a de sens. */

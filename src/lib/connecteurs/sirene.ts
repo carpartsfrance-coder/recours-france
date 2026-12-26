@@ -21,6 +21,7 @@ import { slugEntreprise, villeEtrangere } from "../format";
 import type { Brut } from "../collecte/fichiers";
 import { A_DES_FAITS, NON_RETIREE, fusionner, toucherPlusieurs, type Tx } from "../collecte/fusion";
 import type { Compteur, Connecteur, ContexteLot } from "../collecte/import";
+import { reglage } from "../options";
 import { familleActeur } from "../referentiels/familles";
 import { BASCULE_NAF, libelleNaf, rangerActivite, secteurDepuisNaf, type Activite } from "../referentiels/naf";
 import { libelleJuridique } from "../referentiels/natures-juridiques";
@@ -298,7 +299,7 @@ const slugCommune = (c: string): string =>
   c.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 70);
 
 /** Au-delà, une page n'en montre plus davantage et la base grossit pour rien. */
-const ETABLISSEMENTS_MAX = Number(process.env.ETABLISSEMENTS_MAX ?? 200);
+const ETABLISSEMENTS_MAX = reglage("ETABLISSEMENTS_MAX", 200, { min: 1 });
 
 export const etablissements: Connecteur<EtablissementSirene> = {
   nom: "sirene-etablissements",
