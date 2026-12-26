@@ -19,9 +19,9 @@
 import "./reglages";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
 import type { Message } from "../../src/lib/mailer";
 import { envoyerSuivis } from "../../src/lib/suivis";
+import { ouvrirLaBase } from "../base";
 import { options } from "../collecte/garde";
 import { exigerBaseLocale } from "./base-locale";
 import { lancerSite, type SiteLance } from "./serveur";
@@ -117,7 +117,7 @@ async function main() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { chromium } = require("playwright");
   const nav = await chromium.launch();
-  const prisma = new PrismaClient();
+  const prisma = ouvrirLaBase();
   try {
     for (const ecran of ECRANS) {
       console.log(`\nPremier visiteur, ${ecran.nom}`);

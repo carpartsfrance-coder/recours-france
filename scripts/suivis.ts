@@ -7,11 +7,11 @@
  * La seconde sert à qui vous écrit au lieu d'ouvrir le lien de ses courriels.
  * Rien ne part d'ici : c'est la tâche de nuit qui envoie.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { effacerSuivisDe, etatSuivis } from "../src/lib/suivis";
 import { autoriserEcriture, nombre, options } from "./collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function main() {
   const [ordre, adresse, ...trop] = options().libres;
