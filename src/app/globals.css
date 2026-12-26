@@ -221,8 +221,10 @@ button {
   align-items: start;
 }
 .rf-deux-colonnes--etroite {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(270px, 320px);
   gap: 32px;
+  align-items: start;
 }
 .rf-grille {
   display: grid;
