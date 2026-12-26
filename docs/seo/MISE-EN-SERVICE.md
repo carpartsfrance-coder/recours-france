@@ -63,8 +63,12 @@ arrivé en une seconde, dans la boîte de réception.
 Trois messages du formulaire de contact se sont perdus avant cela, le 17 et le 23 décembre. L'adresse de ces personnes se lit encore
 dans le journal de Render (cherchez `mail-outbox`), pendant trente jours.
 
-Les messages du formulaire et les réponses aux courriels arrivent dans `contact@recours-france.fr`, que vous lisez. Pour en changer un
-jour : `MAIL_REPLY_TO`, sur Render.
+**La boîte `contact@recours-france.fr` n'existe sans doute pas** : vous ne la voyez pas dans Hostinger. Or le site lui écrit les messages
+du formulaire, et les visiteurs lui répondent. Deux gestes :
+
+1. Le correctif `dfdb6ee`, à publier sur accord : les messages du formulaire arrivent à l'adresse posée dans `CONTACT_EMAIL`, sur
+   Render, et le visiteur ne la voit pas. Si l'envoi échoue, la personne l'apprend et garde son texte.
+2. Créer la boîte chez Hostinger : sans elle, les réponses aux courriels du site se perdent.
 
 **Les neuf liens créés avant le correctif** ouvraient encore un dossier pour qui les aurait vus. Le correctif `5de91d4`, sur `main` depuis
 le 26 décembre, les refuse sans rien écrire en base : la personne lit que son lien a été remplacé, et en demande un nouveau par courriel.

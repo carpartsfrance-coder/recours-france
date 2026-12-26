@@ -39,7 +39,7 @@ const sansGuillemets = (reglage: string | undefined): string | undefined => regl
  * réglages du propriétaire peuvent porter un nom, ou plusieurs adresses.
  */
 function destinataireSur(donne: string): string {
-  const duService = [process.env.ALERTE_EMAIL, process.env.MAIL_REPLY_TO].includes(donne);
+  const duService = [process.env.ALERTE_EMAIL, process.env.MAIL_REPLY_TO, process.env.CONTACT_EMAIL].includes(donne);
   const adresse = duService ? sansGuillemets(donne) : courrielValide(donne) ? donne : undefined;
   // L'adresse n'est pas citée : ce message finit dans le journal.
   if (!adresse) throw new Error("adresse électronique mal formée, rien n'a été envoyé");

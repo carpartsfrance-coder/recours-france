@@ -136,6 +136,12 @@ test("le formulaire de contact ne dit « envoyé » que si le message est parti"
   const saisie = () => { const f = new FormData(); for (const [k, v] of Object.entries({ sujet: "Autre demande", email: "camille@exemple.invalid", message: "Un message assez long pour être accepté.", reference: "" })) f.set(k, v); return f; };
   assert.ok((await enConfiance(() => envoyerContact({}, saisie()))).succes);
   assert.deepEqual(smtp.recus.map((r) => r.destinataires[0]), ["reponses@exemple.invalid", "camille@exemple.invalid"]);
+  // CONTACT_EMAIL reçoit les messages à la place, et le visiteur ne la voit nulle part.
+  smtp.recus.length = 0;
+  process.env.CONTACT_EMAIL = "prive@boite.invalid";
+  try { assert.ok((await enConfiance(() => envoyerContact({}, saisie()))).succes); } finally { delete process.env.CONTACT_EMAIL; }
+  assert.deepEqual(smtp.recus.map((r) => r.destinataires[0]), ["prive@boite.invalid", "camille@exemple.invalid"]);
+  assert.ok(!JSON.stringify(smtp.recus[1]).includes("prive@"));
   // En production, une messagerie sans réglage ou un serveur qui refuse : la personne l'apprend.
   const avant = process.env.NODE_ENV, muets = [mock.method(console, "info", () => undefined), mock.method(console, "error", () => undefined)];
   Object.assign(process.env, { NODE_ENV: "production" });

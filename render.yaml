@@ -106,6 +106,9 @@ services:
       # ici : sans elles, une chaîne planifiée qui tombe n'alerte personne.
       - key: MAIL_REPLY_TO
         sync: false
+      # Où arrivent les messages du formulaire. Jamais montrée au visiteur.
+      - key: CONTACT_EMAIL
+        sync: false
       - key: ALERTE_EMAIL
         sync: false
       # Le bandeau « démonstration — données fictives » doit disparaître.

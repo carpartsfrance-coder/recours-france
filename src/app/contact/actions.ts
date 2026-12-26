@@ -40,8 +40,9 @@ export async function envoyerContact(_precedent: EtatAction, donnees: FormData):
 
   // Le message lui-même, vers la boîte du service. S'il ne part pas, la personne
   // doit le savoir : le site a longtemps répondu « envoyé » sans rien envoyer.
+  // CONTACT_EMAIL n'est jamais montrée au visiteur, à la différence de MAIL_REPLY_TO.
   const parti = await envoyer({
-    destinataire: process.env.MAIL_REPLY_TO || "contact@recours-france.fr",
+    destinataire: process.env.CONTACT_EMAIL || process.env.MAIL_REPLY_TO || "contact@recours-france.fr",
     sujet: `[Contact] ${d.sujet} — ${d.email}`,
     html,
     texte: versTexte(html),

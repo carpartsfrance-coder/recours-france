@@ -95,7 +95,7 @@ deux pages, ne remplit aucun formulaire et ne peut pas atteindre un réseau inte
 
 ## Les réglages
 
-Trente-neuf nouveaux, tous expliqués dans `.env.example`. **Laissés vides, ils sont prudents** : règle d'indexation inchangée,
+Quarante nouveaux, tous expliqués dans `.env.example`. **Laissés vides, ils sont prudents** : règle d'indexation inchangée,
 aucune source lue, robot à l'arrêt. Ceux à poser au départ sont dans [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), étape 6.
 
 ## Les tâches planifiées
