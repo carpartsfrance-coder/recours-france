@@ -12,7 +12,7 @@ import type { TypeDeQuestion } from "@/lib/faits/verifications";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
 import { LIBELLES_CANAL } from "@/lib/parcours/parcours";
 import { differences } from "@/lib/publication/differences";
-import { decisionEnClair, lignesDe } from "@/lib/publication/expliquer";
+import { decisionEnClair, lignesDe, preuvesDesRegles } from "@/lib/publication/expliquer";
 import { lireFiche } from "@/lib/publication/lire";
 import type { TypeSuivi } from "@/lib/publication/reconstruire";
 
@@ -70,7 +70,7 @@ async function Fiche({ type, cle, demande }: { type: TypeSuivi; cle: string; dem
   if (!lue && !societe && retraits.length === 0) return <p className="rf-encart rf-encart--alerte rf-mt-20">{entreprise ? <>Aucune société ne porte ce numéro ici. Vous pouvez l’importer depuis <Link href="/admin/entreprises">Fiches entreprises</Link>.</> : "Aucune fiche pour ce site. Il en faut une preuve : des conditions de vente lues, ou une société nommée."}</p>;
 
   const c = lue?.contenu ?? null;
-  const lignes = c ? lignesDe(c) : [];
+  const lignes = c ? lignesDe(c, await preuvesDesRegles(prisma, c)) : [];
   const changements = versions.length === 2 ? differences(versions[1].contenu, versions[0].contenu) : [];
   return (
     <div className="rf-pile rf-mt-20" style={{ gap: 14 }}>

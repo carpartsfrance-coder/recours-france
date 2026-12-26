@@ -326,7 +326,7 @@ const LesConditions = ({ x }: { x: ContenuBoutique["conditions"] }) => x && (
 function Conditions({ c, pratiques }: { c: ContenuBoutique; pratiques: Canal[] }) {
   return (
     <>
-      {c.regles.length ? <Regles regles={c.regles} /> : null}
+      {c.regles.length ? <Regles regles={c.regles} conditions={c.conditions?.url ?? null} /> : null}
       {pratiques.length ? <div className={c.regles.length ? "rff-mt" : undefined}><ListeContacts contacts={pratiques} /><ReleveLe contacts={pratiques} /></div> : null}
       <LesConditions x={c.conditions} />
     </>

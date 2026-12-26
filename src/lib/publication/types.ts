@@ -13,7 +13,7 @@ import type { Canal, ServiceConstate } from "../parcours/parcours";
 import type { Famille } from "../referentiels/familles";
 
 /** À changer quand la forme ci-dessous change : les versions plus anciennes se recomposent. */
-export const FORME = 2;
+export const FORME = 3;
 
 export type TypeFiche = "ENTREPRISE" | "BOUTIQUE";
 
@@ -125,7 +125,8 @@ export type Dossiers = {
   derniers: DossierPublic[];
 };
 
-export type RegleVente = { cle: string; libelle: string; valeur: string; url: string; versionDu: Jour | null };
+/** Une règle que le site écrit, avec la page où elle se lit : les conditions de vente, ou une page qui les complète. */
+export type RegleVente = { cle: string; libelle: string; valeur: string; url: string; versionDu: Jour | null; vuLe: Jour | null };
 
 export type SourceCitee = { nom: string; objet: string; url: string | null; vuLe: Jour | null };
 export type Question = { question: string; reponse: string };

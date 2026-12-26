@@ -41,7 +41,7 @@ export type CanalExtrait = {
   preuve: Preuve;
 };
 export type Regle = { valeur: string | number; unite: string | null; preuve: Preuve };
-export type Conditions = { destinataires: Audience; versionDu: Jour | null; url: string; empreinte: string; regles: Record<string, Regle> };
+export type Conditions = { type: DocumentLu["type"]; destinataires: Audience; versionDu: Jour | null; url: string; empreinte: string; regles: Record<string, Regle> };
 export type MediateurCite = { nom: string; url: string | null; adresse: string | null; destinataires: Audience; versionDu: Jour | null; preuve: Preuve };
 export type Extraction = {
   domaine: string;
@@ -453,7 +453,7 @@ export function extraire(v: Visite, aujourdhui: Jour): Extraction {
     if (["CGV", "MEDIATION", "MENTIONS_LEGALES", "AIDE", "CONTACT"].includes(d.type)) e.mediateurs.push(...mediateursDe(d, sections, v.domaine, destinataires, versionDu));
     if (["CGV", "LIVRAISON", "RETOURS", "GARANTIE", "RESILIATION"].includes(d.type)) {
       const regles = reglesDe(d, sections);
-      if (d.type === "CGV" || Object.keys(regles).length) e.conditions.push({ destinataires, versionDu, url: d.url, empreinte: d.empreinte, regles });
+      if (d.type === "CGV" || Object.keys(regles).length) e.conditions.push({ type: d.type, destinataires, versionDu, url: d.url, empreinte: d.empreinte, regles });
     }
     if (["CGV", "AIDE", "LIVRAISON"].includes(d.type) && destinataires !== "PROFESSIONNELS") {
       for (const s of servicesDe(d, sections, versionDu, v.domaine)) if (!e.services.some((x) => x.service === s.service)) e.services.push(s);

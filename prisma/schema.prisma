@@ -1595,11 +1595,13 @@ model VersionCgv {
   domaine       String
   siren         String?
   destinataires Destinataires
+  /// CGV, ou la page qui les complète : livraison, retours, garantie, résiliation.
+  type          TypeDocument  @default(CGV)
   versionDu     DateTime?     @db.Date
   documentId    String?
   url           String
   empreinte     String
-  /// { cle, valeur, portee, preuve } : chaque règle avec son extrait.
+  /// { "retractation.delai": { valeur, unite, preuve: { texte, repere, url } } } : chaque règle avec son extrait.
   regles        Json
   extracteur    String
   etat          EtatFait      @default(CONNU)

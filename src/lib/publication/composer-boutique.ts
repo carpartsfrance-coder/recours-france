@@ -10,11 +10,12 @@ import type { RelationActeur } from "@prisma/client";
 import { aCommune } from "../accords";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
 import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
+import { VALIDITE_MEDIATEUR_JOURS } from "../contacts";
 import { masqueDuContact } from "../faits/retraits";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
-import { canauxMontrables, champMasque, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
+import { canauxMontrables, champMasque, conditionsDe, echeancesDossiers, echeancesServices, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
 import { couper, SOURCES_PISTES } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
 import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, preuveBodacc, procedurePublique, relaisDe } from "./evenements";
@@ -39,8 +40,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie 
   const exploitant = d.b.entreprise && d.b.entreprise.siren === vendeur?.siren ? d.b.entreprise : null;
 
   const placeDeMarche = d.faits.some((f) => f.champ === "place-de-marche" && f.valeur === true);
-  const conditionsVente = d.conditions.filter((c) => c.destinataires !== "PROFESSIONNELS" && c.controle !== "REFUSE" && c.etat === "CONNU");
-  const cgv = conditionsVente[0] ?? null;
+  const { cgv, documents, echeances } = conditionsDe(d.conditions, maintenant);
   const conditions = cgv && !masque("conditions") ? { url: cgv.url, versionDu: versJour(cgv.versionDu), verifieLe: versJour(cgv.verifieLe) } : null;
   const familleSociete: Famille | null = exploitant ? familleActeur({ naf: exploitant.naf, nomenclature: exploitant.nafNomenclature, naf25: exploitant.naf25, categorieJuridique: exploitant.categorieJuridique }) : societeActuelle ? familleActeur({ categorieJuridique: societeActuelle.categorieJuridique }) : null;
   // Une commune, un lycée ou une association ont aussi un site. Sans
@@ -53,10 +53,10 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie 
   const famille: Famille = placeDeMarche ? "place-de-marche" : metier ?? (commerce ? "vente-en-ligne" : familleSociete!);
 
   const contacts = canauxMontrables(d.canaux, maintenant).filter((c) => !masque(masqueDuContact(c.type)));
-  const services = servicesDe(d.faits);
+  const services = servicesDe(d.faits, maintenant);
   const repli = exploitant ? mediateurPublie(exploitant) : null;
   const { mediateur, contradiction } = mediateurDes(d.designations, maintenant, repli ? { ...repli, adresse: null, urlSource: exploitant!.urlCgv, versionDu: null, verifieLe: null } : null);
-  const regles = cgv && !masque("conditions") ? reglesDe(cgv.regles, cgv.url, versJour(cgv.versionDu)) : [];
+  const regles = masque("conditions") ? [] : reglesDe(documents);
   const { rappels, rappelsAutres } = rappelsPublics(d.rappels);
   const procedures = vendeur?.siren ? d.procedures.filter((p) => p.siren === vendeur.siren).map((p) => procedurePublique(p, new Map(), aujourdhui)) : [];
   const dossiers = resumerDossiers(d.dossiers, aujourdhui);
@@ -80,7 +80,7 @@ export function composerBoutique(d: DonneesBoutique, maintenant: Date, enrichie 
     contenu, origine: d.origine, empreinte: empreinteDe(contenu), retiree: d.restrictions.fiche,
     revoirLe: prochaine([
       ...contacts.map((c) => c.echeanceLe), ...procedures.flatMap(echeancesProcedure), ...echeancesDossiers(d.dossiers), ...echeancesEvenement(precedents.map((p) => p.au)), ...echeancesRappels(rappels),
-      mediateur?.verifieLe ? ajouterJours(mediateur.verifieLe, 200) : null,
+      mediateur?.verifieLe ? ajouterJours(mediateur.verifieLe, VALIDITE_MEDIATEUR_JOURS) : null, ...echeances, ...echeancesServices(d.faits),
     ], aujourdhui),
   };
 }
@@ -138,8 +138,6 @@ function evenement(nom: string, vendeur: ExploitantBoutique | null, precedents: 
   return null;
 }
 
-const FRAIS: Record<string, string> = { "retour.frais": "Frais de retour", "retractation.delai": "Rétractation" };
-
 function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
   const faits: FaitCourt[] = [];
   const v = c.vendeur;
@@ -150,8 +148,12 @@ function reponseImmediate(c: ContenuBoutique): FaitCourt[] {
   if (!c.commerce) return faits;
   const partenaire = c.services.find((s) => s.facturePar === "partenaire");
   if (partenaire) faits.push({ cle: "partenaire", texte: `Le ${partenaire.service} est facturé par un partenaire, pas par la boutique.`, preuve: { source: `Conditions de ${c.domaine}`, texte: partenaire.preuve, url: partenaire.url, le: partenaire.versionDu, vuLe: null } });
-  const regle = c.regles.find((r) => FRAIS[r.cle]);
-  if (regle) faits.push({ cle: "regle", texte: `${FRAIS[regle.cle]} : ${regle.valeur}${/[.!?]$/.test(regle.valeur) ? "" : "."}`, preuve: { source: `Conditions de ${c.domaine}`, texte: regle.libelle, url: regle.url, le: regle.versionDu, vuLe: null } });
+  const [delai, frais] = ["retractation.delai", "retour.frais"].map((cle) => c.regles.find((r) => r.cle === cle));
+  const regle = delai ?? frais;
+  if (regle && !c.relais) {
+    const texte = !delai ? `D’après le site, les frais de retour sont ${frais!.valeur}.` : `Pour changer d’avis, le site annonce ${delai.valeur}${frais ? ` ; les frais de retour sont ${frais.valeur}` : ""}.`;
+    faits.push({ cle: "regle", texte, preuve: { source: `Conditions de ${c.domaine}`, texte: regle.libelle, url: regle.url, le: regle.versionDu, vuLe: regle.vuLe } });
+  }
   if (c.dossiers.total) faits.push({ cle: "dossiers", texte: `${c.dossiers.total} dossier${c.dossiers.total > 1 ? "s" : ""} public${c.dossiers.total > 1 ? "s" : ""} sur Recours France.`, preuve: null });
   return faits.slice(0, 3);
 }
@@ -169,7 +171,7 @@ function questionsResolues(c: ContenuBoutique): Question[] {
 }
 
 function sourcesCitees(c: ContenuBoutique, sireneLe: Jour | null, rappelsLe: Jour | null): SourceCitee[] {
-  const vues = [...c.contacts.map((x) => x.verifieLe), c.conditions?.verifieLe ?? null, c.vendeur?.source === "SITE" ? c.vendeur.vuAu : null].filter((x): x is Jour => Boolean(x)).sort();
+  const vues = [...c.contacts.map((x) => x.verifieLe), c.conditions?.verifieLe ?? null, ...c.regles.map((r) => r.vuLe), c.vendeur?.source === "SITE" ? c.vendeur.vuAu : null].filter((x): x is Jour => Boolean(x)).sort();
   const sources: SourceCitee[] = [];
   if (vues.length) sources.push({ nom: `Site ${c.domaine}`, objet: "vendeur, contacts, conditions", url: c.adresse, vuLe: vues.at(-1)! });
   if (c.vendeur && c.vendeur.source !== "SITE") sources.push({ nom: c.vendeur.preuve?.source ?? "Rapprochement", objet: "société exploitante", url: null, vuLe: c.vendeur.vuAu });

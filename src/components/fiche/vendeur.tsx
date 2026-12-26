@@ -140,14 +140,17 @@ export function Rappels({ liste, autres = 0, aujourdhui }: { liste: RappelPublic
   );
 }
 
-/** Ce que le site écrit dans ses conditions, sans jugement sur leur légalité. */
-export function Regles({ regles }: { regles: RegleVente[] }) {
+/** Ce que le site écrit, sans jugement sur sa légalité. Une règle lue ailleurs que dans les conditions citées plus bas donne sa page. */
+export function Regles({ regles, conditions }: { regles: RegleVente[]; conditions: string | null }) {
   return (
     <dl className="rff-regles">
       {regles.map((r) => (
         <div key={r.cle}>
           <dt className="rff-k">{typo(r.libelle)}</dt>
-          <dd>{typo(r.valeur)}</dd>
+          <dd>
+            {typo(r.valeur.charAt(0).toUpperCase() + r.valeur.slice(1))}
+            {r.url === conditions ? null : <span className="rff-source"><LienSortant href={r.url}>{typo("lu sur cette page du site")}</LienSortant></span>}
+          </dd>
         </div>
       ))}
     </dl>

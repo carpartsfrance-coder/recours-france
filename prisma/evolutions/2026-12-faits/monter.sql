@@ -467,6 +467,7 @@ CREATE TABLE "VersionCgv" (
     "domaine" TEXT NOT NULL,
     "siren" TEXT,
     "destinataires" "Destinataires" NOT NULL,
+    "type" "TypeDocument" NOT NULL DEFAULT 'CGV',
     "versionDu" DATE,
     "documentId" TEXT,
     "url" TEXT NOT NULL,

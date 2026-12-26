@@ -14,11 +14,10 @@ import { toucherPlusieurs, type Tx } from "../collecte/fusion";
 import { jugerDesignations, reconnaitre } from "../mediateurs";
 import { EXTRACTEUR, type Extraction, type Identite, type Role } from "./extraire";
 import { PISTES, rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
+import { VALIDITE } from "./validite";
 import type { Visite } from "./visite";
 
 const JOUR = 86_400_000;
-/** Au-delà, l'information n'est plus proposée tant qu'elle n'a pas été revue. */
-export const VALIDITE = { contact: 120, conditions: 180, mediateur: 180 };
 /** Reprise après échec, en jours. */
 const REPRISES = [1, 3, 7, 14, 30];
 
@@ -88,7 +87,7 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
   // ── Conditions ─────────────────────────────────────────────────────────────
   for (const c of e.conditions) {
     const cle = { domaine: v.domaine, destinataires: c.destinataires, empreinte: c.empreinte };
-    const donnees = { url: c.url, documentId: pages.ids.get(c.url) ?? null, siren: exploitant, versionDu: c.versionDu ? versDate(c.versionDu) : null, regles: c.regles as unknown as Prisma.InputJsonValue, extracteur: EXTRACTEUR, verifieLe: maintenant, remplaceLe: null, lotId };
+    const donnees = { url: c.url, type: c.type, documentId: pages.ids.get(c.url) ?? null, siren: exploitant, versionDu: c.versionDu ? versDate(c.versionDu) : null, regles: c.regles as unknown as Prisma.InputJsonValue, extracteur: EXTRACTEUR, verifieLe: maintenant, remplaceLe: null, lotId };
     await tx.versionCgv.upsert({ where: { domaine_destinataires_empreinte: cle }, create: { ...cle, ...donnees, collecteLe: maintenant }, update: donnees });
     await tx.versionCgv.updateMany({ where: { domaine: v.domaine, url: c.url, empreinte: { not: c.empreinte }, remplaceLe: null }, data: { remplaceLe: maintenant } });
   }

@@ -44,14 +44,19 @@ test("sans donnée nouvelle, une fiche ne change que le jour annoncé", async ()
     for (let tour = 0; tour < 25; tour++) {
       const avant = composee(d, le);
       const fin = avant.revoirLe ?? ajouterJours(le.toISOString().slice(0, 10), 900);
-      const veille = new Date(versDate(ajouterJours(fin, -1))!.getTime() + 8 * 3_600_000);
+      const veille = new Date(versDate(ajouterJours(fin, -1)).getTime() + 8 * 3_600_000);
       if (veille > le) {
         const apres = composee(d, veille);
         assert.equal(apres.empreinte, avant.empreinte, `${cle}, entre le ${le.toISOString().slice(0, 10)} et le ${veille.toISOString().slice(0, 10)} : ${differences(avant.contenu, apres.contenu).slice(0, 3).join(" ; ")}`);
       }
+      // Et le jour dit, la page faite dans la nuit vaut pour toute la journée :
+      // personne n'y reviendra à l'heure exacte où un contact périme.
+      const [nuit, soir] = [5, 23 * 60 + 55].map((minutes) => composee(d, new Date(versDate(fin).getTime() + minutes * 60_000)));
+      assert.equal(soir.empreinte, nuit.empreinte, `${cle}, au cours du ${fin} : ${differences(nuit.contenu, soir.contenu).slice(0, 3).join(" ; ")}`);
+      assert.equal(soir.revoirLe, nuit.revoirLe, `${cle}, prochaine échéance vue le ${fin}`);
       if (!avant.revoirLe) break;
       echeances++;
-      le = new Date(versDate(fin)!.getTime() + 8 * 3_600_000);
+      le = new Date(versDate(fin).getTime() + 8 * 3_600_000);
       if (le.getTime() > MAINTENANT.getTime() + 4 * 365 * 86_400_000) break;
     }
   }

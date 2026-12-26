@@ -12,8 +12,9 @@ import { situer } from "../analyse/comparaison";
 import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type SyntheseFinances } from "../analyse/finances";
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
 import { reconstituer, type AnnonceJugement } from "../connecteurs/procedures";
+import { VALIDITE_MEDIATEUR_JOURS } from "../contacts";
 import { ajouterJours, annee, ecartJours, jourLong, versJour, type Jour } from "../dates";
-import { champMasque, canauxMontrables, corriger, echeancesDossiers, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
+import { champMasque, canauxMontrables, corriger, echeancesDossiers, echeancesServices, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
 import { masqueDuContact } from "../faits/retraits";
 import { adressePostale, communeEnTitre, formatSiren, libelleEffectif } from "../format";
 import { mediateurPublie } from "../mediation";
@@ -92,7 +93,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date, enric
   // ── Sites ──────────────────────────────────────────────────────────────────
   const sites = composerSites(d, relationsSites);
   const contacts = active ? canauxMontrables(d.canaux, maintenant).filter((c) => !masque(masqueDuContact(c.type))) : [];
-  const services = servicesDe(d.faitsDesSites.filter((f) => sites.some((s) => s.domaine === f.sujetCle && s.prouve && !s.au)));
+  const services = servicesDe(d.faitsDesSites.filter((f) => sites.some((s) => s.domaine === f.sujetCle && s.prouve && !s.au)), maintenant);
   const offre = offreDe(d.faitsDesSites);
   const avecContact = new Set(contacts.map((c) => c.domaine));
   const contactsPortesParBoutique = avecContact.size === 1 && d.boutiques.has([...avecContact][0]);
@@ -166,7 +167,7 @@ export function composerEntreprise(d: DonneesEntreprise, maintenant: Date, enric
     contenu, origine: d.origine, empreinte: empreinteDe(contenu), retiree: d.restrictions.fiche,
     revoirLe: prochaine([
       ...contacts.map((c) => c.echeanceLe), ...qualifications.flatMap((q) => [ajouterJours(q.au, 1), ajouterJours(q.au, 366)]), ...procedures.flatMap(echeancesProcedure), ...echeancesDossiers(d.dossiers),
-      ...echeancesEvenement([...successions.map((s) => s.le), ...sites.map((s) => s.au)]), ...echeancesRappels(rappels), mediateur?.verifieLe ? ajouterJours(mediateur.verifieLe, 200) : null, ...d.sanctions.map((s) => (s.finLe ? ajouterJours(versJour(s.finLe)!, 1) : null)),
+      ...echeancesEvenement([...successions.map((s) => s.le), ...sites.map((s) => s.au)]), ...echeancesRappels(rappels), mediateur?.verifieLe ? ajouterJours(mediateur.verifieLe, VALIDITE_MEDIATEUR_JOURS) : null, ...echeancesServices(d.faitsDesSites), ...d.sanctions.map((s) => (s.finLe ? ajouterJours(versJour(s.finLe)!, 1) : null)),
       anciensNoms[0]?.jusquAu ? ajouterJours(anciensNoms[0].jusquAu, ANCIEN_NOM_UTILE_ANS * 365 + 1) : null,
       finances?.dernierChiffre ? ajouterJours(finances.dernierChiffre.cloture, FRAICHEUR_COMPTES_JOURS + 1) : null,
     ], aujourdhui),

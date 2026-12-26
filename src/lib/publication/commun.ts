@@ -2,13 +2,14 @@
  * Ce que les fiches entreprise et boutique calculent de la même façon.
  */
 import { createHash } from "node:crypto";
-import type { CanalContact, Fait, RappelProduit } from "@prisma/client";
-import { mediateurRetenu, montrable, versCanal, type Designation, type MediateurProuve } from "../contacts";
+import type { CanalContact, Fait, RappelProduit, VersionCgv } from "@prisma/client";
+import { encoreValable, mediateurRetenu, montrable, versCanal, type Designation, type MediateurProuve } from "../contacts";
 import { ajouterJours, ecartJours, versJour, type Jour } from "../dates";
 import type { Client, Restrictions } from "../faits/retraits";
 import type { TypeDeQuestion } from "../faits/verifications";
 import { avecJustificatif } from "../format";
 import type { Canal, ServiceConstate } from "../parcours/parcours";
+import { VALIDITE } from "../robot/validite";
 import type { DossierBrut, EnControle, SocieteCitee } from "./charger";
 import type { Dossiers, DossierPublic, RappelPublic, RegleVente, Societe, Taux } from "./types";
 
@@ -66,14 +67,16 @@ export const nommer = (s: Societe, defaut: string): string => s.nom ?? (s.siren 
 
 export const canauxMontrables = (canaux: CanalContact[], maintenant: Date): Canal[] => canaux.filter((c) => montrable(c, maintenant)).map(versCanal);
 
-export function servicesDe(faits: Fait[]): ServiceConstate[] {
-  return faits.filter((f) => f.champ.startsWith("service.")).map((f) => {
+/** Qui facture quoi, d'après le site. Une consigne qu'on n'a pas pu relire depuis trop longtemps se tait. */
+export function servicesDe(faits: Fait[], maintenant: Date): ServiceConstate[] {
+  return faits.filter((f) => f.champ.startsWith("service.") && encoreValable(f.prochaineVerificationLe, maintenant)).map((f) => {
     const v = (f.valeur ?? {}) as { facturePar?: "vendeur" | "partenaire" | null; versionDu?: string | null };
     return { service: f.champ.slice(8), facturePar: v.facturePar ?? null, preuve: f.preuve ?? "", url: f.urlSource ?? "", versionDu: v.versionDu ?? null, domaine: f.sujetCle };
   }).sort((a, b) => a.service.localeCompare(b.service) || a.domaine.localeCompare(b.domaine));
 }
 export const offreDe = (faits: Fait[]): string | null => { const o = faits.find((f) => f.champ === "offre")?.valeur; return typeof o === "string" ? o : null; };
 
+/** Dans l'ordre où la page les montre. */
 const LIBELLES_REGLE: Record<string, string> = {
   "retractation.delai": "Délai de rétractation annoncé",
   "retour.frais": "Frais de retour",
@@ -83,9 +86,64 @@ const LIBELLES_REGLE: Record<string, string> = {
   "resiliation.preavis": "Préavis de résiliation",
   "reclamation.delai": "Délai de réponse annoncé",
 };
-export function reglesDe(regles: unknown, url: string, versionDu: Jour | null): RegleVente[] {
-  if (!Array.isArray(regles)) return [];
-  return (regles as { cle: string; valeur: unknown }[]).flatMap((r) => (LIBELLES_REGLE[r.cle] && r.valeur ? [{ cle: r.cle, libelle: LIBELLES_REGLE[r.cle], valeur: String(r.valeur), url, versionDu }] : []));
+
+export const echeancesServices = (faits: Fait[]): (Jour | null)[] => faits.filter((f) => f.champ.startsWith("service.")).map((f) => versJour(f.prochaineVerificationLe));
+
+const finDesConditions = (c: Pick<VersionCgv, "verifieLe">): Date => new Date(c.verifieLe.getTime() + VALIDITE.conditions * 86_400_000);
+
+export type ConditionsRetenues = {
+  /** Celles que la fiche cite. */
+  cgv: VersionCgv | null;
+  /** Où lire les règles, dans l'ordre : ces conditions, puis les pages qui les complètent. */
+  documents: VersionCgv[];
+  /** Les jours où ce choix change sans nouvelle visite : un document périme, une version annoncée entre en vigueur. */
+  echeances: (Jour | null)[];
+};
+
+/**
+ * Les documents où lire les règles d'un achat, du plus engageant au moins sûr.
+ *
+ * Un site en publie souvent plusieurs : un sommaire, un PDF pour les
+ * particuliers, un autre pour les professionnels, une page « Livraison ». Ce qui
+ * lie le vendeur, ce sont ses conditions de vente, celles des particuliers, dans
+ * leur dernière version en vigueur. Une version remplacée ne complète pas la
+ * nouvelle, une page « Livraison » oui. L'ordre ne dépend que des documents,
+ * jamais de celui où le robot les a lus.
+ */
+export function conditionsDe(lignes: VersionCgv[], maintenant: Date): ConditionsRetenues {
+  const rang = (c: VersionCgv): number[] => [
+    c.type === "CGV" ? 0 : 1,
+    c.versionDu && versJour(c.versionDu)! > versJour(maintenant)! ? 1 : 0,
+    c.destinataires === "PARTICULIERS" ? 0 : 1,
+    c.versionDu ? -c.versionDu.getTime() : 1,
+    Object.keys(c.regles ?? {}).length ? 0 : 1,
+  ];
+  const valides = lignes
+    .filter((c) => c.destinataires !== "PROFESSIONNELS" && c.controle !== "REFUSE" && c.etat === "CONNU" && encoreValable(finDesConditions(c), maintenant))
+    .map((c) => ({ c, r: rang(c) }))
+    .sort((a, b) => a.r.reduce((d, x, i) => d || x - b.r[i], 0) || a.c.url.localeCompare(b.c.url) || a.c.empreinte.localeCompare(b.c.empreinte))
+    .map(({ c }) => c);
+  const cgv = valides[0]?.type === "CGV" ? valides[0] : null;
+  return { cgv, documents: valides.filter((c) => c === cgv || c.type !== "CGV" || !c.versionDu), echeances: valides.flatMap((c) => [versJour(finDesConditions(c)), versJour(c.versionDu)]) };
+}
+
+/** « 30 jours », « 2 à 5 jours ouvrés », « à votre charge ». Une forme inconnue ne s'affiche pas. */
+function direRegle(cle: string, regle: unknown): string | null {
+  const { valeur, unite } = (typeof regle === "object" && regle !== null ? regle : {}) as { valeur?: unknown; unite?: unknown };
+  if (cle === "retour.frais") return valeur === "client" ? "à votre charge" : valeur === "vendeur" ? "pris en charge par le vendeur" : null;
+  if ((typeof valeur !== "number" && typeof valeur !== "string") || valeur === "" || typeof unite !== "string") return null;
+  return `${valeur} ${valeur === 1 && unite !== "mois" ? unite.replace(/s(?= |$)/g, "") : unite}`;
+}
+
+/** Chaque règle vient du premier document qui l'énonce, et garde son adresse. */
+export function reglesDe(documents: VersionCgv[]): RegleVente[] {
+  return Object.entries(LIBELLES_REGLE).flatMap(([cle, libelle]) => {
+    for (const d of documents) {
+      const valeur = direRegle(cle, (d.regles as Record<string, unknown> | null)?.[cle]);
+      if (valeur) return [{ cle, libelle, valeur, url: d.url, versionDu: versJour(d.versionDu), vuLe: versJour(d.verifieLe) }];
+    }
+    return [];
+  });
 }
 
 export function mediateurDes(designations: Designation[], maintenant: Date, repli: MediateurProuve | null): { mediateur: MediateurProuve | null; contradiction: boolean } {

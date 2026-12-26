@@ -48,7 +48,6 @@ export type DonneesEntreprise = {
   relations: RelationActeur[];
   canaux: CanalContact[];
   designations: Designation[];
-  conditions: VersionCgv[];
   faitsDesSites: Fait[];
   /** Ce que disent les registres officiels : déclarations au RNE, anciens noms Sirene. */
   faitsDuRegistre: Fait[];
@@ -223,10 +222,9 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];
   if (quittes.length) relations.push(...(await client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: quittes }, versType: "ENTREPRISE", versCle: { notIn: cles }, au: null, etat: "CONFIRMEE" } })));
   const cites = [...relations.flatMap((r) => [r.deType === "ENTREPRISE" ? r.deCle : "", r.versType === "ENTREPRISE" ? r.versCle : ""]), ...homonymes.map((h) => h.siren), ...corrections.flatMap((x) => (x.champ === "numero_double" ? [String(x.valeur)] : []))];
-  const [canaux, designations, conditions, faitsDesSites, boutiques, citees, groupes, sirets, enControle, limitesDesSites] = await Promise.all([
+  const [canaux, designations, faitsDesSites, boutiques, citees, groupes, sirets, enControle, limitesDesSites] = await Promise.all([
     client.canalContact.findMany({ where: { OR: [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])], remplaceLe: null }, orderBy: [{ domaine: "asc" }, { service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
     designationsDe(client as Parameters<typeof designationsDe>[0], [{ siren: { in: cles } }, ...(domaines.length ? [{ domaine: { in: domaines } }] : [])]),
-    domaines.length ? client.versionCgv.findMany({ where: { domaine: { in: domaines }, remplaceLe: null }, orderBy: [{ versionDu: "desc" }, { verifieLe: "desc" }] }) : [],
     domaines.length ? client.fait.findMany({ where: { sujetType: "DOMAINE", sujetCle: { in: domaines }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }) : [],
     domaines.length ? client.boutique.findMany({ where: { domaine: { in: domaines } }, select: { domaine: true, slug: true } }) : [],
     societesCitees(client, cites),
@@ -282,7 +280,6 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
       relations: relationsPar.get(e.siren) ?? [],
       canaux: contacts.filter((c) => (c.siren === e.siren && !quitte.has(`${e.siren}|${c.domaine}`)) || (c.siren === null && tenus.has(c.domaine))),
       designations: designations.filter((d) => (d.siren === e.siren && !quitte.has(`${e.siren}|${d.domaine}`)) || (d.siren === "" && tenus.has(d.domaine))),
-      conditions: conditions.filter((c) => tenus.has(c.domaine)),
       faitsDesSites: faitsDesSites.filter((f) => tenus.has(f.sujetCle)),
       corrections: correctionsPar.get(e.siren) ?? [],
       faitsDuRegistre: registrePar.get(e.siren) ?? [],
@@ -319,7 +316,7 @@ export async function chargerBoutiques(client: Client, domaines: string[]): Prom
     client.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: { in: cles }, versType: "ENTREPRISE" } }),
     client.canalContact.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ service: "asc" }, { type: "asc" }, { valeur: "asc" }] }),
     designationsDe(client as Parameters<typeof designationsDe>[0], [{ domaine: { in: cles } }]),
-    client.versionCgv.findMany({ where: { domaine: { in: cles }, remplaceLe: null }, orderBy: [{ versionDu: "desc" }, { verifieLe: "desc" }] }),
+    client.versionCgv.findMany({ where: { domaine: { in: cles }, remplaceLe: null } }),
     client.fait.findMany({ where: { sujetType: { in: ["DOMAINE", "BOUTIQUE"] }, sujetCle: { in: cles }, remplaceLe: null, etat: "CONNU", controle: { notIn: ["REFUSE", "EXPIRE"] } } }),
     client.signalement.findMany({ where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, select: { ...CHAMPS_DOSSIER, boutiqueId: true }, orderBy: { creeLe: "desc" } }),
     client.signalement.groupBy({ by: ["boutiqueId"], where: { boutiqueId: { in: lignes.map((l) => l.id) }, moderation: "PUBLIE" }, _count: { _all: true } }),

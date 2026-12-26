@@ -13,9 +13,16 @@ import type { Canal } from "./parcours/parcours";
 
 type Client = Pick<PrismaClient, "canalContact" | "retraitDiffusion">;
 
+/**
+ * Une information vaut jusqu'à la veille de son échéance, en jours entiers. À
+ * l'heure près, la page refaite dans la nuit garderait un contact périmé à midi,
+ * et l'échéance passée, plus personne n'y reviendrait.
+ */
+export const encoreValable = (fin: Date | null, maintenant: Date): boolean => fin === null || versJour(fin)! > versJour(maintenant)!;
+
 /** Adressé aux particuliers, vu récemment, ni remplacé, ni refusé. */
 export function montrable(c: Pick<CanalContact, "etat" | "controle" | "remplaceLe" | "echeanceLe" | "destinataires">, maintenant: Date): boolean {
-  return c.etat === "CONNU" && c.controle !== "REFUSE" && c.controle !== "EN_ATTENTE" && c.controle !== "EXPIRE" && !c.remplaceLe && c.destinataires !== "PROFESSIONNELS" && (c.echeanceLe === null || c.echeanceLe > maintenant);
+  return c.etat === "CONNU" && c.controle !== "REFUSE" && c.controle !== "EN_ATTENTE" && c.controle !== "EXPIRE" && !c.remplaceLe && c.destinataires !== "PROFESSIONNELS" && encoreValable(c.echeanceLe, maintenant);
 }
 
 export function versCanal(c: CanalContact): Canal {
@@ -45,7 +52,7 @@ export const contactGeneral = (canaux: Canal[], type: string): Canal | null =>
 export type MediateurProuve = { nom: string; siteWeb: string | null; adresse: string | null; delaiInstruction: string | null; urlSource: string | null; versionDu: string | null; verifieLe: string | null };
 
 /** Une désignation non revue depuis six mois ne se présente plus comme actuelle. */
-const VALIDITE_MEDIATEUR = 200 * 86_400_000;
+export const VALIDITE_MEDIATEUR_JOURS = 200;
 
 export type Designation = DesignationMediateur & { mediateur: Mediateur | null };
 
@@ -58,7 +65,7 @@ export type Designation = DesignationMediateur & { mediateur: Mediateur | null }
 export function mediateurRetenu(designations: Designation[], maintenant: Date): { mediateur: MediateurProuve | null; contradiction: boolean } {
   const vivantes = designations.filter((d) => !d.remplaceLe && d.etat !== "REFUSEE" && d.destinataires !== "PROFESSIONNELS");
   if (vivantes.some((d) => d.etat === "CONTRADICTOIRE")) return { mediateur: null, contradiction: true };
-  const sures = vivantes.filter((d) => d.etat === "CONFIRMEE" && d.mediateur && !d.mediateur.retireLe && maintenant.getTime() - (d.verifieLe ?? d.collecteLe).getTime() < VALIDITE_MEDIATEUR);
+  const sures = vivantes.filter((d) => d.etat === "CONFIRMEE" && d.mediateur && !d.mediateur.retireLe && encoreValable(new Date((d.verifieLe ?? d.collecteLe).getTime() + VALIDITE_MEDIATEUR_JOURS * 86_400_000), maintenant));
   if (new Set(sures.map((d) => d.mediateurId)).size !== 1) return { mediateur: null, contradiction: sures.length > 1 };
   const d = sures.sort((a, b) => (b.versionDu?.getTime() ?? 0) - (a.versionDu?.getTime() ?? 0))[0];
   return {

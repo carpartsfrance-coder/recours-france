@@ -12,7 +12,15 @@ export type LigneExpliquee = { bloc: string; valeur: string; source: string; pre
 
 const ligne = (bloc: string, valeur: string, p: Preuve | null): LigneExpliquee => ({ bloc, valeur, source: p?.source ?? "—", preuve: p?.texte ?? null, url: p?.url ?? null, le: p?.le ? jourLong(p.le) : null });
 
-export function lignesDe(c: ContenuEntreprise | ContenuBoutique): LigneExpliquee[] {
+/** La phrase exacte d'où vient chaque règle. La fiche ne garde que la valeur ; l'extrait reste avec la version des conditions. */
+export async function preuvesDesRegles(client: Client, c: ContenuEntreprise | ContenuBoutique | null): Promise<Map<string, string>> {
+  if (c?.type !== "BOUTIQUE" || c.regles.length === 0) return new Map();
+  const versions = await client.versionCgv.findMany({ where: { domaine: c.domaine, remplaceLe: null, url: { in: [...new Set(c.regles.map((r) => r.url))] } }, select: { url: true, regles: true } });
+  const extraits = (v: (typeof versions)[number]) => Object.entries((v.regles ?? {}) as Record<string, { preuve?: { texte?: string; repere?: string } }>);
+  return new Map(versions.flatMap((v) => extraits(v).flatMap(([cle, r]) => (r.preuve?.texte ? [[`${cle}|${v.url}`, `${r.preuve.repere ?? "page"} : ${r.preuve.texte}`] as const] : []))));
+}
+
+export function lignesDe(c: ContenuEntreprise | ContenuBoutique, preuves: Map<string, string> = new Map()): LigneExpliquee[] {
   const l: LigneExpliquee[] = [];
   for (const r of c.reponse) l.push(ligne("Réponse immédiate", r.texte, r.preuve));
   if (c.evenement) l.push(ligne("Événement important", `${c.evenement.titre} — ${c.evenement.consequence}`, c.evenement.preuve));
@@ -22,7 +30,7 @@ export function lignesDe(c: ContenuEntreprise | ContenuBoutique): LigneExpliquee
   for (const x of c.contacts) l.push({ bloc: "Contact", valeur: `${LIBELLES_CANAL[x.type] ?? x.type} : ${x.valeur}`, source: x.domaine, preuve: x.preuve, url: x.urlSource, le: jourLong(x.verifieLe) });
   if (c.mediateur) l.push({ bloc: "Médiateur", valeur: c.mediateur.nom, source: "Désignation relevée", preuve: null, url: c.mediateur.urlSource, le: c.mediateur.verifieLe ? jourLong(c.mediateur.verifieLe) : null });
   if (c.type === "BOUTIQUE") {
-    for (const r of c.regles) l.push({ bloc: "Conditions de vente", valeur: `${r.libelle} : ${r.valeur}`, source: c.domaine, preuve: null, url: r.url, le: r.versionDu ? jourLong(r.versionDu) : null });
+    for (const r of c.regles) l.push({ bloc: "Conditions de vente", valeur: `${r.libelle} : ${r.valeur}`, source: c.domaine, preuve: preuves.get(`${r.cle}|${r.url}`) ?? null, url: r.url, le: r.versionDu ? jourLong(r.versionDu) : null });
     for (const v of [c.vendeur, ...c.choix, ...c.precedents]) if (v) l.push(ligne(v === c.vendeur ? "Vendeur" : c.choix.includes(v) ? "Vendeur possible" : "Ancien exploitant", `${v.nom ?? "société non affichée"} (${v.siren})`, v.preuve));
   } else {
     for (const e of c.finances?.exercices ?? []) l.push({ bloc: "Finances", valeur: nomExercice(e), source: e.sourceMontants ?? "Dépôt au registre", preuve: e.depotReference ?? null, url: e.depotUrl ?? null, le: null });
@@ -52,6 +60,6 @@ export async function expliquer(client: Client, cle: string, maintenant?: Date):
   const f = /^\d{9}$/.test(siren) ? await lireFiche(client, "ENTREPRISE", siren, maintenant) : await lireFiche(client, "BOUTIQUE", cle.toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, ""), maintenant);
   if (!f) return `${cle} : aucune fiche publique (inconnue, ou retirée).`;
   const c = f.contenu;
-  const lignes = lignesDe(c).map((l) => `- ${l.bloc} : ${l.valeur}\n    ${[l.source, l.preuve && `« ${l.preuve.slice(0, 160)} »`, l.url, l.le].filter(Boolean).join(" · ")}`);
+  const lignes = lignesDe(c, await preuvesDesRegles(client, c)).map((l) => `- ${l.bloc} : ${l.valeur}\n    ${[l.source, l.preuve && `« ${l.preuve.slice(0, 160)} »`, l.url, l.le].filter(Boolean).join(" · ")}`);
   return [`${c.nom} — ${c.chemin}`, `Titre : ${c.titre}`, `Description : ${c.description}`, `Lue ${f.origine === "version" ? "telle que publiée" : "à la volée : elle n’est pas enregistrée"}`, "", ...decisionEnClair(f.decision), "", ...lignes].join("\n");
 }

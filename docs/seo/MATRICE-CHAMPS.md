@@ -168,13 +168,14 @@ Aucune mesure de couverture dans cette version : elle n’a de sens que sur la v
 | Adresse de retour | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Suivi de commande | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Résiliation | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
-| Conditions de vente et leur version | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
+| Conditions de vente et leur version | à mesurer | affiché | boutique, partie « Retours, délais et conditions ». Celles des particuliers d’abord, dans leur dernière version |
 | Délai de rétractation | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Frais de retour | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Délai de livraison | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Délai de remboursement | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Garantie commerciale | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Préavis de résiliation | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
+| Délai de réponse à une réclamation | à mesurer | affiché | boutique, partie « Retours, délais et conditions » |
 | Service facturé par un partenaire | à mesurer | affiché | partie « Que faire en cas de problème », qui a facturé |
 | Place de marché | à mesurer | affiché | boutique, « demandez le vendeur écrit sur la facture » |
 | Moyens de paiement | — | écarté | ni lus ni montrés. Ils ne disent pas à qui réclamer ; le motif « prélèvement » suit la loi, pas le site |
