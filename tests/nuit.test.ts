@@ -124,6 +124,16 @@ test("les tâches arrêtées tiennent en un courriel par semaine ; une tâche ja
   }
 });
 
+test("la table des sociétés est nettoyée avant d’être comptée", async () => {
+  const passe = async () => (await base.prisma.$queryRaw<{ le: Date | null }[]>`SELECT last_vacuum AS le FROM pg_stat_user_tables WHERE relname = 'Entreprise'`)[0].le;
+  const avant = await passe();
+  const dites: string[] = [];
+  await nuit(base.prisma, { dossier, seulement: ["compteurs"], dire: (t) => dites.push(t) });
+  const apres = await passe();
+  assert.ok(apres && (!avant || apres > avant));
+  assert.ok(!dites.some((t) => t.includes("nettoyage")), dites.join("\n"));
+});
+
 test("une seule exécution à la fois, et seulement les étapes demandées", async () => {
   await base.prisma.verrouTache.create({ data: { nom: "nuit", jeton: "autre", expireLe: new Date(Date.now() + 60_000) } });
   assert.equal((await nuit(base.prisma, { dossier })).occupee, true);

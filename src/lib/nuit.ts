@@ -135,6 +135,10 @@ export const ETAPES: Etape[] = [
   {
     nom: "compteurs", quoi: "Refaire l’annuaire et les sélections",
     async faire(c) {
+      // Compter les sociétés ne lit que l'index si la table est tenue propre. Sinon la
+      // base retourne au disque pour chacune : un quart d'heure, relevé sur la vraie base,
+      // que le nettoyage automatique n'avait jamais touchée. Il ne bloque ni lecture ni écriture.
+      await c.client.$executeRawUnsafe(`VACUUM (SKIP_LOCKED) "Entreprise"`).catch(() => c.dire("    nettoyage de la table des sociétés impossible : le décompte sera lent"));
       const a = await recalculerAnnuaire(c.client, { maintenant: c.maintenant });
       const s = await recalculerSelections(c.client);
       c.dire(`    ${nf(a.pages)} listes, ${nf(a.proposees)} proposées à Google ; ${Object.keys(s).length} sélections`);
