@@ -68,7 +68,8 @@ du formulaire, et les visiteurs lui répondent.
 
 - **Fait :** depuis le 26 décembre (`dfdb6ee`), les messages du formulaire arrivent à l'adresse posée dans `CONTACT_EMAIL`, sur Render. Le
   site ne la montre pas au visiteur. Si l'envoi échoue, la personne l'apprend et garde son texte.
-- **À faire :** créer la boîte chez Hostinger. Sans elle, les réponses aux courriels du site se perdent. Videz ensuite `CONTACT_EMAIL`.
+- **À faire :** créer la boîte chez Hostinger. Sans elle, les réponses aux courriels du site se perdent. Mettez ensuite cette adresse dans
+  `CONTACT_EMAIL`.
 
 **Les neuf liens créés avant le correctif** ouvraient encore un dossier pour qui les aurait vus. Le correctif `5de91d4`, sur `main` depuis
 le 26 décembre, les refuse sans rien écrire en base : la personne lit que son lien a été remplacé, et en demande un nouveau par courriel.
@@ -114,7 +115,21 @@ gardez-les de côté (environ 3,6 Go). Les importer peut attendre l'étape 3.
 ## 3. Préparer la base, l'ancien site en ligne
 
 L'ancien site continue de tourner : il ne voit pas les nouvelles tables. Vérifiez d'abord dans Render qu'une sauvegarde
-récente existe.
+récente existe (la base « Recours france », onglet « Recovery »).
+
+**Le plus simple : la tâche de nuit s'en charge, dans Render.** `render-nuit.yaml` la décrit, sans toucher au site. Elle reprend les accès
+du site : personne ne recopie de mot de passe. Elle coûte environ 1 $ par mois. À son premier passage, elle pose les index et les tables
+(`scripts/preparer-base.sh`), puis prépare les fiches, l'annuaire et le plan de site. Ensuite, elle passe chaque nuit à 3 h 15 (heure
+universelle). Répétée le 26 décembre dans un dossier neuf, sur 120 000 sociétés à l'ancien format : 4,6 secondes, et un second passage sans
+rien à refaire. Sur la vraie base, comptez un quart d'heure.
+
+Pour la créer : Render, « New », « Blueprint », ce dépôt, la branche `claude/amazing-bohr-voiras`, le fichier `render-nuit.yaml`. Puis lancez la
+tâche `recours-compteurs` à la main une première fois (« Trigger Run »).
+
+**Entre cette étape et l'étape 6, ne redéployez pas l'ancien site**, et ne changez pas ses réglages dans Render. Sa commande de préparation
+ne connaît pas les nouvelles tables : elle s'arrête sans rien effacer, l'ancien site reste en ligne, mais le déploiement échoue.
+
+<details><summary>Les mêmes gestes à la main, depuis un ordinateur</summary>
 
 1. Les deux index de `Boutique`, sans rien bloquer :
 
@@ -137,6 +152,8 @@ récente existe.
    ```bash
    bash scripts/sur-production.sh npm run publication -- etat
    ```
+
+</details>
 
 **Ce que la répétition a donné** (26 décembre 2026, 120 053 sociétés et 5 045 boutiques) :
 
@@ -175,8 +192,8 @@ Pour savoir ce qui fait vraiment la différence, préparez l'essai **avant** de 
 
 Le site et la tâche de nuit doivent lire les mêmes réglages. `render.yaml` décrit pour cela un groupe commun,
 `recours-reglages`, relié à toutes les tâches. **Render ne suit pas ce fichier pour ce site** (relevé le 26 décembre) : créez ce groupe
-à la main (Environment Groups), puis les trois tâches telles que `render.yaml` les décrit (New, Cron Job), et reliez-le au site et
-aux tâches. Les secrets se saisissent dans Render, jamais dans le dépôt. Sur le site, posez aussi « Health Check Path » =
+à la main (Environment Groups), puis les tâches `recours-relances` et `recours-contestations` telles que `render.yaml` les décrit (New,
+Cron Job), et reliez-le au site et aux trois tâches ; `recours-compteurs` existe depuis l'étape 3. Les secrets se saisissent dans Render, jamais dans le dépôt. Sur le site, posez aussi « Health Check Path » =
 `/api/vivant` : la case est vide, et Render ne vérifie donc pas qu'une nouvelle version répond avant de lui donner les visiteurs.
 
 | Variable | Valeur au départ | À quoi elle sert |
@@ -221,8 +238,8 @@ Les pages ont toutes changé ce jour-là : elles le disent une fois, et une seul
 bash scripts/sur-production.sh npm run publication -- mettre-en-service
 ```
 
-La tâche `recours-compteurs`, créée à l'étape 6, est la tâche de nuit : commande `npm run nuit`, avec `COLLECTE_ECRITURE=oui`. Elle
-fait aussi les décomptes. Vérifiez le lendemain dans Render qu'elle a tourné.
+La tâche de nuit, `recours-compteurs`, existe depuis l'étape 3. Faites-la passer sur la branche `main`, et vérifiez le lendemain dans Render
+qu'elle a tourné.
 
 ## 8. Ouvrir les sources, une par une
 

@@ -165,6 +165,7 @@ services:
 # mémoire suffirait (383 Mo mesurés), mais le fichier des établissements pèse
 # 2,7 Go, et Render ne dit pas s'il y a la place. Les nouveautés du jour, elles,
 # passent sans peine.
+  # Créée à part, avant le remplacement de l'ancien site : render-nuit.yaml.
   - type: cron
     name: recours-compteurs
     runtime: node

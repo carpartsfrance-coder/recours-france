@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -77,4 +78,34 @@ test("aller, retour : le schéma concorde à chaque étape et aucune donnée d'o
   assert.equal(psql(base.nom, `SELECT denomination || ' ' || siren FROM "Entreprise" WHERE id = 'a'`), "ALPHA 055800001");
   assert.equal(psql(base.nom, `SELECT "chiffreAffaires" FROM "CompteAnnuel" WHERE id = 'k'`), "1234.50");
   assert.equal(psql(base.nom, `SELECT count(*) FROM archives.retraits_2026_12`), "6", "les retraits ne sont pas archivés");
+});
+
+test("la tâche de l'hébergeur prépare l'ancienne base une fois, jamais une autre", async () => {
+  const ancienne = await baseNeuve(AVANT);
+  const vide = await baseNeuve(AVANT);
+  const lancer = (url: string, accord = "oui") => {
+    const r = spawnSync("bash", [path.join(RACINE, "scripts/preparer-base.sh")], { encoding: "utf8", env: { ...process.env, DATABASE_URL: url, COLLECTE_ECRITURE: accord, ATTENTE: "1" } });
+    return { code: r.status, dit: r.stdout + r.stderr };
+  };
+  const prete = (nom: string) => psql(nom, `SELECT to_regclass('"FichePublique"') IS NOT NULL`);
+  try {
+    psql(vide.nom, `DROP SCHEMA public CASCADE; CREATE SCHEMA public`);
+    assert.equal(lancer(vide.url).code, 1, "une base qui n'est pas celle du site");
+    assert.equal(prete(vide.nom), "f");
+    assert.equal(lancer(ancienne.url, "").code, 1, "sans accord écrit");
+    assert.equal(prete(ancienne.nom), "f");
+    // La base de production coupe à douze secondes ; ici, bien plus tôt.
+    psql(ancienne.nom, `ALTER DATABASE "${ancienne.nom}" SET statement_timeout = '20ms'`);
+    const premiere = lancer(ancienne.url);
+    assert.equal(premiere.code, 0, premiere.dit);
+    assert.match(premiere.dit, /Base prête/);
+    psql(ancienne.nom, `ALTER DATABASE "${ancienne.nom}" RESET statement_timeout`);
+    assert.match(pousserSchema(ancienne.nom, APRES), /already in sync/);
+    const seconde = lancer(ancienne.url);
+    assert.equal(seconde.code, 0, seconde.dit);
+    assert.match(seconde.dit, /déjà prête/);
+  } finally {
+    await ancienne.fermer();
+    await vide.fermer();
+  }
 });

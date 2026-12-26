@@ -4,7 +4,7 @@ import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { after, before, beforeEach, test } from "node:test";
+import { after, before, beforeEach, mock, test } from "node:test";
 import type { Source } from "../src/lib/connecteurs";
 import { baseNeuve, type BaseEssai } from "./aide/base";
 import { annonce, siren } from "./aide/fichiers";
@@ -90,6 +90,38 @@ test("rien ne sort vers l’extérieur sans réglage ; une fonction éteinte n�
   delete process.env.COLLECTE_AUTO;
   delete process.env.ROBOT_ACTIF;
   assert.ok(allumees.includes("collecte") && allumees.includes("robot") && !allumees.includes("sync"), "l’import remplace la synchronisation fiche à fiche");
+});
+
+test("les tâches arrêtées tiennent en un courriel par semaine ; une tâche jamais installée n’en envoie aucun", async () => {
+  const envoyes: { subject: string; text: string }[] = [];
+  // Chargé comme le fait la messagerie du site : c'est ce module-là qu'il faut intercepter.
+  const { createTransport } = await import("nodemailer");
+  const m = mock.method(Object.getPrototypeOf(createTransport({})) as { sendMail: unknown }, "sendMail" as never, async (c: { subject: string; text: string }) => { envoyes.push(c); });
+  const reglages = { MAIL_ENABLED: "true", SMTP_HOST: "essai.invalid", SMTP_USER: "x", SMTP_PASSWORD: "x", ALERTE_EMAIL: "alerte@exemple.invalid" };
+  const avant = Object.fromEntries(Object.keys(reglages).map((k) => [k, process.env[k]]));
+  Object.assign(process.env, reglages);
+  // Sans fiche à publier, le plan de site échouerait à bon droit : ce n'est pas l'objet ici.
+  const passer = () => nuit(base.prisma, { dossier, sans: ["plan"] });
+  try {
+    await passer();
+    assert.equal(envoyes.length, 0, "première nuit : rien n’est arrêté, tout commence");
+    const vieux = new Date(Date.now() - 100 * 86_400_000);
+    await base.prisma.executionTache.createMany({ data: [
+      { nom: "sync", debutLe: vieux, finLe: vieux, statut: "SUCCES" }, { nom: "relances", debutLe: vieux, finLe: vieux, statut: "SUCCES" }, { nom: "contestations", debutLe: vieux, finLe: vieux, statut: "ECHEC" },
+    ] });
+    await passer();
+    assert.equal(envoyes.length, 1);
+    for (const mot of ["Synchronisation", "Rappels", "n'a jamais abouti"]) assert.ok(envoyes[0].text.includes(mot), mot);
+    assert.ok(!envoyes[0].text.includes("Purge"), "jamais lancée : pas installée");
+    await passer();
+    assert.equal(envoyes.length, 1, "déjà dit");
+    await base.prisma.$executeRaw`UPDATE "ExecutionTache" SET "debutLe" = now() - interval '8 days' WHERE nom LIKE 'alerte:%'`;
+    await passer();
+    assert.equal(envoyes.length, 2, "un rappel la semaine suivante");
+  } finally {
+    m.mock.restore();
+    for (const [k, v] of Object.entries(avant)) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+  }
 });
 
 test("une seule exécution à la fois, et seulement les étapes demandées", async () => {
