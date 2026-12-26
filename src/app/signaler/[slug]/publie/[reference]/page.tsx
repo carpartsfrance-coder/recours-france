@@ -31,6 +31,11 @@ export const metadata: Metadata = {
  * et c'est cela qu'il faut lui confirmer avant de lui proposer autre chose.
  * Annoncer d'emblée « voici vos démarches » reviendrait à lui donner du travail
  * au moment où elle attend une confirmation.
+ *
+ * La référence est publique : elle figure sur la fiche, et l'entreprise la cite
+ * pour contester. Cette page ne montre donc que ce que la fiche montre déjà. Le
+ * lien de suivi, lui, ouvre le récit et les pièces : il part par courriel, à
+ * l'adresse donnée lors du dépôt, et ne s'affiche jamais ici.
  */
 export default async function Publie({
   params,
@@ -45,11 +50,10 @@ export default async function Publie({
   const signalement = await prisma.signalement.findUnique({
     where: { reference },
     include: {
-      jetons: { orderBy: { creeLe: "desc" }, take: 1 },
       entreprise: { select: { slug: true, denomination: true } },
     },
   });
-  if (!signalement) notFound();
+  if (signalement?.moderation !== "PUBLIE") notFound();
 
   const attendu = signalement.entreprise?.slug ?? CIBLE_LIBRE;
   if (slug !== attendu) notFound();
@@ -68,7 +72,6 @@ export default async function Publie({
     : 0;
 
   const nom = cible.nom;
-  const jeton = signalement.jetons[0]?.jeton ?? null;
   const mediateur = null;
 
   const titre = titreSignalement(nom, {
@@ -154,11 +157,9 @@ export default async function Publie({
                 Voir mon signalement
               </Link>
             ) : null}
-            {jeton ? (
-              <Link href={`/mon-espace/dossier/${jeton}`} className="rfx-btn rfx-btn--secondaire">
-                Suivre mon dossier
-              </Link>
-            ) : null}
+            <Link href="/mon-espace" className="rfx-btn rfx-btn--secondaire">
+              Recevoir mon lien de suivi
+            </Link>
           </div>
 
           {/* ── Le plan, ensuite ─────────────────────────────────────────── */}
@@ -176,13 +177,11 @@ export default async function Publie({
                       Un courrier rédigé à partir de votre situation vous attend. C’est la trace écrite
                       qui conditionne la suite : sans elle, le médiateur ne peut pas être saisi.
                     </p>
-                    {jeton ? (
-                      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
-                        <Link href={`/mon-espace/dossier/${jeton}/courrier`} className="rfx-btn">
-                          Voir mon courrier
-                        </Link>
-                      </div>
-                    ) : null}
+                    <div style={{ display: "flex", gap: 12, flexWrap: "wrap", marginTop: 16 }}>
+                      <Link href="/mon-espace" className="rfx-btn">
+                        Ouvrir mon dossier
+                      </Link>
+                    </div>
                   </div>
                 </div>
 
