@@ -13,10 +13,11 @@ before(async () => {
   base = await baseNeuve(AVANT);
   // Un catalogue d'avant les travaux, avec de quoi vérifier que rien ne bouge.
   psql(base.nom, `
-    INSERT INTO "Entreprise" (id, slug, siren, denomination, "adresseSiege", "majLe") VALUES
-      ('a', 'alpha-055800001', '055800001', 'ALPHA', '1 rue A', now()),
-      ('b', 'beta-000000002', '000000002', 'BETA', '2 rue B', now()),
-      ('c', 'gamma-000000003', '000000003', 'GAMMA', '3 rue C', now());
+    INSERT INTO "Entreprise" (id, slug, siren, denomination, "adresseSiege", enseigne, "emailReclamation", "telephoneReclamation", "majLe") VALUES
+      ('a', 'alpha-055800001', '055800001', 'ALPHA', '1 rue A', 'ALPHA SHOP', 'client@alpha.invalid', '0100000001', now()),
+      ('b', 'beta-000000002', '000000002', 'BETA', '2 rue B', NULL, NULL, NULL, now()),
+      ('c', 'gamma-000000003', '000000003', 'GAMMA', '3 rue C', 'CHEZ GAMMA', 'patron@gamma.invalid', '0100000003', now());
+    INSERT INTO "Signalement" (id, reference, "entrepriseId", categorie, "sousCategorie", "dateFaits", email, "majLe") VALUES ('s', 'RF-1', 'b', 'LIVRAISON', 'Retard', '2026-08-01', 'personne@dossier.invalid', now());
     INSERT INTO "CompteAnnuel" (id, "entrepriseId", exercice, confidentiel, "chiffreAffaires") VALUES ('k', 'a', 2024, false, 1234.50);
     INSERT INTO "Boutique" (id, domaine, nom, slug, "entrepriseId", "majLe") VALUES ('o', 'alpha.example', 'Alpha', 'alpha-example', 'a', now());`);
 });
@@ -45,18 +46,35 @@ test("aller, retour : le schéma concorde à chaque étape et aucune donnée d'o
   assert.match(pousserSchema(base.nom, APRES), /already in sync/, "monter.sql ne donne pas exactement le schéma actuel");
   assert.equal(compter(), depart);
 
-  // Trois retraits prononcés avec le nouveau site.
+  // Des retraits prononcés avec le nouveau site, dont un levé depuis.
   psql(base.nom, `
-    INSERT INTO "RetraitDiffusion" (id, "sujetType", "sujetCle", portee, origine, motif) VALUES
-      ('r1', 'ENTREPRISE', '000000002', 'FICHE', 'OPPOSITION', 'demande validée'),
-      ('r2', 'ENTREPRISE', '000000003', 'ADRESSE', 'SIRENE', 'diffusion partielle');`);
+    INSERT INTO "RetraitDiffusion" (id, "sujetType", "sujetCle", portee, champ, origine, motif, "leveLe") VALUES
+      ('r1', 'ENTREPRISE', '000000002', 'FICHE', '', 'MODERATION', 'demande validée', NULL),
+      ('r2', 'ENTREPRISE', '000000003', 'ADRESSE', '', 'SIRENE', 'diffusion partielle', NULL),
+      ('r3', 'ENTREPRISE', '000000003', 'CHAMP', 'email', 'OPPOSITION', 'adresse personnelle', NULL),
+      ('r4', 'ENTREPRISE', '000000003', 'CHAMP', 'enseigne', 'RECTIFICATION', 'nom abandonné', NULL),
+      ('r5', 'ENTREPRISE', '055800001', 'FICHE', '', 'MODERATION', 'posé par erreur', now()),
+      ('r6', 'ENTREPRISE', '055800001', 'CHAMP', 'telephone', 'OPPOSITION', 'levé', now());`);
+  const champs = (id: string) => psql(base.nom, `SELECT concat_ws(' | ', coalesce("adresseSiege", '–'), coalesce(enseigne, '–'), coalesce("emailReclamation", '–'), coalesce("telephoneReclamation", '–')) FROM "Entreprise" WHERE id = '${id}'`);
+  const verifier = (quand: string) => {
+    assert.equal(psql(base.nom, `SELECT count(*) FROM "Entreprise" WHERE siren = '000000002'`), "0", `${quand} : une fiche retirée reparaît`);
+    assert.equal(psql(base.nom, `SELECT count(*) FROM "Signalement" WHERE reference = 'RF-1'`), "1", `${quand} : le dossier du consommateur a disparu`);
+    assert.equal(champs("c"), "– | – | – | 0100000003", `${quand} : un champ masqué reparaît, ou un autre a disparu`);
+    assert.equal(champs("a"), "1 rue A | ALPHA SHOP | client@alpha.invalid | 0100000001", `${quand} : un retrait levé s’applique encore`);
+  };
+
+  // Remettre l'ancien site sans toucher au schéma : les retraits d'abord, deux fois sans dommage.
+  psqlFichier(base.nom, path.join(DOSSIER, "retraits-ancien-site.sql"));
+  psqlFichier(base.nom, path.join(DOSSIER, "retraits-ancien-site.sql"));
+  verifier("ancien site, schéma gardé");
+  assert.match(pousserSchema(base.nom, APRES), /already in sync/);
+  assert.equal(psql(base.nom, `SELECT count(*) FROM "RetraitDiffusion"`), "6", "les décisions doivent tenir au retour du nouveau site");
 
   psqlFichier(base.nom, path.join(DOSSIER, "descendre.sql"));
   assert.match(pousserSchema(base.nom, AVANT), /already in sync/, "descendre.sql ne rend pas exactement le schéma d'avant");
 
-  assert.equal(psql(base.nom, `SELECT count(*) FROM "Entreprise" WHERE siren = '000000002'`), "0", "une fiche retirée reparaît");
-  assert.equal(psql(base.nom, `SELECT coalesce("adresseSiege", 'vide') FROM "Entreprise" WHERE siren = '000000003'`), "vide", "une adresse masquée reparaît");
+  verifier("retour complet");
   assert.equal(psql(base.nom, `SELECT denomination || ' ' || siren FROM "Entreprise" WHERE id = 'a'`), "ALPHA 055800001");
   assert.equal(psql(base.nom, `SELECT "chiffreAffaires" FROM "CompteAnnuel" WHERE id = 'k'`), "1234.50");
-  assert.equal(psql(base.nom, `SELECT count(*) FROM archives.retraits_2026_12`), "2", "les retraits ne sont pas archivés");
+  assert.equal(psql(base.nom, `SELECT count(*) FROM archives.retraits_2026_12`), "6", "les retraits ne sont pas archivés");
 });

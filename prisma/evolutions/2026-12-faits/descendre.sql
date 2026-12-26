@@ -6,12 +6,11 @@
 --
 -- Avant d'effacer quoi que ce soit, deux précautions :
 --
---  1. l'ancien site ne connaît pas la table des retraits. Une personne qui a
---     obtenu le retrait de sa fiche la verrait donc reparaître. Les retraits
---     sont appliqués ici à la manière de l'ancien code : la fiche est supprimée,
---     l'adresse masquée est vidée ;
+--  1. les retraits sont appliqués à la manière de l'ancien site, qui n'en connaît
+--     pas la table : voir retraits-ancien-site.sql, lancé d'abord ;
 --  2. les retraits et les corrections humaines sont archivés hors du schéma que
 --     Prisma gère, pour pouvoir être repris.
+\ir retraits-ancien-site.sql
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
@@ -21,16 +20,6 @@ DROP TABLE IF EXISTS archives.retraits_2026_12, archives.faits_valides_2026_12;
 -- En JSON, pour ne dépendre d'aucun type que ce retour arrière efface.
 CREATE TABLE archives.retraits_2026_12 AS SELECT to_jsonb(r) AS ligne, now() AS archive_le FROM "RetraitDiffusion" r;
 CREATE TABLE archives.faits_valides_2026_12 AS SELECT to_jsonb(f) AS ligne, now() AS archive_le FROM "Fait" f WHERE f."controle" = 'VALIDE';
-
-DELETE FROM "Boutique" b USING "RetraitDiffusion" r
-  WHERE r."leveLe" IS NULL AND r."portee" = 'FICHE' AND r."sujetType" IN ('BOUTIQUE', 'DOMAINE') AND r."sujetCle" = b."domaine";
-DELETE FROM "Entreprise" e USING "RetraitDiffusion" r
-  WHERE r."leveLe" IS NULL AND r."portee" = 'FICHE' AND r."sujetType" = 'ENTREPRISE' AND r."sujetCle" = e."siren";
-UPDATE "Entreprise" e SET "adresseSiege" = NULL, "latitude" = NULL, "longitude" = NULL FROM "RetraitDiffusion" r
-  WHERE r."leveLe" IS NULL AND r."portee" = 'ADRESSE' AND r."sujetType" = 'ENTREPRISE' AND r."sujetCle" = e."siren";
-UPDATE "Etablissement" t SET "adresse" = NULL FROM "RetraitDiffusion" r
-  WHERE r."leveLe" IS NULL AND r."portee" = 'ADRESSE'
-    AND ((r."sujetType" = 'ENTREPRISE' AND t."siret" LIKE r."sujetCle" || '%') OR (r."sujetType" = 'ETABLISSEMENT' AND t."siret" = r."sujetCle"));
 
 -- ▼ engendré, ne pas modifier à la main
 
