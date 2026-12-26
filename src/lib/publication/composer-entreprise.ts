@@ -12,6 +12,7 @@ import { situer } from "../analyse/comparaison";
 import { analyserComptes, etatExercice, euros, nomExercice, verifierDurees, type SyntheseFinances } from "../analyse/finances";
 import { LIBELLES_FAMILLE_BODACC, type Contenu as ContenuAnnonce } from "../connecteurs/bodacc";
 import { reconstituer, type AnnonceJugement } from "../connecteurs/procedures";
+import { RATTACHEMENTS_PROUVES, RATTACHEMENT_EN_DOUTE } from "../boutiques";
 import { VALIDITE_MEDIATEUR_JOURS } from "../contacts";
 import { ajouterJours, annee, ecartJours, jourLong, versJour, type Jour } from "../dates";
 import { champMasque, canauxMontrables, corriger, echeancesDossiers, echeancesServices, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
@@ -190,19 +191,19 @@ function composerSites(d: DonneesEntreprise, relations: RelationActeur[]): SiteL
   const preuve = (r: RelationActeur): Preuve => ({ source: sourceDuLien(r.source, `Mentions du site ${r.deCle}`), texte: r.preuve, url: r.urlSource, le: null, vuLe: versJour(r.verifieLe ?? r.collecteLe) });
   const rang = (r: RelationActeur) => Number(Boolean(r.au)) * 10 + Number(r.etat !== "CONFIRMEE") * 5 + ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"].indexOf(r.role);
   for (const r of [...relations].sort((a, b) => rang(a) - rang(b) || a.deCle.localeCompare(b.deCle))) {
-    if (parDomaine.has(r.deCle) || r.etat === "CONTRADICTOIRE") continue;
+    // Une société que le site a citée sans que rien le confirme, puis plus du tout, n'y a jamais rien tenu.
+    if (parDomaine.has(r.deCle) || r.etat === "CONTRADICTOIRE" || (r.au && r.etat !== "CONFIRMEE")) continue;
     const b = d.boutiques.get(r.deCle);
     parDomaine.set(r.deCle, { domaine: r.deCle, chemin: b ? `/boutiques/${b.slug}` : null, nom: maj(r.deCle), role: r.role, prouve: r.etat === "CONFIRMEE", du: versJour(r.du), au: versJour(r.au), preuve: preuve(r) });
   }
-  // Les rattachements d'origine : une piste, sauf quand une personne a tranché.
+  // Les rattachements d'origine : une piste, sauf quand une personne a tranché ou que le site l'a écrit.
   for (const b of d.e.boutiques) {
-    if (parDomaine.has(b.domaine)) continue;
-    const humaine = b.rattachementSource === "manuel" || b.rattachementSource === "facture" || b.rattachementSource === "mentions-legales" || b.rattachementSource === "bodacc";
-    parDomaine.set(b.domaine, { domaine: b.domaine, chemin: `/boutiques/${b.slug}`, nom: maj(b.domaine), role: "EXPLOITANT", prouve: humaine, du: null, au: null, preuve: { source: humaine ? "Vérifié par Recours France" : SOURCES_PISTES[b.rattachementSource ?? ""] ?? "Rapprochement à confirmer", texte: null, url: null, le: null, vuLe: versJour(b.rattachementLe) } });
+    if (parDomaine.has(b.domaine) || b.rattachementSource === RATTACHEMENT_EN_DOUTE) continue;
+    parDomaine.set(b.domaine, { domaine: b.domaine, chemin: `/boutiques/${b.slug}`, nom: maj(b.domaine), role: "EXPLOITANT", prouve: RATTACHEMENTS_PROUVES.has(b.rattachementSource ?? ""), du: null, au: null, preuve: { source: SOURCES_DU_LIEN[b.rattachementSource ?? ""] ?? "Rapprochement à confirmer", texte: null, url: null, le: null, vuLe: versJour(b.rattachementLe) } });
   }
   return [...parDomaine.values()].sort((a, b) => Number(Boolean(a.au)) - Number(Boolean(b.au)) || Number(b.prouve) - Number(a.prouve) || a.domaine.localeCompare(b.domaine)).slice(0, 20);
 }
-export const SOURCES_PISTES: Record<string, string> = { wikidata: "Wikidata, à confirmer", osm: "OpenStreetMap, à confirmer", import: "Rapprochement automatique, à confirmer", robot: "Rapprochement automatique, à confirmer" };
+export const SOURCES_DU_LIEN: Record<string, string> = { manuel: "Vérifié par Recours France", facture: "Vérifié par Recours France", "mentions-legales": "Mentions du site", bodacc: "BODACC", wikidata: "Wikidata, à confirmer", osm: "OpenStreetMap, à confirmer", import: "Rapprochement automatique, à confirmer", robot: "Rapprochement automatique, à confirmer" };
 
 /** Qui tient le site depuis : la relation en cours sur le même domaine. */
 function suivantDu(d: DonneesEntreprise, s: SiteLie) {

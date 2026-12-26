@@ -9,6 +9,7 @@ import { after, before, beforeEach, describe, test } from "node:test";
 import { servirFauxSites, type ServeurFaux } from "../scripts/essais/faux-sites";
 import { page, rcs, sirenExemple, sitePneus, siteSimple } from "../scripts/essais/sites-exemples";
 import { versJour } from "../src/lib/dates";
+import { lireFiche } from "../src/lib/publication/lire";
 import { SANS_CHANGEMENT } from "../src/lib/robot/enregistrer";
 import { alimenter, passer, prendre, sitePartage, traiterDomaine } from "../src/lib/robot/file";
 import { baseNeuve, type BaseEssai } from "./aide/base";
@@ -37,6 +38,7 @@ beforeEach(async () => {
   s.sites["pneus-exemple.fr"] = sitePneus(PNEUS)["pneus-exemple.fr"];
   s.sites["cdn.pneus-exemple.fr"] = sitePneus(PNEUS)["cdn.pneus-exemple.fr"];
 });
+const fiches = { boutique: async (domaine: string, jour: number) => (await lireFiche(p(), "BOUTIQUE", domaine, J(jour)))!.contenu, societe: async (siren: string, jour: number) => (await lireFiche(p(), "ENTREPRISE", siren, J(jour)))!.contenu };
 const touchees = async () => (await p().ficheTouchee.findMany({ orderBy: [{ type: "asc" }, { cle: "asc" }] })).map((t) => `${t.type}:${t.cle}`);
 
 describe("première visite", () => {
@@ -192,6 +194,59 @@ describe("changement d’exploitant", () => {
     assert.equal((await p().verification.findFirstOrThrow({ where: { type: "CHANGEMENT_EXPLOITANT" } })).etat, "EXPIREE");
     const anciennes = await p().relationActeur.findMany({ where: { deCle: "pneus-exemple.fr", versCle: A } });
     assert.ok(anciennes.length === 2 && anciennes.every((a) => versJour(a.au) === versJour(J(0))), "l’ancien exploitant garde sa période");
+  });
+
+  test("tant que rien ne tranche, ni l’ancienne société ni la nouvelle n’est donnée pour le vendeur", async () => {
+    const lien = async () => (await p().boutique.findUniqueOrThrow({ where: { domaine: "pneus-exemple.fr" } })).rattachementSource;
+    await passage("pneus-exemple.fr");
+    reprendre();
+    await passage("pneus-exemple.fr", 30);
+    assert.equal(await lien(), "en-doute");
+    const attente = await fiches.boutique("pneus-exemple.fr", 30);
+    assert.deepEqual([attente.vendeur, attente.choix, attente.precedents.map((x) => [x.siren, x.au]), attente.evenement], [null, [], [[A, "2026-11-02"]], null]);
+    assert.match(attente.enControle.join(" "), /déclare depuis peu une autre société/);
+    assert.ok(!JSON.stringify(attente).includes(B), "la nouvelle société n’est pas nommée tant qu’elle n’est pas confirmée");
+    const [a, b] = [await fiches.societe(A, 30), await fiches.societe(B, 30)];
+    assert.deepEqual([a.contacts, a.evenement?.titre, a.evenement?.texte], [[], "Un site ne cite plus cette société", "Les mentions de pneus-exemple.fr ne nomment plus ESSAI 0. Ce nom y figurait encore le 2 novembre 2026."]);
+    assert.deepEqual([b.contacts, b.mediateur, b.services, b.sites.map((x) => x.prouve)], [[], null, [], [false]], "les contacts du site ne sont pas encore les siens");
+
+    // Une erreur de mise en ligne : le site revient à la première société.
+    Object.assign(s.sites, sitePneus(PNEUS));
+    await passage("pneus-exemple.fr", 33);
+    assert.equal(await lien(), "mentions-legales");
+    const revenue = await fiches.boutique("pneus-exemple.fr", 33);
+    assert.deepEqual([revenue.vendeur?.siren, revenue.vendeur?.prouve, revenue.precedents, revenue.evenement, revenue.enControle], [A, true, [], null, []]);
+    assert.ok((await fiches.societe(A, 33)).contacts.length > 3);
+    assert.deepEqual((await fiches.societe(B, 33)).sites, [], "citée une fois par erreur, elle n’a jamais tenu ce site");
+  });
+
+  test("la société que seule la boutique connaissait garde sa période", async () => {
+    const a = await p().entreprise.findUniqueOrThrow({ where: { siren: A } });
+    await p().boutique.create({ data: { domaine: "pneus-exemple.fr", nom: "Pneus", slug: "pneus-exemple-fr", entrepriseId: a.id, rattachementSource: "mentions-legales", rattachementLe: J(-200) } });
+    reprendre();
+    await passage("pneus-exemple.fr");
+    const vue = versJour(J(-200));
+    assert.deepEqual((await fiches.boutique("pneus-exemple.fr", 0)).precedents.map((x) => [x.siren, x.au]), [[A, vue]]);
+    await passage("pneus-exemple.fr", 8);
+    const c = await fiches.boutique("pneus-exemple.fr", 8);
+    assert.deepEqual([c.vendeur?.siren, c.precedents.map((x) => [x.siren, x.au]), c.evenement?.cle], [B, [[A, vue]], "exploitant"]);
+    // La vente paraît ensuite au BODACC : la période finit à la date de l'acte.
+    await p().relationActeur.create({ data: { deType: "ENTREPRISE", deCle: C, role: "SUCCESSEUR", versType: "ENTREPRISE", versCle: B, etat: "CONFIRMEE", source: "BODACC", sourceRef: "A20261115-2", du: J(12), extracteur: "essai" } });
+    const n = sitePneus({ ...PNEUS, nom: "TROISIEME EXEMPLE", siren: C });
+    Object.assign(s.sites, { "pneus-exemple.fr": n["pneus-exemple.fr"], "cdn.pneus-exemple.fr": n["cdn.pneus-exemple.fr"] });
+    await passage("pneus-exemple.fr", 20);
+    const d = await fiches.boutique("pneus-exemple.fr", 20);
+    assert.deepEqual([d.vendeur?.siren, d.vendeur?.du, d.precedents.map((x) => [x.siren, x.au])], [C, versJour(J(12)), [[B, versJour(J(12))], [A, vue]]]);
+  });
+
+  test("les contacts d’un site seulement supposé ne sont pas donnés pour ceux de la société", async () => {
+    const b = await p().entreprise.findUniqueOrThrow({ where: { siren: B } });
+    await p().boutique.create({ data: { domaine: "maison.fr", nom: "Maison", slug: "maison-fr", entrepriseId: b.id, rattachementSource: "wikidata" } });
+    s.sites["maison.fr"] = siteSimple("maison.fr", "<p>Site édité par nos soins.</p>", "<p>Conditions applicables aux consommateurs.</p>")["maison.fr"];
+    await passage("maison.fr");
+    assert.ok((await fiches.boutique("maison.fr", 0)).contacts.length > 0, "la page du site, elle, les propose");
+    const c = await fiches.societe(B, 0);
+    assert.deepEqual([c.contacts, c.sites.map((x) => [x.domaine, x.prouve])], [[], [["maison.fr", false]]]);
   });
 
   test("une cession publiée confirme aussitôt, à sa date, sans déplacer les dossiers", async () => {

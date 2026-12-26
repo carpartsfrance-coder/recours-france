@@ -74,9 +74,16 @@ export function nomAffiche(domaine: string): string {
  */
 export const RATTACHEMENTS_PROUVES = new Set(["manuel", "facture", "mentions-legales", "bodacc"]);
 
+/**
+ * Le site cite désormais une autre société, et rien n'a encore tranché. La
+ * boutique garde le lien, pour qu'un changement confirmé puisse être daté, mais
+ * plus personne ne donne cette société pour le vendeur d'aujourd'hui.
+ */
+export const RATTACHEMENT_EN_DOUTE = "en-doute";
+
 /** La boutique d'une adresse du site, ou rien si elle n'existe pas ou a été retirée. */
-export async function boutiqueParSlug(slug: string): Promise<{ domaine: string; slug: string; rattachementSource: string | null; entreprise: { slug: string; siren: string } | null } | null> {
-  const b = await prisma.boutique.findUnique({ where: { slug }, select: { domaine: true, slug: true, rattachementSource: true, entreprise: { select: { slug: true, siren: true } } } });
+export async function boutiqueParSlug(slug: string): Promise<{ domaine: string; slug: string } | null> {
+  const b = await prisma.boutique.findUnique({ where: { slug }, select: { domaine: true, slug: true } });
   return b && !(await estRetiree(prisma, "BOUTIQUE", b.domaine)) ? b : null;
 }
 

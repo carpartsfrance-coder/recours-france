@@ -21,6 +21,8 @@ export type Rattachement = {
   /** Sociétés entre lesquelles seule la facture tranche. */
   choix: string[];
   relations: { siren: string; role: Role; etat: EtatLien; preuve: Identite["preuve"]; denomination: string | null }[];
+  /** Le site ne désigne plus, ou plus seulement, la société que l'on avait retenue. */
+  dementi: boolean;
   changement: { de: string; vers: string; confirme: boolean; du: string | null } | null;
 };
 
@@ -33,11 +35,11 @@ export type RattachementActuel = { siren: string; source: string | null };
  */
 export const PISTES = new Set(["wikidata", "osm", "import", "robot"]);
 /** Décidé par une personne : le robot propose, il ne défait pas. */
-const HUMAINES = new Set(["manuel", "facture"]);
+export const HUMAINES = new Set(["manuel", "facture"]);
 /** Deux lectures à une semaine d'écart : une erreur de mise en ligne ne dure pas. */
 export const DELAI_CONFIRMATION_JOURS = 7;
 
-const INTERLOCUTEURS: Role[] = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
+export const INTERLOCUTEURS: Role[] = ["VENDEUR", "EXPLOITANT", "FRANCHISE", "EDITEUR"];
 
 export function rattacher(
   identites: Identite[],
@@ -53,22 +55,23 @@ export function rattacher(
     siren: i.siren, role: i.role, preuve: i.preuve, denomination: i.denomination,
     etat: (!connues.has(i.siren) ? "A_CONTROLER" : !connues.get(i.siren)!.active && INTERLOCUTEURS.includes(i.role) ? "CONTRADICTOIRE" : "CONFIRMEE") as EtatLien,
   }));
-  const rendre = (r: Partial<Rattachement> & Pick<Rattachement, "etat" | "raison">): Rattachement => ({ exploitant: null, choix: [], relations, changement: null, ...r });
+  const rendre = (r: Partial<Rattachement> & Pick<Rattachement, "etat" | "raison">): Rattachement => ({ exploitant: null, choix: [], relations, dementi: false, changement: null, ...r });
 
   const role = INTERLOCUTEURS.find((x) => relations.some((r) => r.role === x));
   if (!role) return rendre({ etat: "NON_TROUVE", raison: "Aucun numéro d’entreprise relevé dans les mentions du site" });
   const sirens = [...new Set(relations.filter((r) => r.role === role).map((r) => r.siren))];
+  const dementi = actuel !== null && !(sirens.length === 1 && sirens[0] === actuel.siren);
   if (sirens.length > 1) {
     const actives = sirens.filter((s) => connues.get(s)?.active);
-    return rendre({ etat: "A_CONTROLER", raison: `${sirens.length} sociétés citées comme ${role === "FRANCHISE" ? "franchisées" : role.toLowerCase()}`, choix: actives.length > 1 ? actives : [] });
+    return rendre({ dementi, etat: "A_CONTROLER", raison: `${sirens.length} sociétés citées comme ${role === "FRANCHISE" ? "franchisées" : role.toLowerCase()}`, choix: actives.length > 1 ? actives : [] });
   }
   const siren = sirens[0];
   const societe = connues.get(siren);
-  if (!societe) return rendre({ etat: "A_CONTROLER", raison: `Le SIREN ${siren} cité par le site n’est pas dans le catalogue` });
-  if (!societe.active) return rendre({ etat: "CONTRADICTOIRE", raison: `Le site cite une société cessée (${siren})` });
+  if (!societe) return rendre({ dementi, etat: "A_CONTROLER", raison: `Le SIREN ${siren} cité par le site n’est pas dans le catalogue` });
+  if (!societe.active) return rendre({ dementi, etat: "CONTRADICTOIRE", raison: `Le site cite une société cessée (${siren})` });
   const declare = `SIREN déclaré par le site comme ${role.toLowerCase()}`;
   if (!actuel || actuel.siren === siren) return rendre({ exploitant: siren, etat: "CONFIRMEE", raison: declare });
-  if (PISTES.has(actuel.source ?? "import")) return rendre({ exploitant: siren, etat: "CONFIRMEE", raison: `${declare} ; l’ancien rattachement venait d’une base contributive` });
+  if (PISTES.has(actuel.source ?? "import")) return rendre({ dementi, exploitant: siren, etat: "CONFIRMEE", raison: `${declare} ; l’ancien rattachement venait d’une base contributive` });
 
   // Le site a changé de mains. Les anciens dossiers, eux, ne changent pas de
   // société : on date le passage, on ne transfère rien.
@@ -76,7 +79,7 @@ export function rattacher(
   const constant = (citeDepuis.get(siren) ?? 0) >= DELAI_CONFIRMATION_JOURS;
   const confirme = !HUMAINES.has(actuel.source ?? "") && (Boolean(reprise) || constant);
   return rendre({
-    exploitant: confirme ? siren : null,
+    dementi, exploitant: confirme ? siren : null,
     etat: confirme ? "CONFIRMEE" : "PROBABLE",
     raison: !confirme
       ? "Le site déclare désormais une autre société"

@@ -7,13 +7,13 @@
  * l'administration n'est jamais défait par le robot.
  */
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { nomDepuisDomaine } from "../boutiques";
+import { nomDepuisDomaine, RATTACHEMENTS_PROUVES, RATTACHEMENT_EN_DOUTE } from "../boutiques";
 import { versDate, versJour } from "../dates";
 import { HUMAIN, ouvrirVerification } from "../faits/verifications";
 import { toucherPlusieurs, type Tx } from "../collecte/fusion";
 import { jugerDesignations, reconnaitre } from "../mediateurs";
 import { EXTRACTEUR, type Extraction, type Identite, type Role } from "./extraire";
-import { PISTES, rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
+import { HUMAINES, INTERLOCUTEURS, PISTES, rattacher, type Rattachement, type RattachementActuel } from "./rattachement";
 import { VALIDITE } from "./validite";
 import type { Visite } from "./visite";
 
@@ -55,7 +55,10 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
   // ── Qui exploite ───────────────────────────────────────────────────────────
   const boutique = await tx.boutique.findUnique({ where: { domaine: v.domaine }, include: { entreprise: { select: { siren: true } } } });
   const { r, actuel } = await enregistrerRelations(tx, v.domaine, boutique, e.identites, pages, maintenant, lotId, bilan);
-  const exploitant = r ? r.exploitant : (actuel?.siren ?? null);
+  // Un site qui ne nomme personne laisse les choses en l'état : la société déjà
+  // établie garde ses contacts, une simple piste n'en gagne pas.
+  const etabli = actuel && RATTACHEMENTS_PROUVES.has(actuel.source ?? "") ? actuel.siren : null;
+  const exploitant = r ? r.exploitant : etabli;
 
   // ── Contacts ───────────────────────────────────────────────────────────────
   const connus = await tx.canalContact.findMany({ where: { domaine: v.domaine } });
@@ -119,11 +122,17 @@ async function ecrire(tx: Tx, v: Visite, e: Extraction | null, maintenant: Date,
   if (exploitant && r?.etat === "CONFIRMEE") {
     const societe = await tx.entreprise.findUnique({ where: { siren: exploitant }, select: { id: true } });
     const lien = { entrepriseId: societe?.id ?? null, rattachementSource: r.changement?.du ? "bodacc" : "mentions-legales", rattachementLe: maintenant };
-    // Même société, mais jusqu'ici sur la foi d'une base contributive : le site
-    // vient de le prouver, et un prochain changement devra être daté.
-    if (boutique && (boutique.entreprise?.siren !== exploitant || PISTES.has(boutique.rattachementSource ?? "import"))) await tx.boutique.update({ where: { id: boutique.id }, data: lien });
+    // Même société, mais jusqu'ici sur la foi d'une base contributive, ou mise en
+    // doute par une lecture précédente : le site vient de le prouver, et un
+    // prochain changement devra être daté.
+    const source = boutique?.rattachementSource ?? "import";
+    if (boutique && (boutique.entreprise?.siren !== exploitant || PISTES.has(source) || source === RATTACHEMENT_EN_DOUTE)) await tx.boutique.update({ where: { id: boutique.id }, data: lien });
     else if (!boutique && societe) await creerBoutique(tx, v.domaine, lien);
     await tx.domaineWeb.update({ where: { domaine: v.domaine }, data: { verifie: true } });
+  } else if (boutique && r?.dementi && lienDuSite(boutique)) {
+    // Le site cite quelqu'un d'autre, sans que rien l'ait encore confirmé : on ne
+    // donne plus l'ancienne société pour le vendeur, ni la nouvelle.
+    await tx.boutique.update({ where: { id: boutique.id }, data: { rattachementSource: RATTACHEMENT_EN_DOUTE } });
   }
   // Sans changement, la fiche garde sa date de modification : seules ses dates
   // de contrôle seront rafraîchies, quand la file aura le temps.
@@ -181,8 +190,12 @@ async function rangerDocuments(tx: Tx, v: Visite, e: Extraction, maintenant: Dat
   return { ids, relues: new Set([...v.documents.filter((d) => !d.inchange && d.lisible).map((d) => d.url), ...v.disparus]), inchangees: v.documents.filter((d) => d.inchange).map((d) => d.url) };
 }
 
+type LienBoutique = { rattachementSource: string | null; rattachementLe: Date | null; entreprise: { siren: string } | null };
+/** Établi par une lecture du site ou une cession publiée : une autre lecture peut le démentir. Une décision humaine, non. */
+const lienDuSite = (b: LienBoutique): boolean => b.entreprise !== null && RATTACHEMENTS_PROUVES.has(b.rattachementSource ?? "") && !HUMAINES.has(b.rattachementSource ?? "");
+
 async function enregistrerRelations(
-  tx: Tx, domaine: string, boutique: { rattachementSource: string | null; entreprise: { siren: string } | null } | null, extraites: Identite[], pages: Pages, maintenant: Date, lotId: string | null, bilan: BilanVisite,
+  tx: Tx, domaine: string, boutique: LienBoutique | null, extraites: Identite[], pages: Pages, maintenant: Date, lotId: string | null, bilan: BilanVisite,
 ): Promise<{ r: Rattachement | null; actuel: RattachementActuel | null }> {
   const connues = await tx.relationActeur.findMany({ where: { deType: "DOMAINE", deCle: domaine, source: "SITE" } });
   // Ce qu'une personne a tranché : une société refusée ne se propose plus, une
@@ -228,10 +241,22 @@ async function enregistrerRelations(
   }
   // Une société que le site ne cite plus : la relation a une fin, elle ne
   // disparaît pas. Celui qui a acheté l'an dernier en a encore besoin. La fin
-  // retenue est le dernier jour où on l'a vue, pas celui où l'on s'en aperçoit.
+  // retenue est le dernier jour où on l'a vue, pas celui où l'on s'en aperçoit,
+  // à moins qu'une vente publiée ne donne la date exacte.
+  const vendue = changement?.confirme && changement.du ? versDate(changement.du) : null;
   for (const a of enCours) {
     if (relevees.has(`${a.role}|${a.versCle}`) || a.extracteur === HUMAIN || !a.urlSource || !pages.relues.has(a.urlSource)) continue;
-    await tx.relationActeur.update({ where: { id: a.id }, data: { au: changement?.confirme && changement.du ? versDate(changement.du) : (a.verifieLe ?? a.collecteLe) } });
+    await tx.relationActeur.update({ where: { id: a.id }, data: { au: vendue ?? a.verifieLe ?? a.collecteLe } });
+  }
+  if (r.dementi && actuel) {
+    const sienne = connues.filter((x) => x.versCle === actuel.siren && (INTERLOCUTEURS as string[]).includes(x.role));
+    if (vendue) await tx.relationActeur.updateMany({ where: { id: { in: sienne.filter((x) => x.au && x.extracteur !== HUMAIN).map((x) => x.id) } }, data: { au: vendue } });
+    // Elle n'était connue que par la boutique : sans cette ligne, sa période
+    // serait perdue, et avec elle le bon interlocuteur des anciens achats.
+    if (sienne.length === 0 && boutique?.rattachementLe && lienDuSite(boutique)) {
+      const vue = boutique.rattachementLe;
+      await tx.relationActeur.create({ data: { deType: "DOMAINE", deCle: domaine, role: "EXPLOITANT", versType: "ENTREPRISE", versCle: actuel.siren, source: "SITE", sourceRef: domaine, etat: "CONFIRMEE", preuve: "Société citée par le site lors d’une lecture précédente", extracteur: EXTRACTEUR, collecteLe: vue, verifieLe: vue, au: vendue ?? vue, lotId } });
+    }
   }
   if ((changement && !changement.confirme) || r.etat === "A_CONTROLER" || r.etat === "CONTRADICTOIRE") {
     const ouverte = await ouvrirVerification(tx, {

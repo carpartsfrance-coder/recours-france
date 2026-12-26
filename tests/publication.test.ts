@@ -216,6 +216,21 @@ test("changement d’exploitant : deux périodes, l’interlocuteur dépend de l
   assert.deepEqual([publiee.evenement!.le, publiee.evenement!.preuve.source, publiee.evenement!.preuve.url], ["2026-09-01", "BODACC", "https://www.bodacc.fr/77"]);
 });
 
+test("un vendeur cité que rien ne confirme encore : ni lui, ni l’éditeur du site n’est désigné", () => {
+  const cite = "001000017";
+  const societes = new Map([[SIREN, societe(SIREN, { denomination: "ATELIER DU PORT" })], [cite, societe(cite, { denomination: "VENDEUR CITE" })]]);
+  const attend = (relations: ReturnType<typeof relation>[], rattachementSource = "mentions-legales") => B(magasin({ relations, societes }, { entreprise: entreprise().e as never, entrepriseId: "e1", rattachementSource }));
+  const pas = (c: ReturnType<typeof attend>) => [c.vendeur?.siren ?? null, c.choix.length, c.precedents.length, c.evenement];
+  assert.deepEqual(pas(attend([relation(DOMAINE, SIREN, { role: "EDITEUR" }), relation(DOMAINE, cite, { role: "VENDEUR", etat: "PROBABLE" })])), [null, 0, 0, null]);
+  // Le même numéro n'est jamais son propre successeur, quoi que dise le lien d'origine.
+  assert.deepEqual(pas(attend([relation(DOMAINE, SIREN, { au: j("2026-11-09") })], "manuel")), [SIREN, 0, 0, null]);
+  assert.deepEqual(pas(attend([relation(DOMAINE, SIREN, { au: j("2026-11-09") })], "en-doute")), [null, 0, 1, null]);
+  // Un hébergeur ou un numéro refusé ne remettent rien en cause.
+  assert.equal(attend([relation(DOMAINE, cite, { role: "HEBERGEUR" }), relation(DOMAINE, cite, { role: "VENDEUR", etat: "REFUSEE" })]).vendeur?.siren, SIREN);
+  // Une piste contredite par le site ne se montre plus, même comme une piste.
+  assert.equal(attend([relation(DOMAINE, cite, { role: "VENDEUR", etat: "A_CONTROLER" })], "wikidata").vendeur, null);
+});
+
 test("plusieurs vendeurs confirmés : un choix guidé, aucun gagnant désigné", () => {
   const b = magasin({ relations: [relation(DOMAINE, "001000017"), relation(DOMAINE, "001000025")], societes: new Map([["001000017", societe("001000017")], ["001000025", societe("001000025")]]) });
   assert.equal(B(b).vendeur, null);

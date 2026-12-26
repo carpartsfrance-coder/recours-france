@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
-import { RATTACHEMENTS_PROUVES, boutiqueParSlug, nomAffiche } from "@/lib/boutiques";
+import { boutiqueParSlug, nomAffiche } from "@/lib/boutiques";
+import { prisma } from "@/lib/db";
 import { chargerEntreprise } from "@/lib/fiche";
 import { ecrireBrouillon } from "@/lib/brouillon";
+import { lireFiche } from "@/lib/publication/lire";
 import { CIBLE_LIBRE } from "@/lib/tunnel";
 import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
 
@@ -24,6 +26,9 @@ import { DEPUIS_MOTIF } from "@/lib/tunnel-refonte";
  *   le plus utile : la personne connaît le site, pas la société. Une société
  *   rapprochée par une base contributive n'est pas mise en cause pour autant.
  *
+ * La fiche décide, pas la seule ligne de la boutique : un site peut avoir changé
+ * de vendeur, ou en citer plusieurs. Le formulaire vise celui que la page nomme.
+ *
  * Un passage plutôt qu'un lien direct, parce que le brouillon vit dans un
  * témoin de connexion : seul un gestionnaire de route peut l'écrire.
  */
@@ -40,13 +45,14 @@ export async function GET(
   const boutique = await boutiqueParSlug(slug);
   if (!boutique) redirect("/signaler");
 
-  const prouvee = boutique.entreprise && RATTACHEMENTS_PROUVES.has(boutique.rattachementSource ?? "");
-  if (boutique.entreprise && prouvee && (await chargerEntreprise(boutique.entreprise.slug))) {
+  const vendeur = (await lireFiche(prisma, "BOUTIQUE", boutique.domaine))?.contenu.vendeur;
+  const societe = vendeur?.prouve ? vendeur.chemin?.split("/").at(-1) : undefined;
+  if (societe && (await chargerEntreprise(societe))) {
     // `via` garde la trace du site d'où l'on vient. Sans lui, le tunnel
     // n'affiche que la raison sociale, et la déclaration se rattache à la
     // société seule : elle ne paraîtrait jamais sur la fiche de la boutique.
     const separateur = suffixe ? "&" : "?";
-    redirect(`/signaler/${boutique.entreprise.slug}${suffixe}${separateur}via=${encodeURIComponent(slug)}`);
+    redirect(`/signaler/${societe}${suffixe}${separateur}via=${encodeURIComponent(slug)}`);
   }
 
   // Le tunnel reprend le nom tel qu'il figure sur la fiche d'où l'on vient :

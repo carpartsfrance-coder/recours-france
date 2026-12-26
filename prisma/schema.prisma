@@ -948,7 +948,8 @@ model Boutique {
   entrepriseId       String?
   /// Comment le rattachement a été obtenu : « wikidata », « osm », « facture »,
   /// « mentions-legales », « manuel ». Jamais présenté comme une vérification
-  /// quand il provient d'une base contributive.
+  /// quand il provient d'une base contributive. « en-doute » : le site cite
+  /// désormais une autre société, et rien n'a encore tranché.
   rattachementSource String?
   rattachementLe     DateTime?
 

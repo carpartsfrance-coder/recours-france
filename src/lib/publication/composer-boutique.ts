@@ -9,14 +9,14 @@
 import type { RelationActeur } from "@prisma/client";
 import { aCommune } from "../accords";
 import { ajouterJours, jourLong, versJour, type Jour } from "../dates";
-import { RATTACHEMENTS_PROUVES, nomAffiche } from "../boutiques";
+import { RATTACHEMENTS_PROUVES, RATTACHEMENT_EN_DOUTE, nomAffiche } from "../boutiques";
 import { VALIDITE_MEDIATEUR_JOURS } from "../contacts";
 import { masqueDuContact } from "../faits/retraits";
 import { communeEnTitre, formatSiren } from "../format";
 import { mediateurPublie } from "../mediation";
 import { estCommerce, familleActeur, type Famille } from "../referentiels/familles";
 import { canauxMontrables, champMasque, conditionsDe, echeancesDossiers, echeancesServices, empreinteDe, masquesDe, mediateurDes, memeNom, messagesEnControle, nommer, offreDe, prochaine, rappelsPublics, reglesDe, resumerDossiers, servicesDe, societe, sourceDuLien } from "./commun";
-import { couper, SOURCES_PISTES } from "./composer-entreprise";
+import { couper, SOURCES_DU_LIEN } from "./composer-entreprise";
 import type { DonneesBoutique } from "./charger";
 import { echeancesEvenement, echeancesProcedure, echeancesRappels, evenementImportant, preuveBodacc, procedurePublique, relaisDe } from "./evenements";
 import { FORME, type ContenuBoutique, type EvenementImportant, type ExploitantBoutique, type FaitCourt, type FicheComposee, type Question, type SourceCitee } from "./types";
@@ -94,24 +94,29 @@ function exploitants(d: DonneesBoutique): Pick<ContenuBoutique, "vendeur" | "cho
   const unique = (l: RelationActeur[]) => l.filter((r, i) => l.findIndex((x) => x.versCle === r.versCle) === i);
   const parRole = (a: RelationActeur, b: RelationActeur) => ORDRE.indexOf(a.role) - ORDRE.indexOf(b.role) || a.versCle.localeCompare(b.versCle);
   const enCours = unique(utiles.filter((r) => !r.au).sort(parRole));
-  const passes = unique(utiles.filter((r) => r.au && !enCours.some((x) => x.versCle === r.versCle)).sort((a, b) => b.au!.getTime() - a.au!.getTime() || parRole(a, b)));
-  const precedents = passes.slice(0, 4).map(decrire);
+  const passes = unique(utiles.filter((r) => r.au && r.etat === "CONFIRMEE" && !enCours.some((x) => x.versCle === r.versCle)).sort((a, b) => b.au!.getTime() - a.au!.getTime() || parRole(a, b)));
+  // Personne ne succède à soi-même.
+  const rendre = (vendeur: ExploitantBoutique | null, choix: ExploitantBoutique[] = []) => ({ vendeur, choix, precedents: passes.filter((r) => r.versCle !== vendeur?.siren).slice(0, 4).map(decrire) });
 
   // Une décision humaine passe devant ce que le robot a lu.
   const retenue = d.b.entreprise ? { siren: d.b.entreprise.siren, source: d.b.rattachementSource ?? "import" } : null;
-  if (retenue && (retenue.source === "manuel" || retenue.source === "facture")) return { vendeur: depuisRattachement(d, retenue), choix: [], precedents };
+  if (retenue && (retenue.source === "manuel" || retenue.source === "facture")) return rendre(depuisRattachement(d, retenue));
   const confirmes = enCours.filter((r) => r.etat === "CONFIRMEE");
   const role = ORDRE.find((x) => confirmes.some((r) => r.role === x));
   const tete = confirmes.filter((r) => r.role === role);
-  if (tete.length === 1) return { vendeur: decrire(tete[0]), choix: [], precedents };
-  if (tete.length > 1) return { vendeur: null, choix: tete.slice(0, 12).map(decrire), precedents };
-  return { vendeur: retenue ? depuisRattachement(d, retenue) : null, choix: [], precedents };
+  // Le site nomme un vendeur que rien ne confirme encore : son éditeur n'est pas
+  // le vendeur pour autant, et l'ancien ne l'est plus. On ne désigne personne.
+  const attente = enCours.some((r) => r.etat !== "CONFIRMEE" && (role === undefined || ORDRE.indexOf(r.role) < ORDRE.indexOf(role)));
+  if (attente) return rendre(null);
+  if (tete.length === 1) return rendre(decrire(tete[0]));
+  if (tete.length > 1) return rendre(null, tete.slice(0, 12).map(decrire));
+  return rendre(retenue && retenue.source !== RATTACHEMENT_EN_DOUTE ? depuisRattachement(d, retenue) : null);
 }
 
 function depuisRattachement(d: DonneesBoutique, r: { siren: string; source: string }): ExploitantBoutique {
   const prouve = RATTACHEMENTS_PROUVES.has(r.source);
   const vuLe = versJour(d.b.rattachementLe);
-  return { ...societe(r.siren, d.societes), role: "EXPLOITANT", prouve, source: r.source, du: null, au: null, vuDu: vuLe, vuAu: vuLe, commune: communeDe(d, r.siren), preuve: { source: prouve ? "Vérifié par Recours France" : (SOURCES_PISTES[r.source] ?? "Rapprochement à confirmer"), texte: null, url: null, le: null, vuLe } };
+  return { ...societe(r.siren, d.societes), role: "EXPLOITANT", prouve, source: r.source, du: null, au: null, vuDu: vuLe, vuAu: vuLe, commune: communeDe(d, r.siren), preuve: { source: SOURCES_DU_LIEN[r.source] ?? "Rapprochement à confirmer", texte: null, url: null, le: null, vuLe } };
 }
 const communeDe = (d: DonneesBoutique, siren: string): string | null => { const s = d.societes.get(siren); return s && !s.retiree && s.commune ? communeEnTitre(s.commune) : null; };
 

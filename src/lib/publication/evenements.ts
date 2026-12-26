@@ -132,9 +132,12 @@ export function evenementImportant(d: PourEvenement): EvenementImportant | null 
   }
   const site = d.sites.filter((s) => recent(s.au)).sort((a, b) => b.au!.localeCompare(a.au!))[0];
   if (site) {
-    const suivant = site.suivant ? nommer(site.suivant, "une autre société") : "une autre société";
+    const suivant = site.suivant ? nommer(site.suivant, "une autre société") : null;
+    // Tant que rien ne confirme qui a pris la suite, on dit ce que l'on a vu, pas davantage.
     return {
-      cle: "exploitant", titre: "Un site a changé de vendeur", texte: `${site.domaine} est désormais tenu par ${suivant}. ${d.nom} y figurait jusqu’au ${jourLong(site.au)}.`,
+      cle: "exploitant", ...(suivant
+        ? { titre: "Un site a changé de vendeur", texte: `${site.domaine} est désormais tenu par ${suivant}. ${d.nom} y figurait jusqu’au ${jourLong(site.au)}.` }
+        : { titre: "Un site ne cite plus cette société", texte: `Les mentions de ${site.domaine} ne nomment plus ${d.nom}. Ce nom y figurait encore le ${jourLong(site.au)}.` }),
       consequence: "Votre interlocuteur dépend de la date de votre achat : fiez-vous au SIREN de votre facture.", le: site.au!, preuve: site.preuve,
       lien: site.suivant?.chemin ? { libelle: `Voir la fiche de ${suivant}`, url: site.suivant.chemin } : null,
     };

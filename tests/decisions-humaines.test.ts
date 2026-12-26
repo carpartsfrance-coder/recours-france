@@ -78,7 +78,8 @@ describe("à qui appartient un site", () => {
     await passage("pneus-exemple.fr", 30);
     await regler("CHANGEMENT_EXPLOITANT", { decision: "refuser", motif: "erreur du site, corrigée" }, 31);
     for (const jour of [38, 60, 90]) await passage("pneus-exemple.fr", jour);
-    assert.deepEqual([(await vendeurDe("pneus-exemple.fr", 90)).vendeur?.siren, await ouvertes()], [A, []]);
+    const c = await vendeurDe("pneus-exemple.fr", 90);
+    assert.deepEqual([c.vendeur?.siren, c.precedents, c.evenement, await ouvertes()], [A, [], null, []], "elle n’a jamais cessé de tenir le site");
     assert.ok((await p().relationActeur.findMany({ where: { versCle: B } })).every((x) => x.etat === "REFUSEE"));
     assert.equal((await lireFiche(p(), "ENTREPRISE", B, J(90)))!.contenu.sites.length, 0);
   });

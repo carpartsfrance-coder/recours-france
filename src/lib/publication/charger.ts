@@ -9,6 +9,7 @@ import type { AnnonceLegale, CanalContact, CompteAnnuel, DecisionAdministrative,
 import { designationsDe, type Designation } from "../contacts";
 import { groupeDe, type GroupeCalcule, type Voisines } from "../analyse/comparaison";
 import type { Exercice, Poste } from "../analyse/finances";
+import { RATTACHEMENTS_PROUVES } from "../boutiques";
 import { versJour } from "../dates";
 import { LIBRE, masqueDuContact, restrictions, type Client, type Restrictions } from "../faits/retraits";
 import type { Origine } from "./types";
@@ -212,16 +213,20 @@ export async function chargerEntreprises(client: Client, sirens: string[]): Prom
   const relations = toutesRelations.filter((r) => r.deType !== "DOMAINE" || montrable(r.deCle));
   for (const l of lignes) l.boutiques = l.boutiques.filter((b) => montrable(b.domaine));
   const domainesDe = new Map<string, Set<string>>();
-  // Un site quitté reste dans l'histoire de la société, plus dans ses contacts.
+  // Un site ne donne ses contacts à une société que si elle le tient aujourd'hui,
+  // et que c'est établi. Quitté, il reste dans son histoire ; supposé, il ne
+  // servirait qu'à envoyer un client chez quelqu'un d'autre.
   const domainesTenus = new Map<string, Set<string>>();
   const deDomaine = relations.filter((r) => r.deType === "DOMAINE" && r.versType === "ENTREPRISE");
-  const tenu = new Set(deDomaine.filter((r) => !r.au).map((r) => `${r.versCle}|${r.deCle}`));
+  const cite = new Set(deDomaine.map((r) => `${r.versCle}|${r.deCle}`));
+  const tenu = new Set(deDomaine.filter((r) => !r.au && r.etat === "CONFIRMEE").map((r) => `${r.versCle}|${r.deCle}`));
   const quitte = new Set(deDomaine.filter((r) => r.au && !tenu.has(`${r.versCle}|${r.deCle}`)).map((r) => `${r.versCle}|${r.deCle}`));
   for (const l of lignes) {
     const siens = new Set(l.boutiques.map((b) => b.domaine));
     for (const r of deDomaine) if (r.versCle === l.siren) siens.add(r.deCle);
     domainesDe.set(l.siren, siens);
-    domainesTenus.set(l.siren, new Set([...siens].filter((x) => !quitte.has(`${l.siren}|${x}`))));
+    const etablis = new Set(l.boutiques.filter((b) => RATTACHEMENTS_PROUVES.has(b.rattachementSource ?? "")).map((b) => b.domaine));
+    domainesTenus.set(l.siren, new Set([...siens].filter((x) => tenu.has(`${l.siren}|${x}`) || (etablis.has(x) && !cite.has(`${l.siren}|${x}`)))));
   }
   const domaines = [...new Set([...domainesDe.values()].flatMap((s) => [...s]))];
   const quittes = [...new Set([...quitte].map((x) => x.split("|")[1]))];

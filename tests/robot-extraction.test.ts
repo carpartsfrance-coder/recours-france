@@ -79,6 +79,10 @@ describe("qui exploite le site", () => {
     assert.equal(rattacher([cite(B, "VENDEUR")], ici, avant, [], new Map([[B, 6]])).etat, "PROBABLE");
     const constant = rattacher([cite(B, "VENDEUR")], ici, avant, [], new Map([[B, 8]]));
     assert.deepEqual([constant.exploitant, constant.changement?.du], [B, null]);
+    // Démentie : le site désigne quelqu'un d'autre, ou plusieurs vendeurs. Ne plus citer personne ne dément rien.
+    const dementi = (...cites: Parameters<typeof cite>[]) => rattacher(cites.map((c) => cite(...c)), ici, avant).dementi;
+    assert.deepEqual([dementi([A, "VENDEUR"]), dementi([B, "VENDEUR"]), dementi([A, "VENDEUR"], [B, "VENDEUR"]), dementi([A, "EDITEUR"], [H, "HEBERGEUR"]), dementi([H, "HEBERGEUR"])], [false, true, true, false, false]);
+    assert.equal(rattacher([cite(B, "VENDEUR")], ici, null).dementi, false);
   });
 
   test("le site l’emporte sur une base contributive, jamais sur une personne", () => {
