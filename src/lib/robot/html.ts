@@ -135,6 +135,16 @@ function region(e: Element): Lien["region"] {
   }
 }
 
+/** Paramètres qui suivent un visiteur, une session ou une campagne : ils ne désignent jamais une page. */
+const PASSAGERS = /^(?:phpsessid|j?session_?id|sess_?id|sid|session|aspsessionid\w*|cfid|cftoken|(?:access_?|auth_?|csrf_?|_)?token|utm_\w+|gclid|gbraid|wbraid|dclid|fbclid|msclkid|yclid|srsltid|igshid|mc_[ce]id|_g[al]|xtor|at_\w+)$/i;
+
+/** L'adresse de la page seule. Un site sans cookie glisse parfois la session dans ses liens : on ne la garde pas, on ne la publie pas. */
+export function sansSession(u: URL): URL {
+  for (const cle of [...new Set(u.searchParams.keys())]) if (PASSAGERS.test(cle)) u.searchParams.delete(cle);
+  if (u.pathname.includes(";")) u.pathname = u.pathname.replace(/;(?:jsessionid|phpsessid|sid)=[^;/]*/gi, "");
+  return u;
+}
+
 export function adresseAbsolue(href: string, base: string): string | null {
   const brut = href.trim();
   if (!brut || brut.startsWith("#")) return null;
@@ -142,7 +152,7 @@ export function adresseAbsolue(href: string, base: string): string | null {
     const u = new URL(brut, base);
     if (u.protocol !== "http:" && u.protocol !== "https:") return null;
     u.hash = "";
-    return u.toString();
+    return sansSession(u).toString();
   } catch {
     return null;
   }

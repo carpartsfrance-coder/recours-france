@@ -57,12 +57,28 @@ export type Extraction = {
 const plat = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[’`]/g, "'").replace(/\s+/g, " ");
 
 /** Un extrait court et inerte : ni balise, ni adresse, ni caractère de contrôle. */
-export function extrait(texte: string, autour = 0, longueur = 0): string {
-  const debut = Math.max(0, autour - 90);
-  let t = texte.slice(longueur ? debut : 0, longueur ? autour + longueur + 130 : undefined);
+export function extrait(texte: string): string {
+  return texte.replace(/https?:\/\/\S+/gi, "[lien]").replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u202a-\u202e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+}
+
+/**
+ * La ligne qui porte un numéro. Un bloc d'adresse, écrit ligne à ligne, se lit
+ * avec les courtes lignes d'avant, qui disent de qui l'on parle. Le reste de la
+ * page ne prouve rien : il n'est pas gardé.
+ */
+function passage(texte: string, position: number, longueur: number): string {
+  const ligneDe = (i: number) => texte.lastIndexOf("\n", i - 1) + 1;
+  let debut = ligneDe(position);
+  for (let i = debut; position - debut < 80 && i > 1; ) {
+    const avant = ligneDe(i - 1);
+    if (i - avant > 70 || position - avant > 160) break;
+    debut = i = avant;
+  }
+  const fin = texte.indexOf("\n", position + longueur);
+  const depart = Math.max(debut, position - 160);
+  const t = texte.slice(depart, Math.min(fin < 0 ? texte.length : fin, position + longueur + 130));
   // Pas de mot coupé en tête : la preuve doit se lire, et se retrouver.
-  if (longueur && debut > 0) t = t.replace(/^\S*\s/, "");
-  return t.replace(/https?:\/\/\S+/gi, "[lien]").replace(/[\u0000-\u001f\u007f<>\u200b-\u200f\u202a-\u202e]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 240);
+  return extrait(depart > debut ? t.replace(/^\S*\s/, "") : t);
 }
 
 // ── Pour qui, et depuis quand ────────────────────────────────────────────────
@@ -138,7 +154,7 @@ function identitesDe(d: DocumentLu, sections: Section[]): Identite[] {
       const denomination = texte.slice(Math.max(0, position - 260), position + 40).match(NOM_SOCIETE)?.[1]?.trim() ?? null;
       const deja = trouvees.find((i) => i.siren === siren && i.role === role);
       if (deja) { deja.siret ??= siret; deja.denomination ??= denomination; continue; }
-      trouvees.push({ siren, siret, role, denomination, preuve: { texte: extrait(texte, position, m[0].length), repere: s.repere, url: d.url } });
+      trouvees.push({ siren, siret, role, denomination, preuve: { texte: passage(texte, position, m[0].length), repere: s.repere, url: d.url } });
     }
   }
   return trouvees;
@@ -431,7 +447,7 @@ function mediateursDe(d: DocumentLu, sections: Section[], domaine: string, desti
     const hote = [...visibles, ...liens].find((h) => !PLATEFORME_FERMEE.test(h) && h !== domaine && !h.endsWith(`.${domaine}`) && !zone.toLowerCase().includes(`@${h}`)) ?? null;
     const cp = zone.match(CODE_POSTAL);
     const adresse = cp ? extrait(zone.slice(Math.max(0, cp.index! - 90), cp.index! + cp[0].length)).split(/:\s*/).at(-1)!.slice(0, 180) : null;
-    if (!sortie.some((x) => plat(x.nom) === plat(nom))) sortie.push({ nom, url: hote ? `https://${hote}` : null, adresse: adresse && VOIE.test(adresse) ? adresse : null, destinataires, versionDu, preuve: { texte: extrait(zone, m.index, m[0].length), repere: s.repere, url: d.url } });
+    if (!sortie.some((x) => plat(x.nom) === plat(nom))) sortie.push({ nom, url: hote ? `https://${hote}` : null, adresse: adresse && VOIE.test(adresse) ? adresse : null, destinataires, versionDu, preuve: { texte: passage(zone, m.index, m[0].length), repere: s.repere, url: d.url } });
   }
   return sortie;
 }

@@ -11,7 +11,7 @@
  */
 import { createHash } from "node:crypto";
 import { normaliserDomaine } from "../boutiques";
-import { analyserPage, texteDe, type Lien, type PageHtml } from "./html";
+import { analyserPage, sansSession, texteDe, type Lien, type PageHtml } from "./html";
 import { lirePdf } from "./pdf";
 import { DestinationInterdite, recuperer, ReponseExcessive, RESEAU_PUBLIC, type Reseau, type ReponseHttp } from "./reseau";
 import { AGENT, reglesDepuis, type Regles } from "./robots-txt";
@@ -173,7 +173,7 @@ export async function visiter(domaineBrut: string, o: OptionsVisite = {}): Promi
       // Un site lent souffre : on lui laisse au moins deux fois le temps qu'il a
       // mis à répondre.
       delai = Math.min(60_000, Math.max(delai, r.ms * 2));
-      return r;
+      return { ...r, url: sansSession(new URL(r.url)).toString() };
     } finally {
       derniere = Date.now();
     }
