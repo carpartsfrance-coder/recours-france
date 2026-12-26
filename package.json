@@ -52,6 +52,7 @@
     "retraits": "tsx scripts/publication/retraits.ts",
     "liens-prives": "tsx scripts/liens-prives.ts",
     "essai:faits": "tsx scripts/essais/faits.ts",
+    "essai:grand-stock": "tsx scripts/essais/grand-stock.ts",
     "essai:inventaire": "tsx scripts/essais/inventaire.ts",
     "essai:vague": "tsx scripts/essais/vague.ts",
     "essai:cache": "tsx scripts/essais/cache-chaud.ts",
@@ -63,6 +64,7 @@
     "mesure:graphe": "tsx scripts/mesure/graphe.ts",
     "mesure:performances": "tsx scripts/mesure/performances.ts",
     "mesure:charge": "tsx scripts/mesure/charge.ts",
+    "mesure:panne": "tsx scripts/mesure/panne.ts",
     "mesure:essai": "tsx scripts/mesure/essai.ts",
     "mesure:google": "tsx scripts/mesure/google.ts",
     "mesure:importer-gsc": "tsx scripts/mesure/importer-gsc.ts"

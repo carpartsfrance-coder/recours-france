@@ -9,7 +9,11 @@
  */
 import { ServerResponse } from "node:http";
 
-/** Au-delà, une erreur 500 n'est plus imputée à la panne. */
+/**
+ * Au-delà, une erreur 500 n'est plus imputée à la panne. Qu'une autre requête ait
+ * réussi entre-temps n'y change rien : au retour de la base, les pages qu'elle
+ * avait fait échouer finissaient en 500.
+ */
 const DUREE_MS = 5_000;
 export const REESSAYER_APRES_S = 120;
 
@@ -19,21 +23,47 @@ const etat = globalThis as unknown as { __panneBaseLe?: number; __reponse503?: b
 /** Connexion refusée, coupée, saturée, ou requête interrompue par le délai. */
 const CODES_PRISMA = new Set(["P1000", "P1001", "P1002", "P1003", "P1008", "P1010", "P1011", "P1017", "P2024", "P2028"]);
 const CODES_POSTGRES = /\b(57014|57P0[1-5]|53[0-9]{3}|08[0-9A-Z]{3})\b/;
+/** Une requête écrite à la main échoue toujours en « P2010 » : seul le message dit que la base s'est tue. */
+const MESSAGES = /timed? ?out|connection|kind: closed|57014/i;
 
 export function estPanneBase(erreur: unknown): boolean {
-  const e = erreur as { name?: string; code?: string; errorCode?: string; message?: string; meta?: { code?: string } } | null;
+  const e = erreur as { name?: string; code?: string; errorCode?: string; message?: string; meta?: { code?: string; message?: string } } | null;
   if (!e || typeof e !== "object") return false;
   if (e.name === "PrismaClientInitializationError" || e.name === "PrismaClientRustPanicError") return true;
   if (CODES_PRISMA.has(e.code ?? "") || CODES_PRISMA.has(e.errorCode ?? "")) return true;
   if (e.meta?.code && CODES_POSTGRES.test(e.meta.code)) return true;
-  return e.name === "PrismaClientUnknownRequestError" && /statement timeout|connection|57014/i.test(e.message ?? "");
+  if (e.code === "P2010" && (e.meta?.code ?? "N/A") === "N/A") return MESSAGES.test(e.meta?.message ?? e.message ?? "");
+  return e.name === "PrismaClientUnknownRequestError" && MESSAGES.test(e.message ?? "");
+}
+
+/**
+ * Toute requête du site est bornée dans le temps, des deux côtés.
+ *
+ * `statement_timeout` demande à la base d'abandonner. Il ne suffit pas : une base
+ * remplacée ou injoignable ne répond plus, sans raccrocher. Chaque connexion
+ * restait alors prise, et le site ne repartait jamais seul, même une fois la base
+ * revenue (mesuré par « npm run mesure:panne »). `socket_timeout` la rend.
+ */
+export function borner(adresse: string | undefined, delaiMs: number): string | undefined {
+  if (!adresse || delaiMs <= 0) return adresse;
+  try {
+    const u = new URL(adresse);
+    // `options` est transmis tel quel au serveur ; on n'écrase pas un réglage voulu.
+    if (!u.searchParams.has("options")) u.searchParams.set("options", `-c statement_timeout=${delaiMs}`);
+    // Un peu plus long : quand la base est là, c'est elle qui abandonne, et elle dit pourquoi.
+    if (!u.searchParams.has("socket_timeout")) u.searchParams.set("socket_timeout", String(Math.ceil(delaiMs / 1000) + 5));
+    return u.toString();
+  } catch {
+    return adresse;
+  }
 }
 
 /** La base a redémarré : cette connexion est morte, une autre répondra. */
 export const estConnexionPerimee = (erreur: unknown): boolean => (erreur as { code?: string } | null)?.code === "P1017";
 
 export const signalerPanne = (): void => void (etat.__panneBaseLe = Date.now());
-export const signalerReprise = (): void => void (etat.__panneBaseLe && (etat.__panneBaseLe = 0));
+/** Pour les essais : fait comme si la dernière panne était ancienne. */
+export const oublierPanne = (): void => void (etat.__panneBaseLe = 0);
 export const panneEnCours = (): boolean => Date.now() - (etat.__panneBaseLe ?? 0) < DUREE_MS;
 
 /** À appeler une fois, au démarrage du serveur. */

@@ -15,7 +15,7 @@ export type SiteLance = { site: string; secret: string; redemarrer(): Promise<vo
 const RACINE = path.resolve(__dirname, "../..");
 const repond = (site: string) => fetch(`${site}/api/vivant`, { signal: AbortSignal.timeout(1000) }).then((r) => r.ok, () => false);
 
-export async function lancerSite(port = 3310): Promise<SiteLance> {
+export async function lancerSite(port = 3310, autres: Record<string, string> = {}): Promise<SiteLance> {
   exigerBaseLocale();
   const site = `http://localhost:${port}`;
   if (!existsSync(path.join(RACINE, ".next/BUILD_ID"))) throw new Error("Le site n’est pas construit : lancez d’abord « npm run build ».");
@@ -23,7 +23,7 @@ export async function lancerSite(port = 3310): Promise<SiteLance> {
   const secret = randomBytes(24).toString("hex");
   const env = {
     ...process.env, NODE_ENV: "production" as const, APP_URL: site, PURGE_ADRESSE: site, SECRET_INTERNE: secret,
-    REGLE_INDEXATION: process.env.REGLE_INDEXATION ?? "services", MAIL_ENABLED: "false",
+    REGLE_INDEXATION: process.env.REGLE_INDEXATION ?? "services", MAIL_ENABLED: "false", ...autres,
   };
   let serveur: ChildProcess | null = null;
 
