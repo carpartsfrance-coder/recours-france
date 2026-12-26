@@ -216,7 +216,7 @@ export const CONNUS: Record<string, string> = {
   "Adresse du siège, si diffusable": "0 dans le fichier des unités ; chargée ensuite à part",
   "Dépôts de comptes": "≈ 260 sociétés, toutes annonces confondues",
   "Chiffre d’affaires": "191 sociétés",
-  "Décisions de justice": "20 sociétés",
+  "Décisions de justice": "20 sociétés le 30 septembre, plus de 10 000 le 26 décembre",
   "Dossiers publics": "6 sociétés",
   "Site relié à la société, avec preuve": "≈ 90 000 adresses connues, la plupart sans preuve",
   "Dernière activité connue du site": "117 954 boutiques sur 185 058",

@@ -1,0 +1,210 @@
+{
+ "quoi": "Grandes villes : le site en ligne, puis dix millions de sociétés fictives dont une sur dix à Paris",
+ "le": "2026-12-26",
+ "enLigne": {
+  "methode": "lecture seule, comme un visiteur, trois pages à la fois au plus ; plan de site du jour",
+  "planDeSite": {
+   "total": 82433,
+   "societes": 11628,
+   "boutiques": 69149,
+   "annuaire": 1632,
+   "autres": 24
+  },
+  "societes": {
+   "lues": 60,
+   "tirage": "au hasard",
+   "repondent": 55,
+   "erreur500": 5,
+   "villesEnErreur": {
+    "Paris": 4,
+    "Marseille": 1
+   },
+   "attenteErreurs_s": [
+    12.2,
+    12.6
+   ]
+  },
+  "boutiques": {
+   "lues": 30,
+   "tirage": "au hasard",
+   "repondent": 30,
+   "erreur500": 0
+  },
+  "annuaireDepartements": {
+   "lues": 32,
+   "tirage": "24 au hasard, 8 de Paris et des Bouches-du-Rhône",
+   "repondent": 28,
+   "erreur500": 4,
+   "enErreur": [
+    "autre/13",
+    "autre/75",
+    "autre/06",
+    "banque-assurance/75"
+   ],
+   "attenteErreurs_s": [
+    12.3,
+    12.6
+   ],
+   "moitie_s": 0.96,
+   "pireReponse_s": 11.1
+  },
+  "annuaireSecteurs": {
+   "lues": 16,
+   "repondent": 16,
+   "erreur500": 0,
+   "attente_s": [
+    0.2,
+    0.7
+   ]
+  },
+  "phrases": {
+   "fichesRelues": 55,
+   "aucunCompteAnnuelAuRegistre": 54,
+   "nonDepose": 54,
+   "verifieeLe": 55,
+   "motAvis": 55,
+   "proposeesPourUneDecisionDeJustice": 54
+  }
+ },
+ "essai": {
+  "methode": "10 000 000 de sociétés ; base coupée à 12 s ; base, disque et site remis à froid avant chaque page ; secondes",
+  "pages": [
+   {
+    "page": "/annuaire/autre/75-paris",
+    "enLigne": {
+     "code": 500,
+     "s": 12.23
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.32
+    },
+    "nouvelleVersion": {
+     "code": 200,
+     "s": 0.31
+    }
+   },
+   {
+    "page": "/annuaire/autre/75-paris/{ville de Paris}",
+    "enLigne": {
+     "code": 500,
+     "s": 12.23
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.48
+    },
+    "nouvelleVersion": {
+     "code": 200,
+     "s": 0.33
+    }
+   },
+   {
+    "page": "/annuaire/autre/13-bouches-du-rhone",
+    "enLigne": {
+     "code": 200,
+     "s": 5.75
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.39
+    },
+    "nouvelleVersion": {
+     "code": 200,
+     "s": 0.28
+    }
+   },
+   {
+    "page": "/annuaire/autre/06-alpes-maritimes",
+    "enLigne": {
+     "code": 200,
+     "s": 4.34
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.36
+    }
+   },
+   {
+    "page": "/annuaire/restauration/75-paris",
+    "enLigne": {
+     "code": 200,
+     "s": 3.6
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.27
+    },
+    "nouvelleVersion": {
+     "code": 200,
+     "s": 0.27
+    }
+   },
+   {
+    "page": "/annuaire/travaux/01-ain",
+    "enLigne": {
+     "code": 200,
+     "s": 0.74
+    },
+    "correctif": {
+     "code": 200,
+     "s": 0.68
+    }
+   }
+  ],
+  "fichesSansStatistiques": {
+   "fiches": "trois mêmes fiches sur les trois programmes : deux à Paris, une à Marseille",
+   "enLigne": {
+    "code": 500,
+    "s": [
+     12.25,
+     12.29
+    ]
+   },
+   "correctif": {
+    "code": 200,
+    "s": [
+     1.38,
+     1.92
+    ]
+   },
+   "nouvelleVersion": {
+    "code": 200,
+    "s": [
+     0.3,
+     0.33
+    ]
+   }
+  },
+  "lecturesDeLaBase": {
+   "communesDeParis_autre": {
+    "enLigne": {
+     "pagesLues": 185138,
+     "s": 10.9
+    },
+    "correctif": {
+     "pagesLues": 314,
+     "s": 0.026
+    }
+   },
+   "voisines_autre_13": {
+    "enLigne": {
+     "pagesLues": 40205,
+     "s": 2.51
+    },
+    "correctif": {
+     "pagesLues": 272,
+     "s": 0.06
+    }
+   }
+  },
+  "administration_fichesEntreprises": {
+   "avant_s": 3.27,
+   "apres_s": 0.01
+  },
+  "decisionDgccrfSansNumero": {
+   "avant_s": 8.45,
+   "apres_s": 0.001
+  }
+ }
+}

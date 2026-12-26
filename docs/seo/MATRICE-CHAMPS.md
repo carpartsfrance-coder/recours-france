@@ -198,7 +198,7 @@ Aucune mesure de couverture dans cette version : elle n’a de sens que sur la v
 | Rappel de produit, société citée | à mesurer | affiché | « Produits rappelés ». Seulement si la fiche officielle la cite |
 | Rappel de produit, site cité | à mesurer | affiché | boutique, « Produits rappelés » |
 | Décisions de la DGCCRF | à mesurer | affiché | partie « Annonces et décisions ». Bloquées tant qu’une personne n’a pas validé le rôle, l’objet et la durée |
-| Décisions de justice | 20 sociétés | affiché | partie « Annonces et décisions ». Résumées et liées, jamais recopiées |
+| Décisions de justice | 20 sociétés le 30 septembre, plus de 10 000 le 26 décembre | affiché | partie « Annonces et décisions ». Résumées et liées, jamais recopiées |
 | Tendances SignalConso | — | affiché | annuaire, page du secteur. Par secteur et département, jamais rattachées à une société |
 
 ### Recours France

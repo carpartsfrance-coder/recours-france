@@ -81,6 +81,24 @@ Ordinateur à quatre cœurs, pages jamais ouvertes puis déjà ouvertes, en mill
 Relevés complets, avant et après : [performances](releves/apres-performances.json), [charge](releves/apres-charge.json),
 [petite machine](releves/petite-machine.json).
 
+### Avec de vraies grandes villes
+
+Dans la première base d'essai, les sociétés étaient réparties également entre les villes. Dans la vraie, une sur dix est à
+Paris, et c'est là que votre site tombe en erreur. Mesures refaites avec Paris, Marseille et Nice à leur taille, en remettant la
+base et le site à froid avant chaque page. Comme chez vous, la base coupe à douze secondes ([relevé](releves/grandes-villes.json)).
+
+| Page, première ouverture | Site en ligne | Le même, avec le correctif `0a3ea98` | Nouvelle version |
+|---|---:|---:|---:|
+| Annuaire, « autre », Paris | **erreur 500**, 12,2 s | 0,3 s | 0,3 s |
+| Le même, ville de Paris | **erreur 500**, 12,2 s | 0,5 s | 0,3 s |
+| Annuaire, « autre », Bouches-du-Rhône | 5,8 s | 0,4 s | 0,3 s |
+| Annuaire, restauration, Paris | 3,6 s | 0,3 s | 0,3 s |
+| Trois fiches de sociétés, statistiques de la base absentes | **erreur 500**, 12,3 s | 1,4 à 1,9 s | 0,3 s |
+
+« Statistiques absentes » : la base tient un résumé de ses tables pour choisir le chemin le plus court. Sans lui, ou quand il se
+trompe de dix fois comme sur Paris, les fiches du site en ligne tombent aussi. On ne peut pas voir d'ici l'état de la vraie base ;
+les deux programmes corrigés tiennent dans tous les états essayés.
+
 ## 2. La nuit
 
 | | Durée | Mémoire |
@@ -94,7 +112,11 @@ La nuit ordinaire, en détail : 20 000 fiches relues en 78 s, 296 727 listes de 
 1 137 748 adresses en 24 s.
 
 Elle ne relit que ce qui a changé. Au départ, avant toute source nouvelle, la vraie base compte environ 255 000 fiches à
-publier ou à écarter : comptez un quart d'heure dans la petite machine.
+publier ou à écarter, plus une dizaine de milliers pour les décisions de justice reçues depuis : comptez un quart d'heure dans
+la petite machine.
+
+**La limite de douze secondes** de votre base aurait coupé ces calculs. Toutes les commandes la lèvent maintenant, pour elles
+seules ; un essai le vérifie sur une base qui coupe, elle, au bout de vingt millièmes de seconde.
 
 La **simulation** d'une règle, elle, garde tout en mémoire pour comparer : 2 Go et 16 minutes pour 1,2 million de fiches.
 Elle se lance depuis votre ordinateur.
@@ -285,5 +307,5 @@ npm run mesure:panne
 Avec `--neuves`, une page sur deux n'a encore été ouverte par personne. Avec `--inconnus`, chaque visiteur arrive par sa
 propre connexion.
 
-La base de dix millions de sociétés : `npm run essai:grand-stock`, 7,5 Go et 4 min 32 s. La petite machine a été obtenue en
+La base de dix millions de sociétés, grandes villes comprises : `npm run essai:grand-stock`, 7,5 Go et 4 min 32 s. La petite machine a été obtenue en
 bridant le programme par le système (cgroup Linux : 512 Mo, 50 % d'un processeur).

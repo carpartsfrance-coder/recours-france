@@ -6,7 +6,7 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 52 fichiers, 496 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
+| `npm test` | 53 fichiers, 504 essais ; chacun crée puis supprime sa base locale | 1 min 40 s |
 | `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
 | `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 24 contrôles | 12 s |
@@ -42,6 +42,10 @@ base d'essai.
 | 10 | Parcours sans JavaScript d'un grand annuaire paginé | `annuaire-pages` : chaque fiche atteinte une fois et une seule ; `mesure:explorer` : 38 751 pages ouvertes, 29 382 fiches sur 29 382 |
 | 11 | Plan de site : adresses uniques, canoniques, publiques et admissibles ; dépassement des limites | `plan` : contenu exact, coupure en nombre et en poids ; `demonstration` ; `npm run plan -- controler` |
 | 12 | Captures téléphone et ordinateur : riche, confidentielle, sans litige, cessée, incertaine ; liens extérieurs contrôlés sans rien envoyer | `essai:navigateur` (dossier `captures/`, non versionné) |
+
+**En plus, une treizième**, apprise sur le vrai site : la base de production coupe toute requête à douze secondes, et aucune base
+locale ne le fait. `taches-sans-limite` tourne sur une base qui coupe à vingt millièmes de seconde : les commandes passent, le site
+reste borné, la lecture seule tient. La démonstration complète a aussi été jouée sur une base qui coupe à trois millièmes.
 
 Les surfaces publiques relues après chaque retrait : pages société et boutique, dossiers, PDF, API, recherche, annuaire,
 plan de site, formulaires, page d'un dossier publié, textes « À ne pas confondre avec », citations par les autres fiches.

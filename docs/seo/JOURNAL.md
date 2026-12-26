@@ -37,6 +37,11 @@ Le développement est terminé et la branche est sur GitHub. Avec l'accord du pr
 (`a9d08a3`), et lui seul, est sur `main` depuis le 26 décembre 2026 à 12 h 05 UTC. La suite lui appartient : finir l'étape 1
 de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus, `APP_URL`), puis les suivantes dans l'ordre.
 
+**En attente de sa décision** : le second correctif, `0a3ea98`, pour les erreurs 500 des grandes villes sur le site en ligne. Il
+part de `a9d08a3`, tient dans trois fichiers et se pose sur `main` par simple avance (`git push origin 0a3ea98:main`). La branche
+de travail le contient déjà, sans effet sur elle. Son accord du 26 décembre ne portait que sur le premier : redemander avant tout
+envoi vers `main`.
+
 ## Décisions prises
 
 | Date | Décision | Raison |
@@ -100,6 +105,10 @@ de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus
 | 26 déc. | Avant de commencer une page, le site laisse entrer tous ceux qui frappent | Node n'ouvre qu'une fois entre deux pages : la foule attendait cinquante secondes dehors, où notre limite ne la voyait pas |
 | 26 déc. | `npm start` garde ses connexions deux minutes ; en s'éteignant, le site ferme chacune dès sa réponse partie | Render les réutilise, et une connexion fermée au mauvais moment donne une erreur 502 ; sans l'extinction, changer de version prenait deux minutes |
 | 26 déc. | Une redirection n'écrit sa destination qu'une fois (`src/lib/redirection.ts`) | Next l'écrit deux fois à la première visite, et c'est souvent la seule que fait un moteur sur une ancienne adresse |
+| 26 déc. | Toute commande lève la limite de temps de la base (`scripts/base.ts`), le site garde la sienne | la base de production coupe à douze secondes ; en local rien ne coupe, et rien ne le montrait |
+| 26 déc. | La base d'essai de dix millions de sociétés a de vraies grandes villes | des villes toutes égales cachaient les erreurs de Paris et de Marseille |
+| 26 déc. | Prisma trie par `id` dès qu'on limite une liste : une lecture sur `Entreprise` nomme ses colonnes d'index, ou s'écrit en SQL | ce tri invisible faisait lire toute une ville pour en montrer huit sociétés |
+| 26 déc. | L'administration ouvre sur les sociétés des derniers dossiers, retirées comprises dans la recherche | trier treize millions de fiches par date arrêtait la page |
 | 26 déc. | La nuit, le robot, les imports et le site se mesurent dans une vraie machine de 512 Mo et un demi-processeur | c'est celle de l'hébergeur ; les chiffres d'un ordinateur de bureau ne prouvent rien |
 
 ## Ce qui a été vérifié
@@ -133,7 +142,9 @@ de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
 | Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 24 contrôles | `npm run essai:cache` |
 | Premier visiteur et 15 situations, téléphone et ordinateur | 64 contrôles | `npm run essai:navigateur` |
-| Recherche : nom exact, site, faute de frappe, affluence | 4 | `npm test` |
+| Recherche : nom exact, site, faute de frappe, affluence, administration | 5 | `npm test` |
+| Commandes sur une base qui coupe les requêtes longues | 7, et la démonstration entière à trois millièmes de seconde | idem |
+| Grandes villes : site en ligne, correctif et nouvelle version, base et site à froid | relevé | [grandes-villes.json](releves/grandes-villes.json) |
 | Accessibilité (axe, WCAG A et AA), téléphone et ordinateur | 34 pages publiques, 14 écrans d'administration, aucun défaut | à la main |
 | Vitesse au téléphone, stabilité, réponse aux gestes (Lighthouse) | 9 pages, avant et après | [CHARGE.md](CHARGE.md), chapitre 8 |
 | Panne de la base sous 20 visiteurs : coupée, muette, lente | relevé | `npm run mesure:panne` |
@@ -142,7 +153,7 @@ de [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) (essai de courriel, liens déjà vus
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 52 fichiers d'essai, 496 essais, tous réussis en 1 min 50 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 53 fichiers d'essai, 504 essais, tous réussis en 1 min 40 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -169,6 +180,15 @@ la moitié en 3 clics, 95 % en 4, la plus lointaine en 5 ; 1 476 numéros de pag
 ([relevé](releves/apres-graphe-volume.json)).
 
 Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE.md](CHARGE.md).
+
+## Le site en ligne, lu le 26 décembre
+
+138 pages et le plan de site, comme un visiteur. Le détail est dans [DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2 et 4.
+
+- 82 433 adresses proposées à Google, dont **11 628 sociétés** (et non 280, chiffre du 30 septembre) : des milliers de décisions
+  de justice sont arrivées depuis.
+- 5 sociétés sur 60 et 4 pages d'annuaire sur 32 en erreur 500, à chaque visite : les grandes villes.
+- 54 fiches sur 55 affirment « aucun compte annuel au registre », sans que personne ait cherché.
 
 ## Reste à signaler au propriétaire
 

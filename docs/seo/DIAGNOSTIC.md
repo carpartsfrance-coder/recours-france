@@ -1,6 +1,7 @@
 # Diagnostic de la perte d'indexation
 
-État au 25 décembre 2026, sur le code `886ba1c` (celui qui est en production).
+État au 26 décembre 2026, sur le code `886ba1c` (celui qui était en production le 25 ; le correctif de la fuite s'y est ajouté
+le 26).
 
 Chaque constat porte son niveau de certitude :
 
@@ -10,7 +11,10 @@ Chaque constat porte son niveau de certitude :
 - **non vérifiable d'ici** : il manque un accès.
 
 Les volumes de production cités viennent des commentaires et messages de commit du dépôt, ou des
-relevés Search Console du propriétaire. Ils n'ont pas été remesurés : aucun accès à la production.
+relevés Search Console du propriétaire. Le 26 décembre, avec l'accord du propriétaire, le site en ligne a aussi été lu de
+l'extérieur, comme un visiteur : son plan de site et 138 de ses pages. Ces relevés-là sont signalés « **lu en ligne** ».
+Seule trace laissée : une visite de plus au compteur de 30 boutiques, que l'ancien site augmente à chaque lecture (voir 3.7).
+Il n'y a toujours eu aucun accès à la base ni aux journaux de production.
 
 ## 1. En bref
 
@@ -19,9 +23,10 @@ Il n'y a pas une cause, mais une chute puis un blocage du retour.
 1. **La chute commence avant tout changement de règle.** Le trafic passe d'environ 300 clics par jour à zéro
    entre le 12 et le 15 septembre. Le seul changement de règle d'indexation date du 30 septembre. *Établi pour
    les dates ; la raison de Google reste **probable** : beaucoup de fiches presque identiques.*
-2. **Le 30 septembre, presque tout le catalogue passe en `noindex`.** Restent 280 fiches d'entreprise sur
-   12 997 993. Toute page revisitée ensuite sort donc de l'index et ne peut plus y revenir. *Établi.*
-3. **Depuis le 3 septembre, une société absente de la base renvoie une erreur 500, à chaque visite.** *Établi.*
+2. **Le 30 septembre, presque tout le catalogue passe en `noindex`.** Restent 280 fiches d'entreprise ce jour-là, 11 628 le
+   26 décembre, sur 12 997 993. Toute page revisitée ensuite sort donc de l'index et ne peut plus y revenir. *Établi.*
+3. **Des pages répondent par une erreur 500, à chaque visite :** les grandes villes, dont la lecture dépasse les douze
+   secondes que la base s'accorde, et toute société absente de la base. *Établi, et lu en ligne le 26 décembre.*
 4. **Les pages admises ne sont pas reliées.** Sur l'inventaire de test, 181 des 285 fiches éligibles et 154 des
    194 boutiques éligibles n'ont aucun lien qui y mène. *Établi.*
 5. **Les fiches affirment des choses que nous n'avons jamais vérifiées** (« aucun compte annuel au registre »,
@@ -84,8 +89,37 @@ D'où viennent ces adresses : la recherche publique (`src/app/entreprises/page.t
 des sociétés trouvées dans le registre mais absentes de la base, et chacune devient un lien vers une page 500. Une
 société cessée, non importée, tombe dans ce cas.
 
-Autres sources *probables*, avant le 3 septembre : requêtes coupées à douze secondes par la base (`2957ea1`), plan de site en
-erreur du 24 au 25 août (`29ab9a6`).
+**La seconde cause : les grandes villes.** *Lu en ligne* le 26 décembre, et reproduit ici sur dix millions de sociétés.
+
+| Pages du plan de site lues | Répondent | Erreur 500 |
+|---|---:|---:|
+| Sociétés, tirées au hasard | 55 | **5** : quatre à Paris, une à Marseille |
+| Annuaire par département : 24 au hasard, plus 8 de Paris et des Bouches-du-Rhône | 28 | **4** : « autre » à Paris, à Marseille et à Nice, banque à Paris |
+| Annuaire par secteur | 16 | 0 |
+| Boutiques, tirées au hasard | 30 | 0 |
+
+Chaque erreur arrive au bout de 12,2 à 12,6 secondes, et revient à chaque visite. Deux lectures en sont la cause :
+
+- *Fiche d'une société* : pour montrer des « entreprises voisines », la page demande huit sociétés de la même ville. Prisma
+  ajoute à cette demande un tri que personne n'a écrit (`ORDER BY id`). La base lit alors toutes les sociétés du secteur dans
+  la ville, puis les trie. Le correctif du 3 septembre (`2957ea1`) avait retiré le tri alphabétique ; il ne pouvait pas voir
+  l'autre, et le diagnostic d'alors rejouait une requête écrite à la main, sans tri.
+- *Page de l'annuaire* : la liste des communes se regroupe par nom, qu'aucun index ne contient. À Paris, la base ouvre une à
+  une les 235 000 sociétés du secteur « autre ».
+
+Un correctif séparé est prêt pour le site en ligne (`0a3ea98`, trois fichiers). Mêmes conditions, base à froid :
+
+| Page | Site en ligne | Avec le correctif |
+|---|---:|---:|
+| Annuaire, « autre », Paris | **erreur 500**, 12,2 s | 0,3 s |
+| Annuaire, « autre », ville de Paris | **erreur 500**, 12,2 s | 0,5 s |
+| Annuaire, « autre », Bouches-du-Rhône | 5,8 s | 0,4 s |
+| Trois fiches de sociétés, deux à Paris et une à Marseille, statistiques de la base absentes | **erreur 500**, 12,3 s | 1,4 à 1,9 s |
+
+Les 22 743 erreurs du 21 décembre étaient déjà 22 650 le 30 septembre (`886ba1c`) : l'essentiel vient d'avant, quand le plan
+de site proposait encore 369 476 adresses, dont toutes les pages de villes. *Probable* : ce sont surtout ces deux lectures.
+
+Autre source *probable* : plan de site en erreur du 24 au 25 août (`29ab9a6`).
 
 Quatre autres sont *possibles*. Les trois premières se reproduisent en essai avec le code en ligne ; rien ne dit d'ici
 qu'elles sont arrivées en production :
@@ -123,6 +157,7 @@ boutiques s'arrête à 40. L'accueil ne donne aucun lien vers une fiche.
 Seul `synchroniserEntreprise` remplit les annonces et les comptes, une société à la fois, et cette tâche n'est pas
 planifiée (`render.yaml`). D'où 260 fiches avec BODACC et 191 avec un compte, sur 13 millions. Pour les autres, la
 page écrit « Aucun compte annuel au registre » et « Non déposé » : elle prend une absence de recherche pour un fait.
+*Lu en ligne* : 54 fiches sur 55 l'écrivent, et toutes portent « vérifiée le… ».
 
 Suivi d'un SIREN, Allopneus (327125878) : le dépôt du 28 juin 2026 existe au BODACC (C 20260121 n° 801) → jamais
 demandé, `syncBodacc` vide → aucune ligne en base → la page affiche « 0 » et « Non déposé » → la règle du
@@ -179,14 +214,19 @@ réagit n'est pas documenté. La redirection était aussi « temporaire » (307)
 
 | Famille | Volume en production (source : commits) | Règle d'exclusion | Où | Depuis |
 |---|---:|---|---|---|
-| Entreprises | 12 997 993, dont 280 admises | active, hors 6540/6588/7xxx, un contenu propre | `indexation.ts:112` | 30 sept. |
+| Entreprises | 12 997 993, dont 280 admises le 30 septembre et 11 628 le 26 décembre | active, hors 6540/6588/7xxx, un contenu propre | `indexation.ts:112` | 30 sept. |
 | Boutiques | 185 058, dont 69 149 admises | rattachée ou signalée, vue depuis moins de 3 ans | `indexation.ts:192` | 30 sept. |
 | Annuaire, communes | 216 910 | toutes exclues | `[commune]/page.tsx:78` | 30 sept. |
-| Annuaire, départements | environ 1 600 | aucune | | |
+| Annuaire, secteurs et départements | 1 632 | aucune | | |
 | Établissements | pas de page propre | | | |
 | Guides | une dizaine | aucune | | |
 | Signalements | pas de page propre ; liste sous `/dossiers` | aucune | | |
 | Espaces privés | | `noindex` + `robots.txt` | `robots.ts` | 17 août |
+
+**De 280 à 11 628.** *Lu en ligne* : le plan de site du 26 décembre propose 82 433 adresses, dont 11 628 sociétés, 69 149
+boutiques et 1 632 pages d'annuaire. Sur 55 sociétés lues, 54 doivent leur place à une décision de justice. Votre base a donc
+reçu, depuis le 30 septembre, des milliers de décisions que ce dépôt ne montre pas. C'est une bonne nouvelle : la nouvelle
+règle garde durablement une fiche qui explique une décision.
 
 ## 5. Cas réels rejoués
 
@@ -224,5 +264,5 @@ en deux secondes. Une recherche en prenait autant.
 | Export Search Console, pages et couverture | parcours de chaque adresse entre le 4 et le 5 octobre | `npm run mesure:importer-gsc -- <fichier.csv>` |
 | Journaux du serveur, août à décembre | passages réels de Googlebot, vraies erreurs 5xx | fichier de journaux Render |
 | Historique des déploiements Render | changement hors dépôt en octobre | capture ou export |
-| Redémarrages du site, onglet « Events » de Render | origine des 22 743 erreurs 5xx | capture |
+| Redémarrages du site, onglet « Events » de Render | part des pannes dans les 22 743 erreurs 5xx | capture |
 | Base de production en lecture seule | contenu réel de `ygonnin` et `design-appart` | requêtes bornées |

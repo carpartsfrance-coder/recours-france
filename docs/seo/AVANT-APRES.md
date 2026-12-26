@@ -4,7 +4,8 @@ Les deux sites, lancés côte à côte sur la même machine, lisent **les mêmes
 dont les cas réels du cahier des charges. Aucune source nouvelle n'a été ouverte entre les deux. On voit donc ce que change
 le programme, pas ce qu'apporteront les données.
 
-L'ancien site est celui qui est en ligne (`886ba1c`). Le nouveau suit la règle « services ».
+L'ancien site est celui qui était en ligne le 25 décembre (`886ba1c`) ; le correctif de la fuite, ajouté le 26, ne change rien
+à ces chiffres. Le nouveau suit la règle « services ».
 
 ## Ce que les pages affirment
 
@@ -37,6 +38,10 @@ procédure expliquée, des comptes lisibles. Sans nouvelle source, aucune fiche 
 **Des 429 fiches gardées, 410 ne le sont que pour 180 jours.** 19 sociétés seulement rendent déjà un service, grâce à
 leurs décisions de justice. Les autres ont ce délai pour être complétées. La collecte est donc la condition de tout le
 reste.
+
+**Votre vraie base est mieux lotie que l'inventaire d'essai.** Le 26 décembre, votre plan de site propose 11 628 sociétés, et 54
+sur 55 lues au hasard le doivent à une décision de justice. Si elles ressemblent à celles de l'essai, la plupart resteront
+proposées durablement, sans attendre une nouvelle source. La simulation le dira.
 
 Avec des sources ouvertes, sur des bases **fictives** :
 
@@ -99,6 +104,7 @@ Ordinateur à quatre cœurs, sauf mention contraire. Les deux sites ont été me
 | Poids médian d'une fiche société | 109 Ko | 75 Ko |
 | Poids médian d'une fiche boutique | 112 Ko | 58 Ko |
 | Société inconnue | **erreur 500**, 1,8 s | introuvable (404), 84 ms |
+| Grandes villes, sur dix millions de sociétés : annuaire de Paris | **erreur 500**, 12,2 s | 0,3 s |
 | Un robot qui ouvre 2 000 fiches jamais lues | 47 par seconde | 51 par seconde |
 | 100 visiteurs à la fois | 148 pages par seconde | 218 pages par seconde |
 | Les mêmes : attente des 5 % les moins bien servis | 1,3 s | 0,7 s |
@@ -126,7 +132,7 @@ Même inventaire : elle ne bouge pas tant qu'aucune source n'est ouverte. Le nou
 |---|---:|---:|---|
 | Annonces BODACC | 260 | 260 | connecteur prêt |
 | Comptes | 193 | 191 | connecteur prêt |
-| Décisions de justice | 20 | 20 | inchangé |
+| Décisions de justice | 20 | 20 le 30 septembre ; plus de 10 000 le 26 décembre, d'après le site | inchangé |
 | Dossiers de consommateurs publiés | 6 | 6 | inchangé |
 | Contacts vérifiés sur le site du vendeur | 0 | 0 | robot prêt |
 | Qualifications RGE, rappels, médiateurs référencés, anciens noms | 0 | 0 | connecteurs prêts |
@@ -179,8 +185,8 @@ Pour lire n'importe quelle fiche de cette façon : `npm run publication -- expli
 
 Relevés dans `docs/seo/releves/` : `comparaison.json` (toutes les fiches, phrase par phrase), `avant-graphe.json` et
 `apres-graphe.json` (liens), `avant-pages.json` et `apres-pages.json` (29 pages de référence), `avant-performances.json`,
-`apres-performances.json`, `avant-charge.json`, `apres-charge.json`, `petite-machine.json`, `avant-panne-base.json` et
-`panne-base.json`. L'outil de comparaison se relance : `npm run mesure:comparer`.
+`apres-performances.json`, `avant-charge.json`, `apres-charge.json`, `petite-machine.json`, `avant-panne-base.json`,
+`panne-base.json` et `grandes-villes.json`. L'outil de comparaison se relance : `npm run mesure:comparer`.
 
 Ce qui n'est pas mesuré ici : les pages réellement indexées et les clics. Google ne lit pas la machine d'essai. Le suivi
 après la mise en ligne est dans [PROTOCOLE.md](PROTOCOLE.md).

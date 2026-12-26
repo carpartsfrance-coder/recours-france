@@ -10,7 +10,7 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 
 | Quand | Étape | Ce qui change pour le public |
 |---|---|---|
-| Tout de suite | 1. Deux réparations urgentes : la fuite des liens privés, deux tâches à l'arrêt | Rien de visible, une faille en moins |
+| Tout de suite | 1. Trois réparations urgentes : la fuite des liens privés, les erreurs des grandes villes, deux tâches à l'arrêt | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
 | Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
@@ -29,6 +29,9 @@ part, la connexion est en lecture seule : la base refuse d'elle-même toute écr
 bash scripts/sur-production.sh npm run publication -- etat
 ```
 
+Votre base coupe toute requête au bout de douze secondes. Ces commandes lèvent cette limite, pour elles seules : certaines
+durent des minutes. Le site garde la sienne.
+
 Une seule fois, pour avoir les nouvelles commandes sur votre ordinateur :
 
 ```bash
@@ -45,7 +48,7 @@ connexion qui envoie au moins 30 Mbit/s. Coupé, l'import reprend où il en éta
 > signalements, les avis et les justificatifs, alors qu'il affirmait le contraire. Il refuse maintenant une base déjà
 > utilisée. Les registres se mettent à jour avec `npm run collecte:importer`, qui ne vide jamais rien.
 
-## 1. Tout de suite : deux réparations
+## 1. Tout de suite : trois réparations
 
 ### La fuite des liens privés
 
@@ -74,6 +77,24 @@ bash scripts/sur-production.sh npm run liens-prives -- --appliquer
 Tout ce passage a été suivi à la lettre depuis une copie neuve du projet, sur une base au format d'aujourd'hui : la version
 corrigée se construit seule, la page publique ne montre plus de lien privé, un dossier en attente ou retiré répond
 « introuvable », et les liens fermés le sont sans perdre un dossier.
+
+### Les erreurs des grandes villes
+
+Relevé sur votre site le 26 décembre : 5 fiches de sociétés sur 60, et les plus grandes pages de l'annuaire (Paris, Marseille,
+Nice), répondent par une erreur au bout de douze secondes, à chaque visite. Google les prend pour des pages cassées. La cause
+est prouvée ([DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2) : la base lit toutes les sociétés de la ville pour en montrer huit.
+
+Le correctif tient dans trois fichiers, `0a3ea98`, et ne dépend de rien d'autre. Sur dix millions de sociétés fictives, ces pages
+passent de l'erreur à moins de deux secondes. Les listes gardent les mêmes sociétés et les mêmes nombres ; seuls peuvent changer
+l'ordre de communes à égalité et le choix des huit entreprises voisines. **Il n'est pas en ligne : il attend votre accord.** Pour
+le publier vous-même :
+
+```bash
+git fetch origin && git push origin 0a3ea98:main
+```
+
+Quelques minutes plus tard, `https://recours-france.fr/annuaire/autre/75-paris` doit s'ouvrir. La nouvelle version du site n'a pas
+ce défaut : si vous passez directement à l'étape 6, ce correctif devient inutile.
 
 ### Les rappels et les contestations ne tournent pas
 
