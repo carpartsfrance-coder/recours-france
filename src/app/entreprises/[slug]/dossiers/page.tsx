@@ -8,6 +8,7 @@ import { chargerEntreprise } from "@/lib/fiche";
 import { versDossier } from "@/lib/dossiers";
 import { statistiquesEntreprise } from "@/lib/stats";
 import { formatNombre, formatSiren } from "@/lib/format";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -78,7 +79,7 @@ export default async function TousLesDossiers({
       <div className="rfi-conteneur" style={{ padding: "32px 32px 26px" }}>
         <h1 className="rfi-h1">Dossiers enregistrés</h1>
         <p className="rfi-chapo" style={{ maxWidth: 780 }}>
-          {entreprise.denomination} — SIREN {formatSiren(entreprise.siren)}. {formatNombre(total)} dossier
+          {entreprise.denomination} — {typo(`SIREN ${formatSiren(entreprise.siren)}`)}. {formatNombre(total)} dossier
           {total > 1 ? "s" : ""} déposé{total > 1 ? "s" : ""} par des consommateurs, dont{" "}
           {formatNombre(stats.verifies)} vérifié{stats.verifies > 1 ? "s" : ""} sur les douze derniers mois.
           Seuls les dossiers avec justificatif entrent dans les taux publiés.

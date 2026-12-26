@@ -6,6 +6,7 @@ import { prisma } from "@/lib/db";
 import { chargerEntreprise } from "@/lib/fiche";
 import { AVIS_ACTIFS } from "@/lib/config";
 import { formatDate, formatNombre, formatSiren } from "@/lib/format";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -80,7 +81,7 @@ export default async function TousLesAvis({
       <div className="rfi-conteneur" style={{ padding: "32px 32px 26px" }}>
         <h1 className="rfi-h1">Avis des consommateurs</h1>
         <p className="rfi-chapo" style={{ maxWidth: 780 }}>
-          {entreprise.denomination} — SIREN {formatSiren(entreprise.siren)}. Appréciations subjectives,
+          {entreprise.denomination} — {typo(`SIREN ${formatSiren(entreprise.siren)}`)}. Appréciations subjectives,
           distinctes des dossiers documentés. Seuls les avis rattachés à un dossier avec justificatif entrent dans la
           moyenne publiée.
         </p>

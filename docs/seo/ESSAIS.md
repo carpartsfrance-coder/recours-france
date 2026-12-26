@@ -6,7 +6,7 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 51 fichiers, 493 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
+| `npm test` | 51 fichiers, 494 essais ; chacun crée puis supprime sa base locale | 1 min 50 s |
 | `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
 | `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 22 contrôles | 12 s |

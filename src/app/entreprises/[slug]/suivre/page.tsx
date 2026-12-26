@@ -6,6 +6,7 @@ import { FormulaireAction } from "@/components/formulaire-action";
 import { chargerEntreprise } from "@/lib/fiche";
 import { suivreEntreprise } from "../actions";
 import { formatSiren } from "@/lib/format";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +35,7 @@ export default async function SuivreFiche({ params }: { params: Promise<{ slug: 
       <div className="rf-conteneur" style={{ padding: "36px 32px 56px", maxWidth: 760 }}>
         <h1 className="rf-h1 rf-h1--moyen">Suivre {entreprise.denomination}</h1>
         <p className="rf-texte rf-texte--fort rf-mt-12">
-          Recevez un email quand une annonce légale est publiée sur cette entreprise (SIREN{" "}
-          {formatSiren(entreprise.siren)}) : dépôt de comptes, changement de siège, procédure devant le tribunal,
+          Recevez un email quand une annonce légale est publiée sur cette entreprise ({typo(`SIREN ${formatSiren(entreprise.siren)}`)}) : dépôt de comptes, changement de siège, procédure devant le tribunal,
           fermeture.
         </p>
 

@@ -29,7 +29,7 @@ export default async function SignalerUneErreur({ params }: { params: Promise<{ 
           <div className="rf-min0">
             <h1 className="rf-h1 rf-h1--moyen">Signaler une erreur sur cette fiche</h1>
             <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 680 }}>
-              {typo("Fiche concernée : ")}<strong>{entreprise.denomination}</strong>, SIREN {formatSiren(entreprise.siren)}. {typo("Une information fausse est corrigée après examen, sous 15 jours.")}
+              {typo("Fiche concernée : ")}<strong>{entreprise.denomination}</strong>, {typo(`SIREN ${formatSiren(entreprise.siren)}`)}. {typo("Une information fausse est corrigée après examen, sous 15 jours.")}
             </p>
             <p className="rf-encart rf-encart--doux rf-mt-18">
               {typo("L’identité, les comptes et les annonces viennent des registres publics. Une erreur dans Sirene, au registre des entreprises ou au BODACC doit aussi être corrigée auprès d’eux : la fiche suit à la mise à jour suivante. Nous corrigeons nous-mêmes le reste : site rattaché, contacts, médiateur, affichage.")}

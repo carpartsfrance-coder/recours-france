@@ -93,6 +93,12 @@ test("un nombre ne se sépare pas de son unité en fin de ligne", () => {
   assert.equal(typo("entre 20,8 % et 1,5 M€, soit 12 €"), "entre 20,8\u00a0% et 1,5\u00a0M€, soit 12\u00a0€");
 });
 
+test("un numéro écrit par groupes ne se coupe pas en fin de ligne", () => {
+  assert.equal(typo("Le vendeur est EXEMPLE, SIREN 552 100 554, à Aix"), "Le vendeur est EXEMPLE, SIREN\u00a0552\u00a0100\u00a0554, à Aix");
+  assert.equal(typo("SIRET 552 100 554 00013 ou 04 42 00 00 02."), "SIRET\u00a0552\u00a0100\u00a0554\u00a000013 ou 04\u00a042\u00a000\u00a000\u00a002.");
+  assert.equal(typo("En 2024, 12 rue des Essais, 62340 Guînes, 3 dossiers"), "En 2024, 12 rue des Essais, 62340 Guînes, 3 dossiers", "le reste garde ses espaces");
+});
+
 test("une faute de frappe n'accuse pas un autre vendeur", () => {
   assert.equal(comparerNumero("552100545", "552100554").etat, "invalide", "deux chiffres inversés");
   assert.equal(comparerNumero("55210055400014", "552100554").etat, "invalide", "SIRET dont la clé est fausse");

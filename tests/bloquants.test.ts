@@ -256,7 +256,7 @@ test("une société, puis un site, retirés : ils ne reparaissent nulle part, qu
   const relever = async () => {
     const surfaces = await e.toutesLesSurfaces(base.prisma, recherches);
     // Ce que le visiteur a tapé lui est réaffiché : ce n'est pas une réponse du site.
-    const lisible = (a: string, t: string) => { const q = new URL(a, "http://x").searchParams.get("q"); return q ? t.replaceAll(q, "") : t; };
+    const lisible = (a: string, t: string) => { const q = new URL(a, "http://x").searchParams.get("q"); return q ? t.replaceAll("\u00a0", " ").replaceAll(q, "") : t; };
     return Object.fromEntries(Object.entries(RETIRES).map(([nom, motifs]) => [nom, [...surfaces].filter(([a, t]) => motifs.some((m) => m.test(lisible(a, t)))).map(([a]) => a).sort()]));
   };
   const avant = await relever();

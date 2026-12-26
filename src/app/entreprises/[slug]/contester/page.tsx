@@ -7,6 +7,7 @@ import { chargerEntreprise } from "@/lib/fiche";
 import { contesterSignalement } from "../actions";
 import { formatSiren } from "@/lib/format";
 import { DELAI_REPONSE_JOURS } from "@/lib/contestations";
+import { typo } from "@/lib/typographie";
 
 export const dynamic = "force-dynamic";
 
@@ -44,7 +45,7 @@ export default async function Contester({
           <div className="rf-min0">
             <h1 className="rf-h1 rf-h1--moyen">Contester un signalement</h1>
             <p className="rf-texte rf-texte--fort rf-mt-12" style={{ maxWidth: 680 }}>
-              Fiche concernée : <strong>{entreprise.denomination}</strong>, SIREN {formatSiren(entreprise.siren)}.
+              Fiche concernée : <strong>{entreprise.denomination}</strong>, {typo(`SIREN ${formatSiren(entreprise.siren)}`)}.
               Cette démarche est gratuite et ouverte à toute personne habilitée à représenter l’entreprise.
             </p>
 
