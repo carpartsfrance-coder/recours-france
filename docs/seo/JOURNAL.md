@@ -30,7 +30,10 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 - [x] P2 : mesure d'impact : groupes A/B/C/D, relevés Google, comptages, tableau de bord ([PROTOCOLE.md](PROTOCOLE.md), `/admin/mesure`)
 - [x] Essais bloquants, démonstration de bout en bout, cache chaud, parcours et captures dans un vrai navigateur ([ESSAIS.md](ESSAIS.md))
 - [x] Mesures de charge, coût par lot, extrapolation ([CHARGE.md](CHARGE.md))
-- [ ] Livraison ([LIVRAISON.md](LIVRAISON.md), [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md))
+- [x] Livraison ([LIVRAISON.md](LIVRAISON.md), [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md))
+
+Le développement est terminé. La suite appartient au propriétaire : pousser la branche, puis suivre
+[MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) dans l'ordre, en commençant par les deux réparations urgentes.
 
 ## Décisions prises
 
@@ -103,9 +106,9 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 |---|---|---|
 | Migration aller-retour, index sans blocage | 2 | `npm test` |
 | Imports, BODACC, comptes | 40 | idem |
-| Analyses, parcours, référentiels, graphique | 34 | idem |
+| Analyses, parcours, référentiels, graphique | 35 | idem |
 | Pannes, routes, disponibilité, réglages laissés vides | 17 | idem |
-| Base muette, sonde de l'hébergeur, foule à l'entrée, extinction | 13 | idem |
+| Base muette, sonde de l'hébergeur, foule à l'entrée, extinction, redirection | 14 | idem |
 | Robot : réseau, lecture, enregistrement | 81 | idem |
 | Contacts et médiateur affichés | 3 | idem |
 | Composition, décision, versions, simulation, conditions de vente, plan de site | 65 | idem |
@@ -120,7 +123,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 | SignalConso, DGCCRF | 6 | idem |
 | NAF 2025, anciens noms, numéros en double | 12 | idem |
 | Matrice des champs | 7 | idem |
-| Décisions humaines, administration, masques | 34 | idem |
+| Décisions humaines, administration, masques | 35 | idem |
 | Essai A/B/C/D, relevés Google, comptages, statistiques | 59 | idem |
 | Vague complète à blanc, Google inventé : 1 000, 4 000 et 10 000 fiches | 18 contrôles chacune | `npm run essai:vague` ([rapport](releves/repetition-vague.md)) |
 | Boutons de l'administration dans un vrai navigateur | 22 gestes | à la main, sur la démonstration |
@@ -177,3 +180,4 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 - Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
   « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.
+- Le formulaire de réclamation arrive avec trois réponses déjà cochées, comme avant : à décider par le propriétaire.
