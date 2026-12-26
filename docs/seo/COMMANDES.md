@@ -130,7 +130,8 @@ Un retrait demandé par une personne ou par l'Insee ne s'annule jamais par un re
 ## Erreurs rencontrées pendant ces essais
 
 Au premier passage, une seule commande a échoué : la démonstration reprenait un réglage laissé dans le fichier `.env` de
-l'ordinateur. Elle les ignore maintenant, comme tous les essais. Au second passage, les trente-deux ont réussi.
+l'ordinateur. Elle les ignore maintenant, comme tous les essais. Au second passage, les trente-deux ont réussi. Les deux commandes
+de suivi, ajoutées ensuite, aussi.
 
 **Pas essayé ici**, faute d'accès : télécharger une source officielle, relire une société auprès des vrais registres, visiter
 un vrai site, interroger la vraie Search Console, envoyer un vrai courriel. Les quatre premières ont été jouées contre une
