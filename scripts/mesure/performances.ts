@@ -44,7 +44,10 @@ async function echantillon(sql: string, prefixe: string): Promise<string[]> {
 async function main() {
   const modeles: { nom: string; chemins: string[]; charge: string }[] = [
     { nom: "accueil", chemins: ["/"], charge: "/" },
-    { nom: "fiche entreprise", chemins: await echantillon(`SELECT slug FROM "Entreprise" WHERE siren LIKE '00%' AND "etatAdministratif"='ACTIVE' ORDER BY md5(siren || 'perf') LIMIT ${PAR_MODELE}`, "/entreprises/"), charge: "/entreprises/allopneus-327125878" },
+    // Celles que l'on propose à Google : leur page est préparée d'avance.
+    { nom: "société avec des comptes", chemins: await echantillon(`SELECT slug FROM "Entreprise" e WHERE "etatAdministratif"='ACTIVE' AND EXISTS (SELECT 1 FROM "CompteAnnuel" c WHERE c."entrepriseId" = e.id) ORDER BY md5(siren || 'perf') LIMIT ${PAR_MODELE}`, "/entreprises/"), charge: "/entreprises/cdiscount-424059822" },
+    // Toutes les autres : rien n'est préparé, la page se compose quand on la demande.
+    { nom: "société sans donnée", chemins: await echantillon(`SELECT slug FROM "Entreprise" e WHERE siren LIKE '00%' AND "etatAdministratif"='ACTIVE' AND NOT EXISTS (SELECT 1 FROM "CompteAnnuel" c WHERE c."entrepriseId" = e.id) AND NOT EXISTS (SELECT 1 FROM "Evenement" v WHERE v."entrepriseId" = e.id) ORDER BY md5(siren || 'perf') LIMIT ${PAR_MODELE}`, "/entreprises/"), charge: "/entreprises/allopneus-327125878" },
     { nom: "boutique", chemins: await echantillon(`SELECT slug FROM "Boutique" WHERE "entrepriseId" IS NOT NULL ORDER BY md5(slug) LIMIT ${PAR_MODELE}`, "/boutiques/"), charge: "/boutiques/allopneus-com" },
     { nom: "secteur", chemins: ["/annuaire/automobile", "/annuaire/travaux", "/annuaire/autre", "/annuaire/restauration"], charge: "/annuaire/automobile" },
     { nom: "commune", chemins: await echantillon(`SELECT DISTINCT 'autre/13-bouches-du-rhone/' || "communeSlug" AS slug FROM "Entreprise" WHERE departement='13' AND secteur='autre' LIMIT 5`, "/annuaire/"), charge: "/annuaire/automobile/13-bouches-du-rhone/marseille" },

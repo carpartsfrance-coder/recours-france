@@ -191,9 +191,12 @@ Même machine, même inventaire, avant toute correction :
 
 - [avant-pages.json](releves/avant-pages.json) : 29 adresses, trois identités ;
 - [avant-graphe.json](releves/avant-graphe.json) : parcours complet des liens ;
-- [avant-performances.json](releves/avant-performances.json) : temps, requêtes SQL, poids.
+- [avant-performances.json](releves/avant-performances.json) : temps, requêtes SQL, poids (repris le 26 décembre, le premier
+  compteur de requêtes comptait trop) ;
+- [avant-charge.json](releves/avant-charge.json) : passage d'un robot, foule, adresses inventées.
 
-Une fiche demandait environ 37 requêtes SQL à son premier affichage.
+Une fiche demandait une vingtaine de requêtes SQL à son premier affichage. Une société inconnue répondait par une erreur 500,
+en deux secondes. Une recherche en prenait autant.
 
 ## 7. Ce qui manque pour aller plus loin
 

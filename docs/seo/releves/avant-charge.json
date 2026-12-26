@@ -1,0 +1,67 @@
+{
+ "base": "http://localhost:3300",
+ "faitLe": "2026-12-26T02:44:30.171Z",
+ "situations": [
+  {
+   "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+   "demandes": 2000,
+   "par seconde": 45,
+   "médiane (ms)": 86,
+   "P95 (ms)": 114,
+   "P99 (ms)": 129,
+   "au pire (ms)": 319,
+   "calcul par page (ms)": 41.1,
+   "mémoire (Mo)": "143 → 299 (pointe 305)",
+   "disque ajouté (Mo)": null,
+   "statuts": {
+    "200": 2000
+   }
+  },
+  {
+   "situation": "les 500 dernières, une seconde fois",
+   "demandes": 500,
+   "par seconde": 266,
+   "médiane (ms)": 13,
+   "P95 (ms)": 32,
+   "P99 (ms)": 43,
+   "au pire (ms)": 46,
+   "calcul par page (ms)": 5.8,
+   "mémoire (Mo)": "299 → 334 (pointe 341)",
+   "disque ajouté (Mo)": null,
+   "statuts": {
+    "200": 500
+   }
+  },
+  {
+   "situation": "foule de 100 visiteurs pendant 10 s",
+   "demandes": 1663,
+   "par seconde": 145,
+   "médiane (ms)": 283,
+   "P95 (ms)": 1249,
+   "P99 (ms)": 3059,
+   "au pire (ms)": 3279,
+   "calcul par page (ms)": 11.4,
+   "mémoire (Mo)": "334 → 375 (pointe 386)",
+   "disque ajouté (Mo)": null,
+   "statuts": {
+    "200": 1663
+   }
+  },
+  {
+   "situation": "adresses inventées (10 à la fois)",
+   "demandes": 1000,
+   "par seconde": 5,
+   "médiane (ms)": 1853,
+   "P95 (ms)": 1907,
+   "P99 (ms)": 1918,
+   "au pire (ms)": 1920,
+   "calcul par page (ms)": 21.2,
+   "mémoire (Mo)": "375 → 371 (pointe 406)",
+   "disque ajouté (Mo)": null,
+   "statuts": {
+    "500": 1000
+   }
+  }
+ ],
+ "note": "La place sur le disque a été relevée à part, l'outil surveillant le dossier du nouveau site : après ce passage, 2 080 fiches occupaient 494 Mo dans .next/server/app/entreprises (commande du), soit 237 Ko par fiche visitée, jamais effacés."
+}

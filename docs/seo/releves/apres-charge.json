@@ -1,0 +1,66 @@
+{
+ "base": "http://localhost:3310",
+ "faitLe": "2026-12-26T02:50:31.333Z",
+ "situations": [
+  {
+   "situation": "robot, fiches jamais ouvertes (4 à la fois)",
+   "demandes": 2000,
+   "par seconde": 44,
+   "médiane (ms)": 88,
+   "P95 (ms)": 118,
+   "P99 (ms)": 133,
+   "au pire (ms)": 439,
+   "calcul par page (ms)": 50.4,
+   "mémoire (Mo)": "148 → 314 (pointe 317)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 2000
+   }
+  },
+  {
+   "situation": "les 500 dernières, une seconde fois",
+   "demandes": 500,
+   "par seconde": 276,
+   "médiane (ms)": 12,
+   "P95 (ms)": 29,
+   "P99 (ms)": 38,
+   "au pire (ms)": 47,
+   "calcul par page (ms)": 6.5,
+   "mémoire (Mo)": "314 → 339 (pointe 351)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 500
+   }
+  },
+  {
+   "situation": "foule de 100 visiteurs pendant 10 s",
+   "demandes": 2809,
+   "par seconde": 277,
+   "médiane (ms)": 274,
+   "P95 (ms)": 664,
+   "P99 (ms)": 2294,
+   "au pire (ms)": 3021,
+   "calcul par page (ms)": 7.3,
+   "mémoire (Mo)": "339 → 384 (pointe 384)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "200": 2809
+   }
+  },
+  {
+   "situation": "adresses inventées (10 à la fois)",
+   "demandes": 1000,
+   "par seconde": 111,
+   "médiane (ms)": 85,
+   "P95 (ms)": 122,
+   "P99 (ms)": 129,
+   "au pire (ms)": 161,
+   "calcul par page (ms)": 17.4,
+   "mémoire (Mo)": "384 → 394 (pointe 394)",
+   "disque ajouté (Mo)": 0,
+   "statuts": {
+    "404": 1000
+   }
+  }
+ ]
+}
