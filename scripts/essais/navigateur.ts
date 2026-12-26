@@ -35,8 +35,14 @@ const SITUATIONS: [string, string][] = [
   ["place-de-marche", "/boutiques/marche-exemple-fr"],
   ["boutique-riche", "/boutiques/pneus-exemple-fr"],
   ["annuaire", "/annuaire/automobile/13-bouches-du-rhone"],
+  ["boutiques", "/boutiques"],
+  ["recherche-site", "/entreprises?q=pneus-exemple.fr"],
+  ["signaler-site", "/signaler?q=pneus-exemple.fr"],
   ["accueil", "/"],
 ];
+
+/** Une capture ne fait pas défiler la page : les images du bas attendraient toujours d'être demandées. */
+const TOUT_CHARGER = `(async () => { for (const i of document.images) i.loading = "eager"; await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; })))); })()`;
 
 const ECRANS = [
   { nom: "telephone", viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true },
@@ -111,7 +117,7 @@ async function main() {
       page.on("pageerror", (e: Error) => erreurs.push(e.message));
       page.on("console", (m: { type(): string; text(): string }) => { if (m.type() === "error") erreurs.push(m.text()); });
       page.on("request", (r: { url(): string }) => { const u = new URL(r.url()); if (u.protocol.startsWith("http") && u.origin !== site) dehors.push(u.origin); });
-      const photo = async (nom: string) => { await page.evaluate("window.scrollTo(0, 0)"); await page.screenshot({ path: path.join(sortie, `parcours-${nom}-${ecran.nom}.png`), fullPage: true }); };
+      const photo = async (nom: string) => { await page.evaluate("window.scrollTo(0, 0)"); await page.evaluate(TOUT_CHARGER); await page.screenshot({ path: path.join(sortie, `parcours-${nom}-${ecran.nom}.png`), fullPage: true }); };
       const haut = async (titre: string) => { const b = await page.getByRole("heading", { name: titre }).boundingBox(); return b !== null && b.y >= 0 && b.y < ecran.viewport.height; };
       const texte = async () => (await page.locator("body").innerText()).replace(/[\s  ]+/g, " ");
 
@@ -205,6 +211,7 @@ async function main() {
             vu.deborde ? `déborde de ${vu.deborde} px` : "", vu.dehors.length ? `sort de l’écran : ${vu.dehors.join(" ; ")}` : "", vu.colles.length ? `mots collés : ${vu.colles.join(" ; ")}` : "",
             vu.dehorsMalFaits.length ? `liens extérieurs à revoir : ${vu.dehorsMalFaits.join(" ; ")}` : "", erreurs[0] ?? "",
           ].filter(Boolean);
+          await page.evaluate(TOUT_CHARGER);
           await page.screenshot({ path: path.join(sortie, `${nom}-${ecran.nom}.png`), fullPage: true });
           dire(r.status() === 200 && defauts.length === 0, `${nom}, ${ecran.nom} : ${r.status()}${defauts.length ? `, ${defauts.join(" — ")}` : ""}`);
           await page.close();

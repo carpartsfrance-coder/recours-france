@@ -296,6 +296,12 @@ bash scripts/sur-production.sh npm run publication -- annuler <numéro>
 Les fiches reprennent leur version d'avant ; celles qui venaient d'entrer sortent de Google. Les données lues restent en
 base, et une fiche retirée ne revient pas.
 
+La nuit suivante ne refait pas ce que vous venez d'annuler. La cause corrigée, demandez-le :
+
+```bash
+bash scripts/sur-production.sh npm run publication -- initialiser
+```
+
 **Un plan de site** aussi, avec `npm run plan -- restaurer`.
 
 ## Remettre l'ancien site

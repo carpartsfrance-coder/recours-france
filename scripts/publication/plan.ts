@@ -22,13 +22,18 @@ async function controler(adresse: string, echantillon: number): Promise<number> 
   const debut = Date.now();
   let defauts = 0;
   const signaler = (m: string) => { defauts++; if (defauts <= 40) console.log(`  ✗ ${m}`); };
-  const lire = async (url: string) => { const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "RecoursFrance-controle/1.0" } }); return { r, corps: await r.text() }; };
+  const demander = async (url: string) => { const r = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(20_000), headers: { "user-agent": "RecoursFrance-controle/1.0" } }); return { r, corps: await r.text() }; };
+  // Une connexion que le serveur vient de fermer n'est pas un défaut du plan : on redemande une fois.
+  const lire = (url: string) => demander(url).catch(() => demander(url));
   const locaux = (xml: string) => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => new URL(m[1].replace(/&amp;/g, "&")).pathname);
   const { r, corps } = await lire(`${adresse}/sitemap-index.xml`);
   if (r.status !== 200) throw new Error(`L’index répond ${r.status}.`);
   const fichiers = locaux(corps);
   if (!fichiers.length) signaler("l’index ne cite aucun fichier");
   const vues = new Map<string, string>();
+  // Tirage au hachage : le même échantillon à chaque contrôle, réparti sur tous les fichiers. Il se
+  // fait fichier par fichier : trier un million d'adresses d'un coup figeait l'outil plusieurs secondes.
+  let tirage: [string, string][] = [];
   for (const f of fichiers) {
     const { r: rf, corps: xml } = await lire(adresse + f);
     const liste = locaux(xml);
@@ -36,15 +41,16 @@ async function controler(adresse: string, echantillon: number): Promise<number> 
     if (!xml.startsWith("<?xml") || !xml.trimEnd().endsWith("</urlset>")) signaler(`${f} n’est pas un fichier XML lisible`);
     else if (!liste.length) signaler(`${f} est vide`);
     if (liste.length > ADRESSES_MAX || Buffer.byteLength(xml) > OCTETS_MAX) signaler(`${f} dépasse les limites du protocole`);
-    for (const c of liste) { if (vues.has(c)) signaler(`${c} est dans ${vues.get(c)} et dans ${f}`); vues.set(c, f); }
+    for (const c of liste) { if (vues.has(c)) signaler(`${c} est dans ${vues.get(c)} et dans ${f}`); vues.set(c, f); tirage.push([createHash("md5").update(c).digest("hex"), c]); }
+    tirage = tirage.sort((a, b) => (a[0] < b[0] ? -1 : 1)).slice(0, echantillon);
     console.log(`  ${f} : ${nombre(liste.length)} adresses, ${nombre(Math.round(Buffer.byteLength(xml) / 1024))} Ko`);
   }
-  // Tirage au hachage : le même échantillon à chaque contrôle, réparti sur tous les fichiers.
-  const tirage = [...vues.keys()].map((c) => [createHash("md5").update(c).digest("hex"), c]).sort().slice(0, echantillon).map(([, c]) => c);
-  const file = [...tirage];
+  const file = tirage.map(([, c]) => c);
   await Promise.all(Array.from({ length: 4 }, async () => {
     for (let c = file.pop(); c; c = file.pop()) {
-      const { r: rp, corps: html } = await lire(adresse + c);
+      const lue = await lire(adresse + c).catch((e: Error) => { signaler(`${c} ne répond pas : ${e.message}`); return null; });
+      if (!lue) continue;
+      const { r: rp, corps: html } = lue;
       if (rp.status !== 200) { signaler(`${c} répond ${rp.status}`); continue; }
       const canonique = html.match(/<link rel="canonical" href="([^"]+)"/)?.[1];
       if (!canonique || (new URL(canonique).pathname.replace(/\/$/, "") || "/") !== c) signaler(`${c} a pour adresse canonique ${canonique ?? "rien"}`);

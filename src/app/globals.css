@@ -1483,6 +1483,11 @@ button {
   padding-top: 10px;
   padding-bottom: 10px;
 }
+/* Le fil d'une fiche boutique s'aligne sur la fiche, un peu plus large que les autres pages. */
+.rf-fil:has(+ main .rfb) .rf-conteneur {
+  max-width: 1200px;
+  padding-inline: clamp(18px, 2.4vw, 32px);
+}
 .rf-fil__sep {
   padding: 0 8px;
   color: var(--rf-texte-desactive);
@@ -6003,6 +6008,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-btn--clair:hover { background: var(--f-fond); border-color: var(--f-titre); }
 .rff-lien { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; font-size: 15px; font-weight: 600; color: var(--f-lien); text-decoration: none; }
 .rff-lien:hover { text-decoration: underline; }
+.rff-source + .rff-lien { margin-top: 8px; }
 .rff-lien svg { flex: none; }
 
 /* ── Haut de fiche ─────────────────────────────────────────────────────────

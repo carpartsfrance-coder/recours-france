@@ -73,6 +73,16 @@ référence ; les cases ci-dessous suivent son ordre.
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
 | 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |
 | 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
+| 26 déc. | Un réglage laissé vide vaut sa valeur par défaut, jamais zéro ; une ouverture illisible ferme | un champ vide dans Render coupait une fonction sans le dire |
+| 26 déc. | Toute requête du site est bornée des deux côtés, base et connexion | une base qui se tait sans raccrocher bloquait le site jusqu'à son redémarrage |
+| 26 déc. | Une commande lancée sur la vraie base est en lecture seule, sauf « oui » (`scripts/sur-production.sh`) | une faute de frappe ne doit rien effacer |
+| 26 déc. | Revenir à l'ancien site se fait par `git revert`, en gardant `schema.prisma`, après avoir appliqué les retraits aux anciennes tables | sinon Render refuserait de démarrer, et les fiches retirées reparaîtraient |
+| 26 déc. | Une tâche arrêtée rend sa place ; la nuit redit chaque minute qu'elle est vivante | un arrêt brutal bloquait la nuit suivante |
+| 26 déc. | Les listes de l'annuaire se recalculent par paquets ; la simulation ne garde que des empreintes | la mémoire manquait à dix millions de sociétés |
+| 26 déc. | Recherche : le nom exact d'abord, trois recherches larges à la fois, six secondes au plus | vingt recherches à la fois arrêtaient tout le site |
+| 26 déc. | Les fiches retirées s'effacent du cache avant toutes les autres | elles pouvaient attendre derrière un million de pages |
+| 26 déc. | Une publication annulée ne se refait pas toute seule la nuit suivante | l'annulation n'aurait tenu qu'un jour |
+| 26 déc. | Les essais ignorent les réglages du fichier `.env` | un réglage de l'ordinateur faisait échouer la démonstration |
 
 ## Ce qui a été vérifié
 
@@ -101,12 +111,17 @@ référence ; les cases ci-dessous suivent son ordre.
 | Essais bloquants du cahier des charges | 7 parcours complets | `npm test` ([ESSAIS.md](ESSAIS.md)) |
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
 | Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 22 contrôles | `npm run essai:cache` |
-| Premier visiteur et 12 situations, téléphone et ordinateur | 58 contrôles | `npm run essai:navigateur` |
+| Premier visiteur et 15 situations, téléphone et ordinateur | 64 contrôles | `npm run essai:navigateur` |
+| Recherche : nom exact, site, faute de frappe, affluence | 5 | `npm test` |
+| Panne de la base sous 20 visiteurs : coupée, muette, lente | relevé | `npm run mesure:panne` |
+| Nuit, simulation, recherche, retrait, plan de site et retour arrière sur dix millions de sociétés fictives | relevé | [CHARGE.md](CHARGE.md) |
+| Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 44 fichiers d'essai, 452 essais, tous réussis en 1 min 46 s avec cinq processus.
+Au 26 décembre : 46 fichiers d'essai, 468 essais, tous réussis en 1 min 52 s avec quatre processus.
 
-**Avant et après, sur le même stock** (7 053 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
-de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)) :
+**Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
+de l'accueil et sans JavaScript ([avant](releves/avant-graphe.json), [après](releves/apres-graphe.json)). Le comparatif
+complet est dans [AVANT-APRES.md](AVANT-APRES.md).
 
 | | Avant | Après |
 |---|---:|---:|
@@ -127,8 +142,7 @@ la moitié en 3 clics, 95 % en 4, la plus lointaine en 5 ; 1 476 numéros de pag
 30 405 adresses au plan de site, sans doublon, toutes atteintes aussi par un lien
 ([relevé](releves/apres-graphe-volume.json)).
 
-Débits relevés sur 100 000 sociétés fictives : 7 370 unités légales par seconde à la création, 13 492 au rejeu sans
-changement ; 7 831 établissements ; 1 857 annonces BODACC.
+Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE.md](CHARGE.md).
 
 ## Reste à signaler au propriétaire
 

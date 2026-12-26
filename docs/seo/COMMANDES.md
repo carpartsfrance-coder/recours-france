@@ -92,6 +92,7 @@ essayé, faute d'accès.
 | Je veux | Commande | Durée |
 |---|---|--:|
 | Annuler une publication : chaque fiche reprend sa version d'avant | `npm run publication -- annuler <numéro>` | @@26 |
+| La refaire, une fois la cause corrigée | `npm run publication -- initialiser`, puis la nuit | — |
 | Remettre le plan de site précédent | `npm run plan -- restaurer` | @@27 |
 | Revenir à la règle du 30 septembre | `REGLE_INDEXATION=origine` dans Render, puis la nuit | — |
 | Éteindre une fonction | son interrupteur à `non` : `PAGES_SUIVANTES`, `LIENS_ENTRE_FICHES`, `SELECTIONS`, `ESSAIS`, `COMPTAGES`, `MEMOIRE_PAGES` | — |

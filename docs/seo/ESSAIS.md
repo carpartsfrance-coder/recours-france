@@ -6,16 +6,21 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 44 fichiers, 452 essais ; chacun crée puis supprime sa base locale | 1 min 46 s (5 processus) |
+| `npm test` | 46 fichiers, 468 essais ; chacun crée puis supprime sa base locale | 1 min 52 s (4 processus) |
+| `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
 | `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 22 contrôles | 12 s |
-| `npm run essai:navigateur` | Premier visiteur et 12 situations, au téléphone et à l'ordinateur ; 58 contrôles et les captures | 22 s |
+| `npm run essai:navigateur` | Premier visiteur et 15 situations, au téléphone et à l'ordinateur ; 64 contrôles et les captures | 25 s |
 | `npm run essai:vague` | Répétition de l'essai A/B/C/D avec des données Google inventées | 1 min 48 s |
 | `npm run mesure:explorer` | Parcours de tout le site par les seuls liens HTML | 18 min pour 120 000 sociétés |
+| `npm run mesure:panne` | La base coupée, puis muette, puis lente, avec 20 visiteurs sur le site | 2 min |
+| `npm run mesure:comparer` | Deux versions du site sur les mêmes sociétés, phrase par phrase ([AVANT-APRES.md](AVANT-APRES.md)) | 7 min pour 7 447 fiches |
+| `npm run essai:grand-stock` | Une base fictive de dix millions de sociétés, pour lancer dessus la nuit et le site ([CHARGE.md](CHARGE.md)) | 4 min 32 s |
 
-`essai:cache` et `essai:navigateur` demandent un site construit (`npm run build`) ; ils le lancent, le redémarrent et
-l'arrêtent eux-mêmes. `essai:vague` et `mesure:explorer` visent un site déjà lancé (`npm start`). Tous refusent une base qui
-n'est pas locale et nommée comme une base d'essai.
+Les essais ne prennent dans votre fichier `.env` que l'adresse de la base. `essai:cache`, `essai:navigateur` et
+`mesure:panne` demandent un site construit (`npm run build`) ; ils le lancent et l'arrêtent eux-mêmes. `essai:vague` et
+`mesure:explorer` visent un site déjà lancé (`npm start`). Tous refusent une base qui n'est pas locale et nommée comme une
+base d'essai.
 
 ## Les douze exigences bloquantes
 
@@ -46,7 +51,8 @@ robot sont servis sur la machine d'essai. Les relevés Google de `essai:vague` s
 **Contrôlé sur une source publique réelle.** Le contrat de la Search Console (document officiel de Google, révision
 du 16 décembre 2026) ; les noms de champs de l'ADEME et du registre national, dans des programmes publics qui les lisent.
 
-**Mesuré sur nos propres données.** L'avant et l'après sur le même stock de 7 053 sociétés et 393 boutiques.
+**Mesuré sur nos propres données.** L'avant et l'après sur le même stock de 7 054 sociétés et 393 boutiques
+([AVANT-APRES.md](AVANT-APRES.md)).
 
 **Pas encore confirmé.** Les sites officiels français et les sites marchands ne sont pas joignables depuis la machine
 d'essai. Avant d'ouvrir une source, faire son premier import avec `--simulation` et relire le rapport :
@@ -64,12 +70,28 @@ d'essai. Avant d'ouvrir une source, faire son premier import avec `--simulation`
 
 ## Défauts trouvés par ces essais
 
-Ils ont servi. Les plus sérieux, tous corrigés :
+Ils ont servi. Les plus sérieux, tous corrigés.
+
+**Déjà présents dans la version en ligne :**
 
 - la page publique d'un dossier affichait son lien privé (`fff4c76`) ;
-- un site qui changeait de société gardait l'ancienne comme vendeur « vérifié » (`976c94d`) ;
-- une sauvegarde restaurée ramenait les sociétés retirées depuis (`ef898dd`) ;
-- au téléphone, le SIREN d'un vendeur au nom long sortait de l'écran (`efa8399`) ;
+- le script de transfert vers la production aurait effacé les dossiers des consommateurs (`0d327b3`) ;
+- les relances et les contestations plantent au démarrage, faute de l'adresse du site (`6b351c8`) ;
+- après une coupure de la base, le site restait en panne jusqu'à son redémarrage (`a55ae6a`) ;
+- chaque fiche visitée s'écrivait sur le disque sans jamais en partir, et une page retirée en revenait (`6243ddc`) ;
+- un réglage numérique laissé vide valait zéro (`6b351c8`) ;
 - un récit d'exemple, laissé tel quel, devenait l'histoire du client (`6233525`) ;
 - le lien de suivi promis par courriel ne partait jamais (`3de33dd`) ;
-- après un redémarrage, une page retirée revenait depuis le disque, et le disque se remplissait sans fin.
+- chercher un nom parmi dix millions de sociétés prenait plus de quatre secondes, et vingt recherches à la fois
+  arrêtaient le site (`2fefaf8`).
+
+**Introduits par ce chantier, puis corrigés :**
+
+- un site qui changeait de société gardait l'ancienne comme vendeur « vérifié » (`976c94d`) ;
+- une sauvegarde restaurée, ou l'ancien site remis en place, ramenait les sociétés retirées depuis (`ef898dd`, `5097040`) ;
+- au téléphone, le SIREN d'un vendeur au nom long sortait de l'écran (`efa8399`) ;
+- une page de contact faite d'un seul formulaire passait pour vide ; un dépôt de comptes dont l'annonce tait l'exercice ne
+  se voyait pas (`7a3a998`) ;
+- une tâche arrêtée en route bloquait la suivante, parfois six heures (`238075f`, `2fefaf8`) ;
+- sur dix millions de sociétés, la deuxième nuit manquait de mémoire (`2fefaf8`) ;
+- une fiche retirée pouvait attendre son effacement derrière un million d'autres (`6f4cef1`).
