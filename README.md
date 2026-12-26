@@ -43,7 +43,7 @@ consommateur**.
 Prérequis : Node 22+, PostgreSQL 14+.
 
 ```bash
-npm install
+npm ci                        # pas « npm install », qui modifie package-lock.json
 cp .env.example .env          # renseigner DATABASE_URL et APP_SECRET
 createdb recours_france
 npm run db:push

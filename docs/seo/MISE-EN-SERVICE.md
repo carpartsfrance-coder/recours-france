@@ -31,8 +31,10 @@ bash scripts/sur-production.sh npm run publication -- etat
 Une seule fois, pour avoir les nouvelles commandes sur votre ordinateur :
 
 ```bash
-git fetch origin && git checkout claude/amazing-bohr-voiras && npm install
+git fetch origin && git checkout claude/amazing-bohr-voiras && npm ci
 ```
+
+Tapez bien `npm ci`, pas `npm install` : le second modifie un fichier du projet, et git refuse ensuite de changer de branche.
 
 Il faut Node 22 et `psql`, déjà nécessaires aux anciens scripts du projet. Les deux gros fichiers Sirene se lancent de votre
 ordinateur, pas de Render : le plus lourd pèse 2,7 Go, et Render ne dit pas s'il y a la place. Comptez 2 h 30, avec une
@@ -81,6 +83,10 @@ bash scripts/sur-production.sh npm run liens-prives
 ```bash
 bash scripts/sur-production.sh npm run liens-prives -- --appliquer
 ```
+
+Tout ce passage a été suivi à la lettre depuis une copie neuve du projet, sur une base au format d'aujourd'hui : la version
+corrigée se construit seule, la page publique ne montre plus de lien privé, un dossier en attente ou retiré répond
+« introuvable », et les liens fermés le sont sans perdre un dossier.
 
 ### Les rappels et les contestations ne tournent pas
 
@@ -190,7 +196,7 @@ Render, jamais dans le dépôt.
 Puis fusionnez la branche dans `main` :
 
 ```bash
-git checkout main && git pull && git merge --no-ff claude/amazing-bohr-voiras
+git checkout main && git pull && git merge --no-ff --no-edit claude/amazing-bohr-voiras
 ```
 ```bash
 git push origin main
@@ -344,7 +350,7 @@ d'avant, les deux autres étant celles qui changent d'elles-mêmes.
    ```
 
 Garder `prisma/schema.prisma` est essentiel : les nouvelles tables restent en place, et Render ne trouve rien à y changer.
-Pour reprendre plus tard le nouveau site, `git revert <numéro du retour>` rend exactement la même version.
+Pour reprendre plus tard le nouveau site, `git revert --no-edit <numéro du retour>` rend exactement la même version.
 
 **Le bouton « Rollback » de Render** n'est pas le bon chemin. Il remet l'ancien programme, dont la commande de préparation
 voudrait supprimer les nouvelles tables. Essayée sur la copie, elle s'arrête d'elle-même sans rien effacer, et le retour

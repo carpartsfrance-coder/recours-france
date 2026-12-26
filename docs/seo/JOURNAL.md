@@ -138,6 +138,7 @@ Le développement est terminé. La suite appartient au propriétaire : pousser l
 | Nuit, simulation, recherche, retrait, plan de site et retour arrière sur dix millions de sociétés fictives | relevé | [CHARGE.md](CHARGE.md) |
 | Site, nuit, première publication, imports et robot dans une machine de 512 Mo et un demi-processeur | relevé | idem |
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
+| Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
 Au 26 décembre : 52 fichiers d'essai, 496 essais, tous réussis en 1 min 50 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
