@@ -224,8 +224,13 @@ changer, et le site répondait à chaque contrôle fait pendant la construction.
 **Réglages posés** : `REGLE_INDEXATION`, `OUVERTURE_FICHES`, `MEMOIRE_PAGES_MO`, `PAGES_A_LA_FOIS` et `SECRET_INTERNE`, directement sur le site ; la
 tâche de nuit les reprend. **Après un changement sur le site, changez aussi la tâche** (`recours-compteurs-jn2p`).
 
-**Reste à faire dans Render** : « Health Check Path » = `/api/vivant`, et les tâches `recours-relances` et `recours-contestations`. Tant que la
-seconde n'existe pas, aucune contestation arrivée à échéance n'est traitée.
+**La tâche des contestations existe aussi**, créée le même jour avec votre accord : `recours-contestations-zs50`, chaque jour à 7 h 45 (heure
+universelle), décrite par `render-contestations.yaml` (Blueprint `recours-france-contestations`, à relancer à la main après un changement ; il
+lit la branche de travail, à passer sur `main` quand le fichier y sera). Répétée sur une base d'essai, avec deux contestations inventées :
+celle au délai dépassé retire le dossier et prépare deux courriels, l'autre ne bouge pas, et un second passage ne refait rien.
+
+**Reste à faire dans Render** : « Health Check Path » = `/api/vivant`, et la tâche `recours-relances`. Elle écrit aux consommateurs : à simuler
+d'abord (`npm run relances`, sans « --appliquer »).
 
 Le reste de cette étape décrit la marche suivie, pour mémoire.
 

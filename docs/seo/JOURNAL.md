@@ -213,8 +213,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   préparent les fiches depuis Render, l'ancien site en ligne. Répété dans un dossier neuf, sur 120 000 sociétés à l'ancien format. La
   tâche `recours-compteurs-jn2p` est créée et a tourné une fois, sur accord : base prête, plan de site conforme à celui en ligne.
 - **Nouveau site en ligne le 26 décembre à 20 h 05 UTC**, sur accord (`8368a4d`). Contrôles dans MISE-EN-SERVICE.md, étape 6. La tâche de nuit
-  suit `main` et partage les réglages du site. Reste : « Health Check Path », les tâches relances et contestations, la première nuit à
-  vérifier, puis les sources une par une et la règle par paliers. Un envoi sur `main` met aussitôt en ligne : les documents seuls restent
+  suit `main` et partage les réglages du site. La tâche `recours-contestations-zs50` est créée. Reste :
+  « Health Check Path », la tâche des relances (elle écrit aux consommateurs, à simuler avant), la première nuit à vérifier, puis les sources une par une et la règle par paliers. Un envoi sur `main` met aussitôt en ligne : les documents seuls restent
   sur la branche de travail.
 - Les alertes sur les tâches arrêtées tiennent en un courriel, une fois par semaine au plus. La première nuit en aurait envoyé une dizaine.
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié
