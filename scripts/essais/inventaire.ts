@@ -16,12 +16,12 @@
  *
  *   npm run essai:inventaire -- --taille=120000
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { exigerBaseLocale } from "./base-locale";
 
 exigerBaseLocale();
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const args = process.argv.slice(2);
 const option = (nom: string, defaut: number) =>
   Number(args.find((a) => a.startsWith(`--${nom}=`))?.split("=")[1] ?? defaut) || defaut;

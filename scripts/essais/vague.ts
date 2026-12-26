@@ -18,7 +18,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { ADRESSE } from "../../src/lib/adresse";
 import { ajouterJours, versJour } from "../../src/lib/dates";
 import { arreterEssai, demarrerEssai, preparerEssai } from "../../src/lib/mesure/conduire";
@@ -39,7 +39,7 @@ import { Graphe, liensEntreGroupes, mesurerGraphe } from "../mesure/graphe-liens
 import { exigerBaseLocale } from "./base-locale";
 
 exigerBaseLocale();
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const NOM = "vague-essai";
 /** L'effet inventé, en points : c'est lui que le rapport doit retrouver. */
 const EFFETS: Record<string, number> = { A: 0, B: 0.08, C: 0.04, D: 0.15 };

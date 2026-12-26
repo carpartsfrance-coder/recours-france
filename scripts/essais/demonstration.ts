@@ -10,7 +10,7 @@
  */
 import "./reglages";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { recalculerAnnuaire } from "../../src/lib/publication/annuaire";
 import { purger } from "../../src/lib/publication/purge";
 import { reconstruire, toucherTout } from "../../src/lib/publication/reconstruire";
@@ -21,7 +21,7 @@ import { poserVitrine } from "./vitrine";
 
 exigerBaseLocale();
 process.env.REGLE_INDEXATION ||= "services";
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function vitrine() {
   const debut = Date.now();

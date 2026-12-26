@@ -46,7 +46,7 @@ test("une requête du site est bornée des deux côtés, sans écraser un régla
   assert.equal(u.searchParams.get("schema"), "public");
   assert.equal(new URL(borner("postgresql://h/b?socket_timeout=60", 10_000)!).searchParams.get("socket_timeout"), "60");
   const tache = new URL(borner("postgresql://h/b", 0)!);
-  assert.deepEqual([...tache.searchParams], [["pool_timeout", "60"]], "une tâche de fond garde ses longues requêtes, et attend son tour une minute");
+  assert.deepEqual([...tache.searchParams], [["options", "-c statement_timeout=0"], ["pool_timeout", "60"]], "une tâche de fond lève la limite de la base, et attend son tour une minute");
   assert.equal(new URL(borner("postgresql://h/b?pool_timeout=5", 0)!).searchParams.get("pool_timeout"), "5");
   assert.equal(borner("illisible", 10_000), "illisible");
 });

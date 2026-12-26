@@ -14,7 +14,7 @@
  * redémarrage : SECRET_INTERNE=<le sien> npm run essai:cache -- --site=http://localhost:3310
  */
 import "./reglages";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { lever, retirer } from "../../src/lib/faits/retraits";
 import { purger } from "../../src/lib/publication/purge";
 import { reconstruire } from "../../src/lib/publication/reconstruire";
@@ -32,7 +32,7 @@ async function main() {
   const lance: SiteLance | null = typeof o.site === "string" ? null : await lancerSite(Number(o.port ?? 3310));
   if (lance) process.env.SECRET_INTERNE = lance.secret;
   const site = lance?.site ?? texte(o.site, "").replace(/\/+$/, "");
-  const prisma = new PrismaClient();
+  const prisma = ouvrirLaBase();
   let rates = 0;
   const dire = (ok: boolean, quoi: string) => { if (!ok) rates++; console.log(`  ${ok ? "✓" : "✗"} ${quoi}`); };
 

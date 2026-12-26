@@ -9,12 +9,12 @@
  * projet, et effacez-le une fois la reprise faite.
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { emporterRetraits, reprendreRetraits, type RetraitEmporte } from "../../src/lib/faits/retraits-reprise";
 import { purger } from "../../src/lib/publication/purge";
 import { autoriserEcriture, nombre, options } from "../collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function main() {
   const { libres: [action, fichier] } = options();

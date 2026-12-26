@@ -14,6 +14,8 @@
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- La base coupe toute requête à douze secondes : pas celles-ci.
+SET LOCAL statement_timeout = 0;
 
 CREATE SCHEMA IF NOT EXISTS archives;
 DROP TABLE IF EXISTS archives.retraits_2026_12, archives.faits_valides_2026_12;

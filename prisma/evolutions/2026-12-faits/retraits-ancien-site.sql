@@ -9,6 +9,8 @@
 -- décision tient toujours. Un second passage ne change rien de plus.
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- La base coupe toute requête à douze secondes : pas celles-ci.
+SET LOCAL statement_timeout = 0;
 
 DELETE FROM "Boutique" b USING "RetraitDiffusion" r
   WHERE r."leveLe" IS NULL AND r."portee" = 'FICHE' AND r."sujetType" IN ('BOUTIQUE', 'DOMAINE') AND r."sujetCle" = b."domaine";

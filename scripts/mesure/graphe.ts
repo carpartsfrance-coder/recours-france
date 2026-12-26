@@ -13,7 +13,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { ADRESSE } from "../../src/lib/adresse";
 import type { Client } from "../../src/lib/faits/retraits";
 import { SECTEURS } from "../../src/lib/maillage";
@@ -111,7 +111,7 @@ async function main() {
   const args = process.argv.slice(2);
   const option = (nom: string) => args.find((a) => a.startsWith(`--${nom}=`))?.slice(nom.length + 3);
   const t0 = Date.now();
-  const client = new PrismaClient();
+  const client = ouvrirLaBase();
   try {
     const donnees = await chargerGraphe(client);
     const lueEnMs = Date.now() - t0;

@@ -12,11 +12,11 @@
  * l'absence de « noindex ».
  */
 import { createHash } from "node:crypto";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { ADRESSES_MAX, desactiverPlan, OCTETS_MAX, preparerPlan, restaurerPlan } from "../../src/lib/publication/plan";
 import { autoriserEcriture, duree, nombre, options } from "../collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function controler(adresse: string, echantillon: number): Promise<number> {
   const debut = Date.now();

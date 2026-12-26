@@ -11,7 +11,7 @@
  * et s'arrête à la limite du jour (SEARCH_CONSOLE_PAR_JOUR). Relancez-la le
  * lendemain : elle finit le panel, sans en changer.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { jourValide } from "../../src/lib/dates";
 import { cheminDe } from "../../src/lib/mesure/adresses";
 import { budgetInspections, inspecterPages, releverHistorique, releverPerformances } from "../../src/lib/mesure/relever-google";
@@ -20,7 +20,7 @@ import { SearchConsole, siteSuivi } from "../../src/lib/mesure/search-console";
 import { JALONS } from "../../src/lib/mesure/statistiques";
 import { autoriserEcriture, nombre, options } from "../collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function adressesDuPanel(nom: string | undefined): Promise<string[]> {
   const maintenant = new Date();

@@ -13,7 +13,7 @@ import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { finished } from "node:stream/promises";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { importer, type Connecteur } from "../../src/lib/collecte/import";
 import { bodacc } from "../../src/lib/connecteurs/bodacc";
 import { comptesPublies } from "../../src/lib/connecteurs/comptes";
@@ -108,7 +108,7 @@ async function main() {
   const dossier = await mkdtemp(path.join(process.env.TMPDIR ?? tmpdir(), "recours-imports-"));
   await avecBaseJetable("imports", async ({ url, taille }) => {
     const relais = await ouvrirRelais(url, { delaiMs: delai / 2 });
-    const client = new PrismaClient({ datasourceUrl: relais.url });
+    const client = ouvrirLaBase(relais.url);
     const TRAVAUX: [Connecteur<never>, string, Iterable<string>][] = [
       [uniteLegales as never, "unites.csv", unites(societes)], [etablissements as never, "etablissements.csv", lieux(societes)],
       [comptesPublies as never, "comptes.csv", comptes(Math.ceil(societes / 10))], [bodacc as never, "bodacc.jsonl", annonces(Math.ceil(societes / 5))],

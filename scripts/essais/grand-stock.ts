@@ -6,21 +6,22 @@
  * Dix millions de sociétés fictives réparties comme le vrai catalogue : une sur
  * trois a fermé, une sur six est une société civile, trente-quatre mille
  * communes, beaucoup d'homonymes. Un million d'entre elles portent des comptes et
- * des annonces. Ensuite, la vraie chaîne se lance dessus :
+ * des annonces. Une sur dix est à Paris : c'est dans les très grandes villes qu'une
+ * lecture mal bornée se voit. Ensuite, la vraie chaîne se lance dessus :
  *
  *   npm run nuit -- --seulement=fiches,compteurs,plan
  *
  * Base locale, vide et nommée comme une base d'essai. Compter 25 Go de disque.
  * Tous les SIREN commencent par « 00 », une plage qui n'est pas attribuée.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { recalculerGroupes } from "../../src/lib/connecteurs/comptes";
 import { DEPARTEMENTS } from "../../src/lib/maillage";
 import { duree, nombre, options } from "../collecte/garde";
 import { exigerBaseLocale } from "./base-locale";
 
 exigerBaseLocale();
-const prisma = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}${process.env.DATABASE_URL!.includes("?") ? "&" : "?"}connection_limit=4&pool_timeout=0` });
+const prisma = ouvrirLaBase(`${process.env.DATABASE_URL}${process.env.DATABASE_URL!.includes("?") ? "&" : "?"}connection_limit=4&pool_timeout=0`);
 const { o } = options();
 const entier = (nom: string, defaut: number, max: number) => Math.min(max, Number(o[nom] ?? defaut) || defaut);
 const SOCIETES = entier("societes", 9_999_999, 9_999_999);
@@ -28,6 +29,15 @@ const DOCUMENTEES = entier("documentees", 1_000_000, SOCIETES);
 const BOUTIQUES = entier("boutiques", 185_000, SOCIETES);
 
 const VILLES_PAR_DEPARTEMENT = 345;
+/**
+ * Les départements qui pèsent : part du pays pour mille, puis part de leur ville
+ * principale pour cent. Ordres de grandeur, pas une statistique. Les autres se
+ * partagent le reste à égalité.
+ */
+const GRANDES_VILLES: Record<string, [number, number]> = {
+  "75": [100, 100], "92": [36, 12], "13": [34, 44], "69": [33, 38], "59": [28, 14], "33": [27, 30], "06": [25, 36], "93": [25, 8], "31": [23, 48],
+  "94": [20, 8], "34": [20, 34], "44": [19, 32], "83": [19, 18], "78": [18, 8], "38": [17, 22], "77": [17, 4], "91": [16, 5], "95": [16, 6], "67": [14, 36], "35": [14, 32],
+};
 const SYLLABES = ["ba", "bel", "bo", "ca", "cha", "co", "da", "del", "do", "du", "fa", "fer", "ga", "gri", "la", "le", "lo", "lu", "ma", "mar", "mo", "na", "nel", "pa", "per", "ra", "ri", "ro", "sa", "sen", "si", "ta", "ter", "ti", "va", "ver", "vi", "zan", "zo", "li"].map((x) => x.toUpperCase());
 const TETES = ["ATELIER", "MAISON", "COMPTOIR", "ETABLISSEMENTS", "GROUPE", "AGENCE", "CABINET", "STUDIO", "SOCIETE", "BOUTIQUE", "CHANTIERS", "ESPACE", "TRANSPORTS", "GARAGE", "SCI", "HOLDING"];
 /** Secteur, code, libellé, poids sur 100. */
@@ -54,6 +64,10 @@ const enTranches = (faire: (de: number, a: number) => Promise<unknown>, morceaux
 async function societes(de: number, a: number) {
   const codes = DEPARTEMENTS.map((d) => d.code);
   const poids = ACTIVITES.flatMap((x, i) => Array.from({ length: x[3] }, () => i + 1));
+  const grands = Object.entries(GRANDES_VILLES), petits = codes.filter((c) => !GRANDES_VILLES[c]);
+  const reste = 1_000 - grands.reduce((n, [, [part]]) => n + part, 0);
+  const departements = [...grands.flatMap(([c, [part]]) => Array.from({ length: part }, () => c)), ...Array.from({ length: reste }, (_, i) => petits[i % petits.length])];
+  const villePrincipale = `CASE dept ${grands.map(([c, [, part]]) => `WHEN '${c}' THEN ${part}`).join(" ")} ELSE 0 END`;
   const syl = (graine: number) => `syl[1 + ${h("i", graine, SYLLABES.length)}]`;
   await sql(`
     INSERT INTO "Entreprise" (id, slug, siren, "siretSiege", denomination, "categorieJuridique", "formeJuridique", naf, "nafLibelle", secteur, "dateImmatriculation", "dateCessation",
@@ -64,12 +78,13 @@ async function societes(de: number, a: number) {
       (CASE WHEN fermee THEN 'CESSEE' ELSE 'ACTIVE' END)::"EtatAdministratif", 1, CASE WHEN fermee THEN 0 ELSE 1 END, TIMESTAMP '2026-08-19 03:00:00', TIMESTAMP '2026-08-19 03:00:00', TIMESTAMP '2026-08-19 03:00:00', 'O'
     FROM (
       SELECT i, lpad(i::text, 9, '0') AS siren, naf, libelle, secteur, (poids)[1 + ${h("i", 1, poids.length)}] AS act, ${h("i", 2, 100)} < 31 AS fermee,
-        (codes)[1 + ${h("i", 3, codes.length)}] AS dept, 1 + floor(${VILLES_PAR_DEPARTEMENT} * power(${h("i", 4, 1_000_000)} / 1000000.0, 3))::int AS ville,
+        dept, CASE WHEN ${h("i", 13, 100)} < ${villePrincipale} THEN 1 ELSE 1 + floor(${VILLES_PAR_DEPARTEMENT} * power(${h("i", 4, 1_000_000)} / 1000000.0, 3))::int END AS ville,
         (tetes)[1 + ${h("i", 8, TETES.length)}] || ' ' || ${syl(9)} || ${syl(10)} || ${syl(11)} AS nom,
         CASE WHEN r.t < 170 THEN '6540' WHEN r.t < 220 THEN '9220' WHEN r.t < 232 THEN '7210' WHEN r.t < 500 THEN '5710' ELSE '5499' END AS cj
       FROM generate_series(${de}, ${a}) AS i
       CROSS JOIN LATERAL (SELECT ${h("i", 12, 1000)} AS t) r
-      CROSS JOIN (SELECT ${texte(codes)} AS codes, ${texte(TETES)} AS tetes, ${texte(SYLLABES)} AS syl, ARRAY[${poids.join(",")}] AS poids, ${texte(ACTIVITES.map((x) => x[1]))} AS naf, ${texte(ACTIVITES.map((x) => x[2]))} AS libelle, ${texte(ACTIVITES.map((x) => x[0]))} AS secteur) listes
+      CROSS JOIN (SELECT ${texte(departements)} AS codes, ${texte(TETES)} AS tetes, ${texte(SYLLABES)} AS syl, ARRAY[${poids.join(",")}] AS poids, ${texte(ACTIVITES.map((x) => x[1]))} AS naf, ${texte(ACTIVITES.map((x) => x[2]))} AS libelle, ${texte(ACTIVITES.map((x) => x[0]))} AS secteur) listes
+      CROSS JOIN LATERAL (SELECT (codes)[1 + ${h("i", 3, 1_000)}] AS dept) d
     ) t`);
 }
 

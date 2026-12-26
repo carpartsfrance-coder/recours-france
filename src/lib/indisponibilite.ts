@@ -48,13 +48,22 @@ export function estPanneBase(erreur: unknown): boolean {
  * Sans délai, c'est une tâche de fond : aucune limite, et une minute pour
  * attendre une connexion libre. Personne n'attend sa réponse, et échouer au bout
  * de dix secondes perdait une visite de site déjà faite.
+ *
+ * « Aucune limite » se demande. La base de production coupe d'elle-même toute
+ * requête à douze secondes, quelle que soit la connexion : se taire, c'était
+ * accepter cette limite, et les calculs de nuit durent des minutes.
  */
 export function borner(adresse: string | undefined, delaiMs: number): string | undefined {
   if (!adresse) return adresse;
   try {
     const u = new URL(adresse);
-    // Ajouté au bout, sans rien réécrire : l'adresse peut porter la lecture seule de « sur-production.sh ».
-    if (delaiMs <= 0) return u.searchParams.has("pool_timeout") ? adresse : `${adresse}${u.search ? "&" : "?"}pool_timeout=60`;
+    if (delaiMs <= 0) {
+      // Ajouté aux réglages déjà là : l'adresse peut porter la lecture seule de « sur-production.sh ».
+      const reglages = u.searchParams.get("options") ?? "";
+      if (!reglages.includes("statement_timeout")) u.searchParams.set("options", `${reglages} -c statement_timeout=0`.trim());
+      if (!u.searchParams.has("pool_timeout")) u.searchParams.set("pool_timeout", "60");
+      return u.toString();
+    }
     // `options` est transmis tel quel au serveur ; on n'écrase pas un réglage voulu.
     if (!u.searchParams.has("options")) u.searchParams.set("options", `-c statement_timeout=${delaiMs}`);
     // Un peu plus long : quand la base est là, c'est elle qui abandonne, et elle dit pourquoi.

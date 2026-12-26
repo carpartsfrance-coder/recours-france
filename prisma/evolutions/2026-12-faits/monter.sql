@@ -14,6 +14,8 @@
 
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- La base coupe toute requête à douze secondes : pas celles-ci.
+SET LOCAL statement_timeout = 0;
 
 -- ▼ engendré, ne pas modifier à la main
 

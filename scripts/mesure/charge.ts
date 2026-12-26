@@ -24,12 +24,12 @@ import { readFileSync } from "node:fs";
 import { mkdir, readdir, stat, writeFile } from "node:fs/promises";
 import { get } from "node:http";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { exigerBaseLocale } from "../essais/base-locale";
 import { centile, enParallele, visiter } from "./visiteur";
 
 exigerBaseLocale();
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const args = process.argv.slice(2);
 const option = (nom: string) => args.find((a) => a.startsWith(`--${nom}=`))?.slice(nom.length + 3);
 const BASE = (option("base") ?? "http://localhost:3200").replace(/\/$/, "");

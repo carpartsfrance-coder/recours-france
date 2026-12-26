@@ -16,9 +16,9 @@
  * lancé sans « --appliquer », il ne fait que compter.
  */
 
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 /** Les jeux d'essai emploient tous ce domaine, réservé à cet usage par la RFC 2606. */
 const DOMAINE_DEMO = "@example.com";

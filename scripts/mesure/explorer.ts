@@ -19,7 +19,8 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { cheminDepartement } from "../../src/lib/maillage";
 import { cheminBoutiques } from "../../src/lib/publication/annuaire";
 import { exigerBaseLocale } from "../essais/base-locale";
@@ -145,7 +146,7 @@ async function main() {
 
   // ── Ce que la base et le plan de site annoncent ──────────────────────────
   exigerBaseLocale();
-  const prisma = new PrismaClient();
+  const prisma = ouvrirLaBase();
   const attendues = await inventaire(prisma);
   await prisma.$disconnect();
 

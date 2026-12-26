@@ -14,7 +14,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { jourLong } from "../../src/lib/dates";
 import { arreterEssai, completerNouvelles, demarrerEssai, preparerEssai } from "../../src/lib/mesure/conduire";
 import { pct } from "../../src/lib/mesure/decisions";
@@ -24,7 +24,7 @@ import { autoriserEcriture, duree, nombre, options } from "../collecte/garde";
 import { chargerGraphe } from "./graphe";
 import { Graphe, liensEntreGroupes, mesurerGraphe } from "./graphe-liens";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const decimale = (x: number) => x.toLocaleString("fr-FR", { maximumFractionDigits: 2, useGrouping: false });
 
 async function preparer(nom: string, o: Record<string, string | true>) {

@@ -10,12 +10,12 @@
  * Search Console s'arrête à mille lignes : une page absente n'est pas « non
  * indexée », elle reste inconnue.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { jourValide } from "../../src/lib/dates";
 import { importerExport, LIBELLES_EXPORT } from "../../src/lib/mesure/imports-google";
 import { autoriserEcriture, nombre, options } from "../collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function main() {
   const { libres: [fichier], o } = options();

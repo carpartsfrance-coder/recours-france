@@ -47,11 +47,15 @@ for nom in REGLE_INDEXATION OUVERTURE_FICHES SURSIS_COLLECTE_JOURS SURSIS_BASCUL
 done
 export NODE_ENV="production" APP_URL="https://recours-france.fr"
 export DATABASE_URL="$DB" MAIL_ENABLED="false" SMTP_HOST="" SMTP_USER="" SMTP_PASSWORD="" COLLECTE_ECRITURE=""
+# La base coupe toute requête à douze secondes. Le site le veut ; une commande
+# lancée ici peut demander des minutes.
+SANS_LIMITE="-c%20statement_timeout%3D0"
+case "$DB" in *\?*) SUITE="&" ;; *) SUITE="?" ;; esac
 if [ "$ACCORD" = "oui" ]; then
   export COLLECTE_ECRITURE="oui"
+  export DATABASE_URL="${DB}${SUITE}options=${SANS_LIMITE}"
 else
-  case "$DB" in *\?*) SUITE="&" ;; *) SUITE="?" ;; esac
-  export DATABASE_URL="${DB}${SUITE}options=-c%20default_transaction_read_only%3Don"
+  export DATABASE_URL="${DB}${SUITE}options=${SANS_LIMITE}%20-c%20default_transaction_read_only%3Don"
 fi
 
 case "$1" in

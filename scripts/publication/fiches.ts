@@ -16,7 +16,7 @@
  * « simuler », « etat », « lister », « voir » et « expliquer » n'écrivent rien.
  */
 import { writeFileSync } from "node:fs";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { PARTITIONS } from "../../src/lib/publication/commun";
 import { ouvertureActive, politiqueActive, type Politique } from "../../src/lib/publication/decider";
 import { expliquer } from "../../src/lib/publication/expliquer";
@@ -28,7 +28,7 @@ import { rapport, simuler } from "../../src/lib/publication/simuler";
 import { activer, annuler, noterPurge } from "../../src/lib/publication/versions";
 import { autoriserEcriture, duree, nombre, options } from "../collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const LECTURES = new Set(["simuler", "etat", "lister", "voir", "expliquer"]);
 
 async function main() {

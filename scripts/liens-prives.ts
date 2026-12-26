@@ -11,11 +11,11 @@
  *   npm run liens-prives -- --appliquer        ferme ceux ouverts jusqu'à maintenant
  *   npm run liens-prives -- --avant=2026-12-28T10:00:00Z --appliquer
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { fermerLiensPrives } from "../src/lib/liens-prives";
 import { autoriserEcriture, nombre, options } from "./collecte/garde";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 
 async function main() {
   const { o } = options();

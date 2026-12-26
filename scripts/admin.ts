@@ -18,7 +18,7 @@
 
 import "dotenv/config";
 import { createInterface } from "node:readline";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { hacherMotDePasse } from "../src/lib/mot-de-passe";
 
 /**
@@ -85,7 +85,7 @@ async function main() {
     process.exit(1);
   }
 
-  const prisma = new PrismaClient({ datasourceUrl: url });
+  const prisma = ouvrirLaBase(url);
 
   try {
     // Un compte à créer sur la mauvaise base est une erreur silencieuse : on

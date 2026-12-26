@@ -6,12 +6,12 @@
  * signale son adresse au robot. Recalcule ensuite les indices et historise le
  * résultat.
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import { synchroniserEntreprise } from "../src/lib/sources";
 import { recalculerIndices } from "../src/lib/stats";
 import { executerTache } from "../src/lib/taches";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const PAUSE_MS = 400; // respecte les API publiques
 
 async function main() {

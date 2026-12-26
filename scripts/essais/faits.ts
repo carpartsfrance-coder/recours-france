@@ -9,12 +9,12 @@
  * la navigation et le plan de site à une taille réaliste. Tirage fixe : deux
  * passages donnent les mêmes lignes. Il ne touche que les SIREN en « 00 ».
  */
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { recalculerGroupes } from "../../src/lib/connecteurs/comptes";
 import { exigerBaseLocale } from "./base-locale";
 
 exigerBaseLocale();
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const tirage = (cle: string, graine: number, sur: number) => `(abs(hashtextextended(${cle}, ${graine})) % ${sur})`;
 const sql = (q: string) => prisma.$executeRawUnsafe(q);
 

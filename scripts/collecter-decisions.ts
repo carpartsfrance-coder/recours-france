@@ -22,13 +22,13 @@
 import "dotenv/config";
 import fs from "node:fs";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "./base";
 import {
   chercher, decision, exporter, judilibreConfigure, normaliserDenomination,
   partiesMorales, rapprocher, type Candidat, type DecisionJudilibre,
 } from "../src/lib/sources/judilibre";
 
-const prisma = new PrismaClient();
+const prisma = ouvrirLaBase();
 const PAUSE_MS = 250;
 const ETAT = path.join(__dirname, "..", ".collecte-etat.json");
 

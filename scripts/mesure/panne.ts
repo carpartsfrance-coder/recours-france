@@ -14,7 +14,7 @@
 import "../essais/reglages";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { options } from "../collecte/garde";
 import { exigerBaseLocale } from "../essais/base-locale";
 import { lancerSite } from "../essais/serveur";
@@ -30,7 +30,7 @@ type Releve = { quoi: string; statut: string; ms: number; debut: number; revenir
 async function main() {
   const { o } = options();
   const base = exigerBaseLocale();
-  const prisma = new PrismaClient();
+  const prisma = ouvrirLaBase();
   const slugs = async (sql: string) => (await prisma.$queryRawUnsafe<{ x: string }[]>(sql)).map((l) => l.x);
   const fiches = (await slugs(`SELECT slug AS x FROM "Entreprise" WHERE siren LIKE '00%' AND "etatAdministratif" = 'ACTIVE' ORDER BY md5(siren || 'panne') LIMIT 6000`)).map((s) => `/entreprises/${s}`);
   await prisma.$disconnect();

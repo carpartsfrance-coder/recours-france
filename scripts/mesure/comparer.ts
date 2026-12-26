@@ -11,7 +11,7 @@
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { PrismaClient } from "@prisma/client";
+import { ouvrirLaBase } from "../base";
 import { regrouperDoublons, signature } from "../../src/lib/publication/doublons";
 import { attribut, texteDe, textePrincipal, trouver, type PageHtml } from "../../src/lib/robot/html";
 import { nombre, options } from "../collecte/garde";
@@ -91,7 +91,7 @@ async function main() {
   const { o } = options();
   if (typeof o.avant !== "string" || typeof o.apres !== "string") throw new Error("Indiquer --avant=http://localhost:PORT et --apres=http://localhost:PORT");
   exigerBaseLocale();
-  const prisma = new PrismaClient();
+  const prisma = ouvrirLaBase();
   const societes = await prisma.$queryRawUnsafe<{ slug: string; siren: string; nom: string; commune: string | null }[]>(`SELECT slug, siren, denomination AS nom, commune FROM "Entreprise" ORDER BY siren`);
   const boutiques = await prisma.$queryRawUnsafe<{ slug: string; domaine: string; nom: string; vendeur: string | null; commune: string | null }[]>(
     `SELECT b.slug, b.domaine, b.nom, e.denomination AS vendeur, e.commune FROM "Boutique" b LEFT JOIN "Entreprise" e ON e.id = b."entrepriseId" ORDER BY b.domaine`);
