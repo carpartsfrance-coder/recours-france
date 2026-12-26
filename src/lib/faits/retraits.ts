@@ -46,7 +46,7 @@ export const CHAMPS_MASQUABLES = [
  */
 export async function retirer(client: Client, d: DemandeRetrait): Promise<string[]> {
   const chemins = await appliquerRetrait(client, d);
-  await noterPurge(client, chemins);
+  await noterPurge(client, chemins, { urgent: true });
   return chemins;
 }
 
@@ -172,7 +172,7 @@ export async function lever(client: Client, d: Pick<DemandeRetrait, "type" | "cl
   // Les pages qui avaient cessé de la nommer peuvent la nommer de nouveau, et la sienne répondait « introuvable ».
   if (d.type === "ENTREPRISE" && (d.portee ?? "FICHE") === "FICHE") chemins.push(...(await toucherCitantes(client, d.cle, "retrait levé")));
   if (d.type === "BOUTIQUE" && (d.portee ?? "FICHE") === "FICHE") chemins.push(...(await toucherTenants(client, d.cle, "retrait levé")));
-  await noterPurge(client, chemins);
+  await noterPurge(client, chemins, { urgent: true });
   return true;
 }
 

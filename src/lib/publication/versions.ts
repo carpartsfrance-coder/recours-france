@@ -51,10 +51,13 @@ export async function ecrirePubliques(tx: Client, ou: string, ...valeurs: unknow
   });
 }
 
+/** Le compte d'essais range la file : une adresse urgente part de moins un, donc devant toutes les autres. */
+const URGENT = -1;
+
 /** Note les adresses à effacer du cache. La suite se passe dans `purge.ts`. */
-export async function noterPurge(client: Client, chemins: Iterable<string | null>): Promise<void> {
+export async function noterPurge(client: Client, chemins: Iterable<string | null>, { urgent = false } = {}): Promise<void> {
   const liste = [...new Set([...chemins].filter((c): c is string => Boolean(c)))];
-  if (liste.length) await client.$executeRawUnsafe(`INSERT INTO "PurgeAttente" (chemin, "creeLe", essais) SELECT c, now(), 0 FROM unnest($1::text[]) AS c ON CONFLICT (chemin) DO UPDATE SET "creeLe" = now(), essais = 0`, liste);
+  if (liste.length) await client.$executeRawUnsafe(`INSERT INTO "PurgeAttente" (chemin, "creeLe", essais) SELECT c, now(), $2::int FROM unnest($1::text[]) AS c ON CONFLICT (chemin) DO UPDATE SET "creeLe" = now(), essais = least($2::int, "PurgeAttente".essais)`, liste, urgent ? URGENT : 0);
 }
 
 /** Active une publication préparée. Une publication bloquée demande un accord explicite. */

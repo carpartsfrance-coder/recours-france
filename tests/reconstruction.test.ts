@@ -8,7 +8,7 @@ import { lireFiche } from "../src/lib/publication/lire";
 import { fichesDesDossiers, noterDossiers } from "../src/lib/publication/dossiers";
 import { cheminPublic, purger, secretValable } from "../src/lib/publication/purge";
 import { rafraichirFiche, reconstruire, toucherTout, type OptionsReconstruction } from "../src/lib/publication/reconstruire";
-import { activer, annuler } from "../src/lib/publication/versions";
+import { activer, annuler, noterPurge } from "../src/lib/publication/versions";
 import { baseNeuve, type BaseEssai } from "./aide/base";
 import { siren } from "./aide/fichiers";
 import { canal } from "./aide/fiches";
@@ -228,6 +228,19 @@ test("purge : refusée sans secret, reprise après un échec, chemins publics se
     assert.deepEqual(await purger(base.prisma, { adresse }), { effacees: 2, restantes: 0, motif: null });
     assert.equal(recues.length, 2);
     assert.equal((await purger(base.prisma, { adresse: "", secret: "" })).motif, "SECRET_INTERNE ou adresse du site non configurés");
+
+    // Un million de pages à rafraîchir n'attendent pas ; une fiche retirée, si : elle passe devant, même après un échec.
+    const ilYA = (heures: number) => new Date(Date.now() - heures * 3_600_000);
+    await base.prisma.purgeAttente.createMany({ data: [{ chemin: "/entreprises/trop-vieille-1", creeLe: ilYA(26) }, ...Array.from({ length: 400 }, (_, i) => ({ chemin: `/entreprises/ordinaire-${i}`, creeLe: ilYA(2) }))] });
+    await noterPurge(base.prisma, ["/entreprises/retiree-1", "/entreprises/ordinaire-7"], { urgent: true });
+    await noterPurge(base.prisma, ["/entreprises/retiree-1"]);
+    recues.length = 0;
+    reponse = 503;
+    await purger(base.prisma, { adresse });
+    reponse = 200;
+    assert.deepEqual(await purger(base.prisma, { adresse }), { effacees: 401, restantes: 0, motif: null });
+    for (const lot of recues.slice(0, 2)) assert.deepEqual(lot.slice(0, 2).sort(), ["/entreprises/ordinaire-7", "/entreprises/retiree-1"]);
+    assert.ok(!recues.flat().includes("/entreprises/trop-vieille-1"), "aucune page n’est gardée si longtemps");
   } finally {
     serveur.close();
     delete process.env.SECRET_INTERNE;

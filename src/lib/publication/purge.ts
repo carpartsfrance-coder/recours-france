@@ -1,7 +1,7 @@
 /**
  * Effacer du cache du site les pages qui viennent de changer.
  *
- * Le cache des pages est sur le disque du serveur web. Une tâche planifiée
+ * Les pages prêtes sont dans la mémoire du serveur web. Une tâche planifiée
  * tourne ailleurs : elle ne peut pas y toucher, elle le lui demande. Ce qui n'a
  * pas pu l'être reste noté en base et repart au passage suivant. Sans secret
  * configuré, les pages se renouvellent seules à l'échéance de leur cache.
@@ -10,6 +10,8 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import type { Client } from "../faits/retraits";
 
 const PAR_APPEL = 300;
+/** Le site ne garde aucune page plus d'un jour (`expireTime`, dans next.config.ts) : une demande plus vieille n'a plus rien à effacer. */
+const SANS_OBJET_MS = 25 * 3_600_000;
 export const CHEMIN_PURGE = "/api/interne/purger";
 
 /** Comparaison à durée constante : la réponse ne renseigne pas sur le secret. */
@@ -30,7 +32,8 @@ export async function purger(client: Client, o: { adresse?: string; secret?: str
   let effacees = 0;
   let motif: string | null = null;
   if (!adresse || !secret) motif = "SECRET_INTERNE ou adresse du site non configurés";
-  while (!motif && effacees < (o.max ?? 50_000)) {
+  else await client.purgeAttente.deleteMany({ where: { creeLe: { lt: new Date(Date.now() - SANS_OBJET_MS) } } });
+  while (!motif && effacees < (o.max ?? Infinity)) {
     const lignes = await client.purgeAttente.findMany({ orderBy: [{ essais: "asc" }, { creeLe: "asc" }], take: PAR_APPEL });
     if (lignes.length === 0) break;
     const chemins = lignes.map((l) => l.chemin);
@@ -40,7 +43,8 @@ export async function purger(client: Client, o: { adresse?: string; secret?: str
     } catch (e) {
       motif = e instanceof Error ? e.name : "erreur réseau";
     }
-    if (motif) await client.purgeAttente.updateMany({ where: { chemin: { in: chemins } }, data: { essais: { increment: 1 } } });
+    // Une adresse urgente le reste : elle repart devant.
+    if (motif) await client.purgeAttente.updateMany({ where: { chemin: { in: chemins }, essais: { gte: 0 } }, data: { essais: { increment: 1 } } });
     else {
       // Une adresse redemandée entre-temps garde sa ligne.
       await client.$executeRawUnsafe(`DELETE FROM "PurgeAttente" p USING jsonb_to_recordset($1::jsonb) AS s(chemin text, le timestamptz) WHERE p.chemin = s.chemin AND p."creeLe" <= s.le AT TIME ZONE 'UTC'`, JSON.stringify(lignes.map((l) => ({ chemin: l.chemin, le: l.creeLe.toISOString() }))));
