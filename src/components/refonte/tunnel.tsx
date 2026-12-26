@@ -81,6 +81,8 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
   const [tente, setTente] = useState(false);
   const [reference, setReference] = useState<string | null>(null);
   const [publiee, setPubliee] = useState<string | null>(null);
+  /** Le dossier privé qui vient d'être créé, et si son lien part aussi par courriel. */
+  const [suivi, setSuivi] = useState<{ lien: string; courriel: boolean } | null>(null);
   const [copie, setCopie] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, demarrer] = useTransition();
@@ -124,6 +126,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
       else {
         setReference(r.reference);
         setPubliee(r.fiche);
+        setSuivi({ lien: r.suivi, courriel: r.courriel });
         setEcran(4);
       }
     });
@@ -698,8 +701,15 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                   <div className="rfp-h3">{typo("Votre accès sécurisé")}</div>
                 </div>
                 <p className="rfp-second" style={{ marginTop: 12 }}>
-                  {typo("Un lien vient de vous être envoyé par e-mail pour retrouver et modifier votre dossier.")}
+                  {typo(
+                    suivi?.courriel
+                      ? "Ce lien ouvre votre dossier, pour le relire, le modifier ou le supprimer. Nous vous l’envoyons aussi par e-mail."
+                      : "Gardez ce lien : il ouvre votre dossier, pour le relire, le modifier ou le supprimer.",
+                  )}
                 </p>
+                <Link href={suivi?.lien ?? "/mon-espace"} prefetch={false} style={{ display: "inline-block", marginTop: 10, fontSize: 15, fontWeight: 600, textDecoration: "underline" }}>
+                  {typo("Ouvrir mon dossier")}
+                </Link>
                 {reference ? (
                   <p className="rfp-aide" style={{ marginTop: 10 }}>
                     {typo(`Référence : ${reference}`)}
@@ -723,7 +733,7 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
                   )}
                 </p>
                 <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 16, marginTop: 18 }}>
-                  <Link href="/mon-espace" className="rfp-btn rfp-btn--auto">
+                  <Link href={suivi ? `${suivi.lien}/courrier` : "/mon-espace"} prefetch={false} className="rfp-btn rfp-btn--auto">
                     {typo("Préparer mon courrier")}
                   </Link>
                   <Link href={lienPublic ?? "/"} style={{ fontSize: 15, fontWeight: 600, textDecoration: "underline" }}>
@@ -738,13 +748,13 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
 
             <div className="rfp-colonnes" style={{ marginTop: 20 }}>
               {[
-                { t: "Ajouter mes justificatifs", i: Dossier },
-                { t: "Suivre mes échéances", i: Calendrier },
-                { t: "Mettre à jour le statut", i: Rafraichir },
+                { t: "Ajouter mes justificatifs", i: Dossier, page: "" },
+                { t: "Suivre mes échéances", i: Calendrier, page: "" },
+                { t: "Mettre à jour le statut", i: Rafraichir, page: "/mise-a-jour" },
               ].map((a) => {
                 const Icone = a.i;
                 return (
-                  <Link key={a.t} href="/mon-espace" className="rfp-action">
+                  <Link key={a.t} href={suivi ? `${suivi.lien}${a.page}` : "/mon-espace"} prefetch={false} className="rfp-action">
                     <span className="rfp-action__med">
                       <Icone taille={19} />
                     </span>

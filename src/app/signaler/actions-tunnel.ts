@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { prisma } from "@/lib/db";
 import { genererReference } from "@/lib/refs";
 import { creerJetonSuivi, empreinteIp } from "@/lib/auth";
@@ -11,6 +12,11 @@ import { situationParCle } from "@/lib/tunnel";
 import { recalculerIndices } from "@/lib/stats";
 import type { CategorieLitige, DemandeConsommateur, EtatModeration, EtatProfessionnel } from "@prisma/client";
 import { apresDossier } from "@/lib/publication/apres";
+import { envoyerLiensSuivi } from "@/lib/emails";
+import { envoiReelActif } from "@/lib/mailer";
+
+/** Au-delà, dans la même journée, l'adresse n'est plus écrite : elle n'est peut-être pas à qui dépose. */
+const COURRIELS_PAR_JOUR = 5;
 
 /**
  * Dépôt d'un signalement à partir du brouillon du tunnel.
@@ -153,7 +159,7 @@ export async function publierSignalement(entree: {
   recit: string;
   solution: string;
   email: string;
-}): Promise<{ reference: string; fiche: string | null } | { erreur: string }> {
+}): Promise<{ reference: string; fiche: string | null; suivi: string; courriel: boolean } | { erreur: string }> {
   const { categorieEnum, demandeEnum } = await import("@/lib/tunnel-refonte");
 
   if (!entree.categorie || !entree.solution || !entree.recit.trim()) {
@@ -169,6 +175,7 @@ export async function publierSignalement(entree: {
   const boutique = await boutiqueRattachee(cible);
   const reference = await genererReference();
   const enTetes = await headers();
+  const email = entree.email.trim().toLowerCase();
 
   try {
     const signalement = await prisma.signalement.create({
@@ -186,7 +193,7 @@ export async function publierSignalement(entree: {
         demande: demandeEnum(entree.solution),
         dateFaits: new Date(entree.dateFaits),
         resume: entree.recit.trim(),
-        email: entree.email.trim().toLowerCase(),
+        email,
         certifie: true,
         consentement: true,
         ipHash: empreinteIp(enTetes.get("x-forwarded-for") ?? ""),
@@ -194,7 +201,7 @@ export async function publierSignalement(entree: {
       },
     });
 
-    await creerJetonSuivi(signalement.id, entree.email);
+    const jeton = await creerJetonSuivi(signalement.id, email);
     if (cible.entrepriseId) await recalculerIndices(cible.entrepriseId).catch(() => undefined);
     await apresDossier(signalement.id);
 
@@ -208,7 +215,14 @@ export async function publierSignalement(entree: {
         ? `/entreprises/${cible.slug}#dossiers`
         : null;
 
-    return { reference, fiche };
+    // La personne est devant l'écran : son lien de suivi, et le courrier qu'il
+    // ouvre, lui sont donnés tout de suite. Le courriel est pour plus tard ; il
+    // part après la réponse, qu'une messagerie lente ne doit pas retenir.
+    const recents = await prisma.signalement.count({ where: { email, creeLe: { gte: new Date(Date.now() - 86_400_000) } } });
+    const envoyer = recents <= COURRIELS_PAR_JOUR;
+    if (envoyer) after(() => envoyerLiensSuivi(email, [{ reference, entreprise: cible.nom, jeton }]).catch(() => console.error("[mail] lien de suivi non envoyé")));
+
+    return { reference, fiche, suivi: `/mon-espace/dossier/${jeton}`, courriel: envoyer && envoiReelActif() };
   } catch (e) {
     console.error("[tunnel] dépôt impossible", e);
     return { erreur: "La publication a échoué. Réessayez dans un instant." };

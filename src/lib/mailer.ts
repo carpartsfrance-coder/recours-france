@@ -19,7 +19,7 @@ export type Message = {
   repondreA?: string;
 };
 
-function envoiReelActif(): boolean {
+export function envoiReelActif(): boolean {
   return process.env.MAIL_ENABLED === "true" && Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 }
 
@@ -34,7 +34,8 @@ export async function envoyer(message: Message): Promise<{ envoye: boolean; chem
       `<!-- À : ${message.destinataire}\n     Sujet : ${message.sujet} -->\n${message.html}`,
       "utf8",
     );
-    console.info(`[mail] envoi désactivé — message écrit dans ${chemin}`);
+    // Le nom du fichier porte l'adresse du destinataire : il reste sur le disque, pas dans le journal.
+    console.info("[mail] envoi désactivé — message écrit dans .mail-outbox/");
     return { envoye: false, chemin };
   }
 
