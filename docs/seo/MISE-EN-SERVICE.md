@@ -123,8 +123,9 @@ du site : personne ne recopie de mot de passe. Elle coûte environ 1 $ par mois.
 universelle). Répétée le 26 décembre dans un dossier neuf, sur 120 000 sociétés à l'ancien format : 4,6 secondes, et un second passage sans
 rien à refaire. Sur la vraie base, comptez un quart d'heure.
 
-Pour la créer : Render, « New », « Blueprint », ce dépôt, la branche `claude/amazing-bohr-voiras`, le fichier `render-nuit.yaml`. Puis lancez la
-tâche `recours-compteurs` à la main une première fois (« Trigger Run »).
+**Fait le 26 décembre 2026**, avec votre accord. Dans Render, la tâche s'appelle `recours-compteurs-jn2p` (Render ajoute lui-même la fin du
+nom), et le Blueprint `recours-france-nuit`. Il ne se met pas à jour tout seul : après un changement de `render-nuit.yaml`, relancez-le à la
+main (« Manual Sync »). Index et tables posés en 12 secondes, sans effet sur le site.
 
 **Entre cette étape et l'étape 6, ne redéployez pas l'ancien site**, et ne changez pas ses réglages dans Render. Sa commande de préparation
 ne connaît pas les nouvelles tables : elle s'arrête sans rien effacer, l'ancien site reste en ligne, mais le déploiement échoue.
