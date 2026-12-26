@@ -196,9 +196,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 
 ## Reste à signaler au propriétaire
 
-- **Les courriels du site en ligne ne partent pas.** Confirmé le 26 décembre par le journal de Render : « envoi désactivé ». Les
-  variables sont là, l'une au moins de `MAIL_ENABLED`, `SMTP_HOST`, `SMTP_USER` est vide ou éteinte. Trois messages de contact perdus en
-  trente jours. À régler avant de fermer les liens privés.
+- Courriels du site : rallumés le 26 décembre à 13 h 39 UTC, avec accord (`MAIL_ENABLED`, `SMTP_HOST`, `SMTP_PORT` dans Render). Essai
+  reçu en une seconde. Reste à savoir si quelqu'un lit `contact@recours-france.fr`. Trois messages de contact perdus avant cela.
 - **Render ne suit pas `render.yaml`** pour ce site : aucune des trois tâches n'existe, « Health Check Path » est vide. Les documents
   disaient les tâches arrêtées faute d'`APP_URL` : c'était déduit du fichier, et faux.
 - Relevé en lecture seule, en nombres : 22 dossiers de 20 personnes, 9 liens de suivi ouverts, aucune contestation, aucune adresse mal
@@ -210,9 +209,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - Les tâches de nuit n'ont pas `ALERTE_EMAIL` : leurs alertes ne partent pas.
-- **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. Le correctif `a9d08a3` est sur `main`.
-  Restent deux gestes, une fois : vérifier que les courriels partent, puis fermer les liens déjà vus avec
-  `npm run liens-prives -- --appliquer`.
+- **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4` refuse les neuf
+  liens créés avant : prêt, à publier sur accord. `npm run liens-prives` n'est plus nécessaire.
 - Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
   « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.

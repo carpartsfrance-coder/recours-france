@@ -12,6 +12,7 @@ import {
   ouvrirSessionAdmin,
   verifierMotDePasse,
   creerJetonSuivi,
+  lienOuvert,
 } from "@/lib/auth";
 import { recalculerIndices } from "@/lib/stats";
 import { synchroniserEntreprise } from "@/lib/sources";
@@ -108,7 +109,7 @@ export async function controlerJustificatif(_precedent: EtatAdmin, donnees: Form
   }
 
   const jetonExistant = await prisma.jetonAcces.findFirst({
-    where: { signalementId: piece.signalementId, expireLe: { gt: new Date() } },
+    where: { signalementId: piece.signalementId, ...lienOuvert() },
     orderBy: { creeLe: "desc" },
   });
   const jeton = jetonExistant?.jeton ?? (await creerJetonSuivi(piece.signalementId, piece.signalement.email));

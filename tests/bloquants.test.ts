@@ -477,14 +477,23 @@ test("déposer, suivre, écrire : le dossier paraît aussitôt, et rien de priv�
   const PRIVE = new RegExp(`RECIT-SECRET|Camille|exemple\\.invalid|${jeton}`, "i");
   assert.deepEqual([...surfaces].filter(([, x]) => PRIVE.test(x)).map(([a]) => a), []);
 
-  // Les liens privés d'avant le correctif se ferment en une fois ; le dossier reste, un autre lien se demande.
+  // Un lien créé du temps où la page publique l'affichait n'ouvre plus rien, sans rien écrire en base.
+  const dater = (creeLe: Date) => base.prisma.jetonAcces.updateMany({ where: { jeton }, data: { creeLe } });
+  const { creeLe } = await base.prisma.jetonAcces.findUniqueOrThrow({ where: { jeton } });
+  await dater(new Date("2026-12-17T10:00:00Z"));
+  const ancien = await ouvrir(depose.suivi);
+  assert.ok(!ancien.document.includes("RECIT-SECRET") && /Par sécurité, tous les liens/.test(ancien.document) && /Recevoir un nouveau lien/.test(ancien.document));
+  for (const suite of ["courrier", "mise-a-jour"]) assert.equal((await ouvrir(`${depose.suivi}/${suite}`)).status, 404, suite);
+  await dater(creeLe);
+
+  // La commande ferme aussi des liens plus récents, en une fois ; le dossier reste, un autre lien se demande.
   const { adressesMalEcrites, fermerLiensPrives } = await import("../src/lib/liens-prives");
   const demain = new Date(Date.now() + 86_400_000);
   assert.deepEqual(await fermerLiensPrives(base.prisma, new Date(Date.now() - 86_400_000), true), { liens: 0, dossiers: 0 }, "seuls les liens plus anciens que la date donnée");
   assert.deepEqual([await fermerLiensPrives(base.prisma, demain, false), (await ouvrir(depose.suivi)).document.includes("RECIT-SECRET")], [{ liens: 1, dossiers: 1 }, true], "compter ne ferme rien");
   await fermerLiensPrives(base.prisma, demain, true);
   const ferme = await ouvrir(depose.suivi);
-  assert.ok(!ferme.document.includes("RECIT-SECRET") && /Ce lien de suivi a expiré/.test(ferme.document) && /Recevoir un nouveau lien/.test(ferme.document));
+  assert.ok(!ferme.document.includes("RECIT-SECRET") && /Ce lien de suivi n’est plus valable/.test(ferme.document) && /Recevoir un nouveau lien/.test(ferme.document));
   assert.equal((await ouvrir(`${depose.suivi}/courrier`)).status, 404);
 
   // Une adresse mal écrite, acceptée par le site d'avant, se compte avant de rallumer les rappels.

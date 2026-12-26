@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/chrome";
 import { prisma } from "@/lib/db";
-import { prolongerJeton, resoudreJetonSuivi } from "@/lib/auth";
+import { LIENS_VALABLES_DEPUIS, prolongerJeton, resoudreJetonSuivi } from "@/lib/auth";
 import { mediateurDe } from "@/lib/contacts";
 import { construireGuide } from "@/lib/demarches";
 import { declarationPublique, titreSignalement } from "@/lib/observatoire";
@@ -49,16 +49,17 @@ export default async function Dossier({
   // laisserait croire à une erreur d'adresse, alors qu'il suffit d'en demander
   // un nouveau. L'écran d'erreur doit toujours offrir une sortie.
   if (!acces?.signalement) {
-    const connu = await prisma.jetonAcces.findUnique({ where: { jeton }, select: { expireLe: true } });
+    const connu = await prisma.jetonAcces.findUnique({ where: { jeton }, select: { expireLe: true, creeLe: true } });
     if (!connu) notFound();
     return (
       <Page entete={{ baseline: "Observatoire des problèmes consommateurs", sansCta: true }} piedComplet={false}>
         <div className="rfx">
           <div className="rfx-tunnel" style={{ padding: "48px 20px 64px" }}>
-            <h1 className="rfx-h2">Ce lien de suivi a expiré</h1>
+            <h1 className="rfx-h2">Ce lien de suivi n’est plus valable</h1>
             <p className="rfx-texte" style={{ marginTop: 12 }}>
-              Les liens de suivi restent valables 90 jours et se prolongent à chaque visite.
-              Celui-ci a dépassé sa durée de validité le {formatDateLongue(connu.expireLe)}.
+              {connu.creeLe < LIENS_VALABLES_DEPUIS
+                ? "Par sécurité, tous les liens créés avant le 26 décembre 2026 ont été remplacés."
+                : `Un lien de suivi reste valable 90 jours et se prolonge à chaque visite. Celui-ci a expiré le ${formatDateLongue(connu.expireLe)}.`}
             </p>
             <p className="rfx-texte" style={{ marginTop: 12 }}>
               Votre signalement n’est pas perdu : demandez un nouveau lien avec l’adresse électronique

@@ -80,6 +80,16 @@ export async function journaliser(
 
 // ── Lien de suivi consommateur (sans compte) ─────────────────────────────────
 
+/**
+ * Les liens créés avant cette date n'ouvrent plus rien : jusqu'au correctif du
+ * 26 décembre 2026 (en ligne à 12 h 08 UTC), la page publique d'un dossier les
+ * affichait. Le dossier, lui, ne bouge pas : « Mon espace » envoie un lien neuf.
+ */
+export const LIENS_VALABLES_DEPUIS = new Date("2026-12-26T12:30:00Z");
+
+/** Ce qu'un lien doit remplir pour ouvrir un dossier, écrit pour une recherche en base. */
+export const lienOuvert = () => ({ expireLe: { gt: new Date() }, creeLe: { gte: LIENS_VALABLES_DEPUIS } });
+
 export async function creerJetonSuivi(signalementId: string, email: string): Promise<string> {
   const jeton = randomBytes(24).toString("base64url");
   await prisma.jetonAcces.create({
@@ -99,7 +109,7 @@ export async function resoudreJetonSuivi(jeton: string) {
     where: { jeton },
     include: { signalement: true },
   });
-  if (!entree || entree.expireLe < new Date() || !entree.signalement) return null;
+  if (!entree || entree.expireLe < new Date() || entree.creeLe < LIENS_VALABLES_DEPUIS || !entree.signalement) return null;
   return entree;
 }
 

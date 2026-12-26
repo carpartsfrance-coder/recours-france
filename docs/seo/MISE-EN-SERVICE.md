@@ -10,7 +10,7 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 
 | Quand | Étape | Ce qui change pour le public |
 |---|---|---|
-| Tout de suite | 1. Trois réparations urgentes : la fuite des liens privés et les erreurs des grandes villes, déjà en ligne ; deux tâches à l'arrêt | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
+| Tout de suite | 1. Les réparations urgentes : la fuite des liens privés, les erreurs des grandes villes et les courriels, déjà faites ; les neuf anciens liens, à publier | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
 | Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
@@ -48,7 +48,7 @@ connexion qui envoie au moins 30 Mbit/s. Coupé, l'import reprend où il en éta
 > signalements, les avis et les justificatifs, alors qu'il affirmait le contraire. Il refuse maintenant une base déjà
 > utilisée. Les registres se mettent à jour avec `npm run collecte:importer`, qui ne vide jamais rien.
 
-## 1. Tout de suite : trois réparations
+## 1. Tout de suite : les réparations urgentes
 
 ### La fuite des liens privés
 
@@ -56,45 +56,19 @@ La page publique d'un dossier affichait le lien privé de son auteur. Avec ce li
 pièces et on peut supprimer le dossier. Le correctif tient dans un fichier, `a9d08a3`. **Il est sur `main` depuis le
 26 décembre 2026**, et Render met en ligne dès que `main` change.
 
-**D'abord, rallumer les courriels : ils ne partent pas.** Vérifié le 26 décembre avec deux messages d'essai, puis dans le journal du
-site sur Render, qui répond à chaque fois « envoi désactivé ». Les variables ci-dessous existent toutes sur le service
-`recours-france`, mais l'une au moins de `MAIL_ENABLED`, `SMTP_HOST` ou `SMTP_USER` est vide ou éteinte (Render n'en montre que les
-noms). Chez MailerSend, le domaine est validé depuis le 22 août et rien n'est signalé.
+**Les courriels repartent depuis le 26 décembre, 13 h 39 UTC.** L'envoi était éteint dans Render : le site répondait « envoyé » et
+rangeait les messages sur son disque. `MAIL_ENABLED`, `SMTP_HOST` et `SMTP_PORT` ont été reposés avec votre accord. Un message d'essai est
+arrivé en une seconde, dans la boîte de réception.
 
-En attendant, une personne qui a perdu son lien privé ne peut pas en recevoir un autre, et les messages du formulaire de contact
-se perdent alors que le site répond « envoyé » : trois en trente jours, le 17 et le 23 décembre. Leur texte était sur le disque du
-serveur, effacé à chaque mise en ligne. L'adresse des trois personnes se lit encore dans le journal de Render (cherchez
-`mail-outbox`), pendant trente jours. Il faut, dans « Environment » :
+Trois messages du formulaire de contact se sont perdus avant cela, le 17 et le 23 décembre. L'adresse de ces personnes se lit encore
+dans le journal de Render (cherchez `mail-outbox`), pendant trente jours.
 
-| Variable | Valeur |
-|---|---|
-| `MAIL_ENABLED` | `true` |
-| `SMTP_HOST`, `SMTP_PORT` | `smtp.mailersend.net`, `587` |
-| `SMTP_USER`, `SMTP_PASSWORD` | à créer dans MailerSend : Domaines, `recours-france.fr`, « SMTP ». Le mot de passe ne s'affiche qu'une fois |
-| `MAIL_REPLY_TO`, `ALERTE_EMAIL` | une boîte que vous lisez vraiment |
+**À vérifier : la boîte `contact@recours-france.fr`.** Elle reçoit les messages du formulaire et les réponses aux courriels. Si vous ne la
+lisez pas, mettez dans `MAIL_REPLY_TO`, sur Render, une adresse que vous lisez vraiment.
 
-Ensuite, dans l'onglet « Shell » du site :
-
-```bash
-npm run essai:courriel -- vous@exemple.fr
-```
-
-**N'allez pas plus loin tant que cet essai n'est pas arrivé.** Fermer les liens avant couperait des personnes de leur dossier : le
-nouveau lien leur parvient par courriel.
-
-Enfin, depuis votre ordinateur et la branche `claude/amazing-bohr-voiras`, comptez les liens restés ouverts, et fermez-les.
-Personne ne perd son dossier : la page d'un lien fermé propose d'en recevoir un nouveau par courriel.
-
-```bash
-bash scripts/sur-production.sh npm run liens-prives
-```
-```bash
-bash scripts/sur-production.sh npm run liens-prives -- --appliquer
-```
-
-Tout ce passage a été suivi à la lettre depuis une copie neuve du projet, sur une base au format d'aujourd'hui : la version
-corrigée se construit seule, la page publique ne montre plus de lien privé, un dossier en attente ou retiré répond
-« introuvable », et les liens fermés le sont sans perdre un dossier.
+**Les neuf liens créés avant le correctif** ouvrent encore un dossier pour qui les aurait vus. Le correctif `5de91d4` les refuse, sans
+rien écrire en base : la personne lit que son lien a été remplacé, et en reçoit un nouveau par courriel. Il est prêt, sur la branche.
+Essayé de bout en bout sur une copie de la version en ligne : ancien lien refusé partout, lien neuf reçu et ouvert.
 
 ### Les erreurs des grandes villes
 
@@ -115,7 +89,7 @@ version prépare ces listes la nuit : elle n'a pas ce défaut.
 Aucun rappel ne part, et une contestation d'entreprise ne serait jamais traitée. Rien n'est perdu à ce jour : la base ne compte aucune
 contestation, et 22 dossiers en tout.
 
-Créez-les avec la nouvelle version, à l'étape 6, une fois les courriels rétablis. Avant leur premier vrai passage, regardez ce
+Créez-les avec la nouvelle version, à l'étape 6. Avant leur premier vrai passage, regardez ce
 qu'elles feraient, dans l'onglet « Shell » du site. Sans `--appliquer`, ces deux commandes n'envoient et n'écrivent rien :
 
 ```bash
