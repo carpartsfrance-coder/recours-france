@@ -111,6 +111,10 @@ seconde ([DIAGNOSTIC.md](DIAGNOSTIC.md), 3.2).
 | La même, ordinateur à quatre cœurs | 34 min 17 s : 1 241 534 fiches lues, 1 125 014 publiées | 372 Mo |
 | **Nuit ordinaire**, 10 000 000 de sociétés, petite machine | 2 min 34 s | 357 Mo |
 
+**Sur la vraie base**, le 26 décembre : 22 min 16 s pour la première publication (267 474 fiches lues, 80 776 publiées), 208 Mo de mémoire.
+L'annuaire y a pris 12 min 24 s, bien plus qu'ici : l'essai nettoyait sa base (`VACUUM`), la vraie ne l'avait jamais été. La nuit le
+fait maintenant.
+
 La nuit ordinaire, en détail : 20 000 fiches relues en 78 s, 296 727 listes de l'annuaire en 48 s, un plan de site de
 1 137 748 adresses en 24 s.
 

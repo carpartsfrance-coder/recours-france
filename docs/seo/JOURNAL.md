@@ -156,7 +156,7 @@ avant tout autre envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 54 fichiers d'essai, 516 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 54 fichiers d'essai, 517 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -210,8 +210,9 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.
 - L'effacement prévu par la page « Données personnelles » (`npm run purge -- --appliquer`) n'est programmé nulle part.
 - **Mise en service commencée le 26 décembre** (« on commence »). `render-nuit.yaml` et `scripts/preparer-base.sh` posent les tables et
-  préparent les fiches depuis Render, l'ancien site en ligne. Répété dans un dossier neuf, sur 120 000 sociétés à l'ancien format. Reste
-  à créer la tâche dans Render, sur accord (environ 1 $ par mois), puis à relire la simulation et à remplacer le site.
+  préparent les fiches depuis Render, l'ancien site en ligne. Répété dans un dossier neuf, sur 120 000 sociétés à l'ancien format. La
+  tâche `recours-compteurs-jn2p` est créée et a tourné une fois, sur accord : base prête, plan de site conforme à celui en ligne. Reste à
+  remplacer le site, sur accord, puis à reconstruire la tâche (elle ne suit pas la branche toute seule).
 - Les alertes sur les tâches arrêtées tiennent en un courriel, une fois par semaine au plus. La première nuit en aurait envoyé une dizaine.
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié
   le même jour avec accord, refuse les neuf liens créés avant. `npm run liens-prives` n'est plus nécessaire.

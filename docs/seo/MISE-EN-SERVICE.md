@@ -127,6 +127,21 @@ rien à refaire. Sur la vraie base, comptez un quart d'heure.
 nom), et le Blueprint `recours-france-nuit`. Il ne se met pas à jour tout seul : après un changement de `render-nuit.yaml`, relancez-le à la
 main (« Manual Sync »). Index et tables posés en 12 secondes, sans effet sur le site.
 
+| Premier passage sur la vraie base, 26 décembre 2026 | Relevé |
+|---|--:|
+| Fiches : 267 474 relues, 80 776 à proposer | 9 min 46 s |
+| Annuaire : 7 367 listes, 1 632 à proposer | 12 min 24 s |
+| Plan de site : 82 432 adresses, 5 fichiers | 4 s |
+| Mémoire au plus haut | 208 Mo |
+| Place prise en base | 0,35 Go |
+
+**Comparé au plan de site en ligne** (82 433 adresses), adresse par adresse : boutiques, annuaire et pages fixes identiques ; une seule
+société en moins. Sa page dit déjà « ne pas indexer », car son seul dossier n'est pas public : l'ancien plan la proposait par erreur.
+Les dossiers, boutiques, décisions et comptes d'origine sont au même nombre avant et après.
+
+L'annuaire est lent parce que la table des sociétés n'a jamais été nettoyée. La nuit le fait maintenant d'elle-même, avant de compter ;
+la durée reste à relever après ce changement.
+
 **Entre cette étape et l'étape 6, ne redéployez pas l'ancien site**, et ne changez pas ses réglages dans Render. Sa commande de préparation
 ne connaît pas les nouvelles tables : elle s'arrête sans rien effacer, l'ancien site reste en ligne, mais le déploiement échoue.
 
@@ -233,7 +248,8 @@ la base, car redémarrer ferait perdre les pages encore lisibles.
 
 ## 7. Le même jour
 
-Les pages ont toutes changé ce jour-là : elles le disent une fois, et une seule.
+Les pages ont toutes changé ce jour-là : elles le disent une fois, et une seule. **Inutile si le site est remplacé le 26 ou le 27 décembre** :
+les fiches préparées portent déjà la date du 26.
 
 ```bash
 bash scripts/sur-production.sh npm run publication -- mettre-en-service
