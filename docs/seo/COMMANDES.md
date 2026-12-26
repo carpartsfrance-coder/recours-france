@@ -70,6 +70,16 @@ Sans nom de fichier, la source est téléchargée : cela demande Internet, et n'
 Les deux commandes marquées « Internet » ont été essayées sur des doublures locales : ni les registres ni les sites
 marchands ne sont joignables depuis la machine d'essai.
 
+## Les personnes qui suivent une entreprise
+
+| Je veux | Commande | Durée |
+|---|---|--:|
+| Savoir combien elles sont, et combien de courriels attendent | `npm run suivis` | 0,5 s |
+| Effacer les demandes de quelqu'un qui vous écrit | `npm run suivis -- arreter nom@exemple.fr` | 0,5 s |
+
+Aucune des deux n'envoie de courriel : seule la tâche de nuit le fait, une fois le BODACC lu
+([MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), étape 8).
+
 ## Les fiches et Google
 
 | Je veux | Commande | Durée |
@@ -99,6 +109,7 @@ essayé, faute d'accès.
 | Remettre le plan de site précédent | `npm run plan -- restaurer` | 0,4 s |
 | Revenir à la règle du 30 septembre | `REGLE_INDEXATION=origine` dans Render, puis la nuit | — |
 | Éteindre une fonction | son interrupteur à `non` : `PAGES_SUIVANTES`, `LIENS_ENTRE_FICHES`, `SELECTIONS`, `ESSAIS`, `COMPTAGES`, `MEMOIRE_PAGES`, `PAGES_A_LA_FOIS` | — |
+| Arrêter les courriels de suivi | `SUIVIS_PAR_NUIT=0` dans Render ; les demandes restent | — |
 | Arrêter le robot ou une source | vider `ROBOT_ACTIF`, ou retirer la source de `COLLECTE_AUTO` | — |
 | Remettre l'ancien site | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), « Remettre l'ancien site » | 5 min |
 

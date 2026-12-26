@@ -69,7 +69,7 @@ Retirer les données de démonstration : `npx tsx prisma/seed.ts --purge-demo`.
 | `npm run seed` | amorçage |
 | `npm test` | tous les essais, chacun sur sa propre base locale |
 | `npm run demo` | démonstration de bout en bout, sur des sociétés fictives |
-| `npm run nuit` | la tâche de nuit : sources choisies, robot, fiches, annuaire, plan de site, mesure (`-- liste` les énumère) |
+| `npm run nuit` | la tâche de nuit : sources choisies, robot, fiches, courriels de suivi, annuaire, plan de site, mesure (`-- liste` les énumère) |
 | `npm run collecte:importer -- liste` | les sources, et comment en importer une (`--simulation` lit tout sans rien garder) |
 | `npm run publication -- etat` | fiches proposées à Google, publications en attente ; `simuler`, `expliquer`, `annuler`… |
 | `npm run plan -- etat` | plan de site : `preparer`, `controler`, `restaurer` |
@@ -147,6 +147,7 @@ src/
     ├── referentiels/                      NAF, catégories juridiques, départements
     ├── scoring.ts, stats.ts               indices et agrégats
     ├── demarches.ts                       guide des démarches et modèle de relance
+    ├── suivis.ts                          « Suivre une entreprise » : demandes, courriels de la nuit, arrêt
     ├── pdf.ts                             générateur PDF sans dépendance
     ├── auth.ts, upload.ts, mailer.ts, emails.ts, contenus.ts, format.ts
 ```

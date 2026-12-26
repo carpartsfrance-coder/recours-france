@@ -28,6 +28,8 @@ une erreur. Trois fichiers, pour le site actuel, sans rien d'autre ([MISE-EN-SER
 | Annuaire | Pages 2, 3… avec leur propre adresse, vrais décomptes, sites de vente par secteur, tendances anonymes |
 | Accueil, recherche | Sélections de fiches utiles ; recherche du nom exact, d'un ancien nom, d'un site |
 | `/entreprises/…/signaler-une-erreur`, `/boutiques/…/signaler-une-erreur` | Corriger une fiche, sans passer par un litige |
+| `/entreprises/…/suivre`, `/ne-plus-suivre/…` | Recevoir un courriel quand une annonce légale paraît, et l'arrêter en un clic |
+| Fin d'un dépôt | N'annonce plus d'alerte à l'entreprise : c'est le client qui lui écrit, et le site le dit |
 | `/admin/verifications` | Les désaccords entre sources, côte à côte, à trancher |
 | `/admin/fiches` | L'atelier d'une fiche : ses faits, leurs preuves, corriger, masquer, retirer |
 | `/admin/donnees` | Les imports, les erreurs, le robot, les publications en attente |
@@ -42,7 +44,7 @@ Tout est **ajouté**, rien d'existant n'est modifié ni supprimé. Dans `prisma/
 | Fichier | Rôle |
 |---|---|
 | `monter-index.sql` | 2 index de recherche sur `Boutique`, créés sans bloquer le site |
-| `monter.sql` | 40 tables, 69 index sur ces tables, 9 colonnes sur `Entreprise`, 5 sur `Etablissement`, 4 sur `Mediateur` |
+| `monter.sql` | 40 tables, 69 index sur ces tables, 9 colonnes sur `Entreprise`, 5 sur `Etablissement`, 4 sur `Mediateur`, 3 sur `SuiviEntreprise` avec 2 index |
 | `descendre.sql` | Revenir à la base d'avant |
 | `retraits-ancien-site.sql` | À passer avant de remettre l'ancien site : une fiche retirée ne doit pas reparaître |
 
@@ -89,6 +91,7 @@ deux pages, ne remplit aucun formulaire et ne peut pas atteindre un réseau inte
 | `src/lib/analyse`, `src/lib/parcours` | Comptes expliqués, comparaisons, démarches par secteur |
 | `src/lib/publication` | La règle d'indexation (`decider.ts`), les versions des fiches, les liens, le plan de site, le cache |
 | `src/lib/mesure` | L'essai, les relevés Google, les comptages anonymes |
+| `src/lib/suivis.ts` | « Suivre une entreprise » : les demandes, les courriels de la nuit, l'arrêt |
 | `src/lib/affluence.ts`, `src/lib/indisponibilite.ts`, `src/lib/extinction.ts`, `src/lib/redirection.ts`, `src/lib/db.ts` | Tenir la foule, tenir une panne de la base, changer de version sans coupure, renvoyer les anciennes adresses |
 | `src/components/fiche`, `src/components/annuaire` | Les blocs des pages |
 | `scripts/` | Les commandes ; `scripts/essais` et `scripts/mesure` ne visent qu'une base locale |
@@ -96,7 +99,7 @@ deux pages, ne remplit aucun formulaire et ne peut pas atteindre un réseau inte
 
 ## Les réglages
 
-Trente-neuf nouveaux, tous expliqués dans `.env.example`. **Laissés vides, ils sont prudents** : règle d'indexation inchangée,
+Quarante nouveaux, tous expliqués dans `.env.example`. **Laissés vides, ils sont prudents** : règle d'indexation inchangée,
 aucune source lue, robot à l'arrêt. Ceux à poser au départ sont dans [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), étape 6.
 
 ## Les tâches planifiées
@@ -105,7 +108,7 @@ Décrites dans `render.yaml`.
 
 | Tâche | Heure (UTC) | Ce qui change |
 |---|---|---|
-| `recours-compteurs` | 3 h 15 | Devient la tâche de nuit : sources, robot, fiches, cache, annuaire, plan de site, mesure |
+| `recours-compteurs` | 3 h 15 | Devient la tâche de nuit : sources, robot, fiches, cache, courriels de suivi, annuaire, plan de site, mesure |
 | `recours-relances` | 7 h 30 | Reçoit `APP_URL` : sans elle, elle s'arrêtait au démarrage |
 | `recours-contestations` | 7 h 45 | Idem, avec les réglages d'envoi des courriels |
 | `recours-purge` | — | Toujours en commentaire : elle supprime des données, à vous de l'activer |
@@ -127,8 +130,8 @@ Ces fichiers n'étaient plus appelés par rien. Ils restent dans l'historique gi
 - **La vérification sur les vraies sources et les vrais sites.** Le premier passage de chacune se fait en simulation.
 - **Le rendu des sites qui n'affichent rien sans JavaScript.** Le robot les note, et ne devine pas.
 - **L'accès à Google.** Les outils attendent un accès en lecture à la Search Console, ou ses exports.
-- **Deux promesses du site actuel** que rien ne tient : l'alerte par courriel de « Suivre cette entreprise », et « Alerte de
-  l'entreprise, en cours » à la fin d'un dépôt.
+- **Les courriels de « Suivre cette entreprise » attendent la lecture du BODACC** ([MISE-EN-SERVICE.md](MISE-EN-SERVICE.md),
+  étape 8). D'ici là, la page le dit et garde les demandes. Aucune fiche n'a encore de lien vers elle : à vous de choisir.
 - **Le formulaire de réclamation arrive avec trois réponses déjà cochées** (type de problème, période, solution), comme
   avant. Une personne pressée peut publier un choix qu'elle n'a pas fait. Les décocher demande un geste de plus au client :
   c'est à vous de choisir.

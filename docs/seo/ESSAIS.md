@@ -6,11 +6,11 @@ Ce qui est vérifié, comment le relancer, et ce qui reste à confirmer sur les 
 
 | Commande | Ce qu'elle fait | Durée relevée |
 |---|---|---|
-| `npm test` | 54 fichiers, 513 essais ; chacun crée puis supprime sa base locale | 1 min 45 s |
+| `npm test` | 56 fichiers, 533 essais ; chacun crée puis supprime sa base locale | 1 min 45 s |
 | `TRI_ESSAI=en-US npm test` | Les mêmes, avec un ordre alphabétique « naturel », comme celui de l'hébergeur | idem |
 | `npm run demo` | Démonstration de bout en bout : 72 sociétés et 13 boutiques fictives passées par les vrais connecteurs et le robot ; 27 contrôles | 14 s |
 | `npm run essai:cache` | Le vrai site, ses pages en mémoire : une société puis un site retirés, puis un redémarrage ; 24 contrôles | 12 s |
-| `npm run essai:navigateur` | Premier visiteur et 15 situations, au téléphone et à l'ordinateur ; 64 contrôles et les captures | 32 s |
+| `npm run essai:navigateur` | Premier visiteur, suivi d'une entreprise et 15 situations, au téléphone et à l'ordinateur ; 86 contrôles et les captures | 40 s |
 | `npm run essai:vague` | Répétition de l'essai A/B/C/D avec des données Google inventées | 1 min 48 s |
 | `npm run mesure:relever -- --navigateur` | 29 adresses, dont les cas réels, demandées comme un visiteur, Googlebot et l'outil d'inspection, puis relues dans un navigateur une fois les scripts passés : chacun reçoit-il la même page ? | 48 s |
 | `npm run mesure:explorer` | Parcours de tout le site par les seuls liens HTML | 18 min pour 120 000 sociétés |
@@ -97,6 +97,8 @@ Ils ont servi. Les plus sérieux, tous corrigés.
 - un réglage numérique laissé vide valait zéro (`6b351c8`) ;
 - un récit d'exemple, laissé tel quel, devenait l'histoire du client (`6233525`) ;
 - le lien de suivi promis par courriel ne partait jamais (`3de33dd`) ;
+- « Suivre cette entreprise » n'envoyait jamais rien, et la fin d'un dépôt annonçait à tort que l'entreprise allait être
+  prévenue (`tests/suivis.test.ts`, `tests/promesses.test.ts`) ;
 - une adresse tapée « jean;dupont@… » était acceptée, et ses courriels, lien privé compris, partaient chez « dupont@… », un
   inconnu (`c457d5f`) ;
 - chercher un nom parmi dix millions de sociétés prenait plus de quatre secondes, et vingt recherches à la fois

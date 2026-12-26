@@ -263,6 +263,15 @@ Ensuite, Sirene au jour le jour (clé gratuite de l'Insee, `SIRENE_API_KEY`) év
 
 Une fois une source vérifiée à la main, ajoutez son nom à `COLLECTE_AUTO` : la nuit s'en charge.
 
+**Avec `bodacc` dans `COLLECTE_AUTO`, les courriels de « Suivre cette entreprise » partent aussi**, dès la nuit suivante : un par
+personne et par jour, 50 par nuit au plus. Ceux qui ont déjà laissé leur adresse reçoivent ce qui est paru depuis leur demande.
+Le site utilise le même service d'envoi pour ses autres messages : si votre offre est limitée, réglez `SUIVIS_PAR_NUIT` en
+conséquence. À `0`, rien ne part, et les demandes sont gardées. Pour savoir combien de personnes attendent :
+
+```bash
+bash scripts/sur-production.sh npm run suivis
+```
+
 **Le robot doit suivre.** Un contact s'efface de la fiche après 120 jours sans relecture. Le réglage de départ, 600 sites
 par nuit, en garde 48 000 à jour. Pour les 185 000 sites connus, posez sur la tâche de nuit `ROBOT_PAR_NUIT=2500` et
 `ROBOT_PARALLELE=12` : 1 h 16 de travail par nuit, que la machine de 512 Mo tient sans peine ([CHARGE.md](CHARGE.md)).
@@ -305,6 +314,7 @@ Un réglage suffit presque toujours. Il s'applique au redémarrage du site, et �
 | La nouvelle règle | `REGLE_INDEXATION=origine` | Retour à la règle du 30 septembre : les fiches entrées par la nouvelle en ressortent. Si elles sont nombreuses, la nuit attend votre accord |
 | Les ouvertures | `OUVERTURE_FICHES=0` | Plus aucune entrée |
 | La collecte | `COLLECTE_AUTO` vide | Plus aucune source lue. Les données restent |
+| Les courriels de suivi | `SUIVIS_PAR_NUIT=0` | Plus aucun ne part. Les demandes restent, et la page « Suivre » le dit sous deux jours |
 | Le robot | `ROBOT_ACTIF` vide | Plus aucune visite. Un contact non revu s'efface au bout de 120 jours |
 | Les pages 2, 3… de l'annuaire | `PAGES_SUIVANTES=non` | Seulement les premières pages |
 | Les liens entre fiches | `LIENS_ENTRE_FICHES=non` | Bloc retiré |

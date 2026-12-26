@@ -24,7 +24,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 - [x] P1 : décision de publication, versions, simulation, plan de site (`npm run publication`, `npm run plan`)
 - [x] Pages entreprise et boutique recomposées à partir de la version publiée
 - [x] Annuaire paginé, accueil, liens entre fiches, graphe des liens (`npm run mesure:graphe`)
-- [x] Chaîne de la nuit : collecte, robot, fiches, cache, compteurs, plan de site (`npm run nuit`)
+- [x] Chaîne de la nuit : collecte, robot, fiches, cache, courriels de suivi, compteurs, plan de site (`npm run nuit`)
 - [x] P2 : autres sources (médiateurs, RGE, RappelConso, registre national, SignalConso, DGCCRF, anciens noms, NAF 2025)
 - [x] Matrice des champs : source, rythme, couverture, place à l'écran ([MATRICE-CHAMPS.md](MATRICE-CHAMPS.md), `npm run mesure:champs`)
 - [x] P2 : administration : vérifications, atelier d'une fiche, données et publication (`/admin/verifications`, `/admin/fiches`, `/admin/donnees`)
@@ -32,6 +32,7 @@ cahier des charges est la référence ; les cases ci-dessous suivent son ordre.
 - [x] Essais bloquants, démonstration de bout en bout, cache chaud, parcours et captures dans un vrai navigateur ([ESSAIS.md](ESSAIS.md))
 - [x] Mesures de charge, coût par lot, extrapolation ([CHARGE.md](CHARGE.md))
 - [x] Livraison ([LIVRAISON.md](LIVRAISON.md), [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md))
+- [x] Deux promesses du site : « Suivre cette entreprise » envoie ses courriels, l'alerte à l'entreprise n'est plus annoncée
 
 Le développement est terminé et la branche est sur GitHub. Avec l'accord du propriétaire, le correctif de la fuite
 (`a9d08a3`), et lui seul, est sur `main` depuis le 26 décembre 2026 à 12 h 05 UTC. La suite lui appartient : finir l'étape 1
@@ -82,6 +83,11 @@ envoi vers `main`.
 | 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`a9d08a3`, à mettre en ligne en premier) |
 | 26 déc. | Une seule règle pour l'adresse d'un visiteur, à l'écran, au serveur et à l'envoi (`src/lib/courriel.ts`) | « jean;dupont@… » écrivait à « dupont@… » : un inconnu recevait le lien privé |
 | 26 déc. | `nodemailer` 7 → 11.4, qui apporte ses types (`@types/nodemailer` retiré) | vingt failles publiées ; commit séparé (`7a11a2d`), réversible seul |
+| 26 déc. | « Suivre cette entreprise » tient sa promesse, par la tâche de nuit : un courriel par personne et par jour, 50 par nuit (`SUIVIS_PAR_NUIT`) | choix du propriétaire. L'offre gratuite du service d'envoi s'arrête à 100 courriels par jour, et les autres messages du site y puisent aussi |
+| 26 déc. | La page « Suivre » juge sur ce qui est vraiment parti, pas sur les réglages, et dit quand rien ne part | un réglage peut être posé et la nuit ne pas tourner |
+| 26 déc. | Le lien d'arrêt n'efface rien à lui seul : c'est la page, une fois affichée, qui presse son bouton | les messageries ouvrent les liens pour les contrôler, et « en un clic » doit rester vrai |
+| 26 déc. | Pas de courriel de confirmation quand on demande un suivi | il partirait vers n'importe quelle adresse, à la commande de n'importe qui |
+| 26 déc. | L'alerte à l'entreprise quitte tous les écrans ; rien n'est effacé en base | choix du propriétaire. La page d'aide disait déjà le contraire, et les règles publiées par le service d'envoi (MailerSend) excluent les adresses relevées sur des sites |
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
 | 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |
 | 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
@@ -117,7 +123,7 @@ envoi vers `main`.
 
 | Étape | Essais | Commande |
 |---|---|---|
-| Migration aller-retour, index sans blocage | 2 | `npm test` |
+| Migration aller-retour, index sans blocage, anciennes demandes de suivi gardées | 3 | `npm test` |
 | Imports, BODACC, comptes | 40 | idem |
 | Analyses, parcours, référentiels, graphique | 35 | idem |
 | Pannes, routes, disponibilité, réglages laissés vides | 17 | idem |
@@ -131,6 +137,8 @@ envoi vers `main`.
 | Annuaire, pages, liens, graphe, pages qui nomment une société | 37 | idem |
 | Pages gardées en mémoire : place tenue, effacement, course | 7 | idem |
 | Alerte de procédure collective | 6 | idem |
+| Suivi d'une entreprise : ce qui part, une seule fois, plafond, pannes, arrêt en un clic (15 fautes volontaires, toutes repérées) | 17 | idem |
+| Aucune phrase du site n'annonce un message à l'entreprise | 2 | idem |
 | Chaîne de la nuit, relecture d'une seule société | 9 | idem |
 | Médiateurs, RGE, RappelConso | 24 | idem |
 | Registre national (faux registre local) | 21 | idem |
@@ -144,7 +152,7 @@ envoi vers `main`.
 | Essais bloquants du cahier des charges | 7 parcours complets | `npm test` ([ESSAIS.md](ESSAIS.md)) |
 | Démonstration de bout en bout | 27 contrôles, 14 s | `npm run demo` |
 | Page déjà en mémoire, société retirée, redémarrage, vrai serveur | 24 contrôles | `npm run essai:cache` |
-| Premier visiteur et 15 situations, téléphone et ordinateur | 64 contrôles | `npm run essai:navigateur` |
+| Premier visiteur, suivi d'une entreprise et 15 situations, téléphone et ordinateur | 86 contrôles | `npm run essai:navigateur` |
 | Recherche : nom exact, site, faute de frappe, affluence, administration | 5 | `npm test` |
 | Commandes sur une base qui coupe les requêtes longues | 7, et la démonstration entière à trois millièmes de seconde | idem |
 | Grandes villes : site en ligne, correctif et nouvelle version, base et site à froid | relevé | [grandes-villes.json](releves/grandes-villes.json) |
@@ -156,7 +164,7 @@ envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 54 fichiers d'essai, 513 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 56 fichiers d'essai, 533 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -205,7 +213,9 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. Le correctif `a9d08a3` est sur `main`.
   Restent deux gestes, une fois : vérifier que les courriels partent, puis fermer les liens déjà vus avec
   `npm run liens-prives -- --appliquer`.
-- Deux promesses du site ne sont tenues par aucun programme : l'alerte par courriel de « Suivre cette entreprise », et
-  « Alerte de l'entreprise, en cours » à la fin d'un dépôt.
+- « Suivre cette entreprise » n'enverra rien tant que `bodacc` n'est pas dans `COLLECTE_AUTO`. D'ici là, la page le dit et garde
+  les demandes. Aucune fiche ne mène encore à cette page : à décider par le propriétaire.
+- L'accueil promet « une alerte si l'entreprise entre en procédure collective ». Le programme existe (`npm run relances`), mais il
+  attend lui aussi la lecture du BODACC.
 - Les formulaires de l'espace privé perdent encore le texte tapé quand une erreur survient.
 - Le formulaire de réclamation arrive avec trois réponses déjà cochées, comme avant : à décider par le propriétaire.
