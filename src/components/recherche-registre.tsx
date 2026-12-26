@@ -2,6 +2,7 @@
 
 import { useActionState } from "react";
 import { chercherAuRegistre, ouvrirDepuisRegistre, type EtatRegistre } from "@/app/entreprises/actions-registre";
+import { typo } from "@/lib/typographie";
 
 /** Recherche dans le registre public, à la demande du visiteur. */
 export function RechercheRegistre({ requete }: { requete: string }) {
@@ -17,7 +18,7 @@ export function RechercheRegistre({ requete }: { requete: string }) {
         <input type="hidden" name="q" value={requete} />
         {requete ? (
           <button type="submit" className="rf-btn rf-btn--primaire rf-btn--sm" disabled={enCours}>
-            {enCours ? "Recherche en cours…" : `Chercher « ${requete} » au registre`}
+            {enCours ? "Recherche en cours…" : typo(`Chercher « ${requete} » au registre`)}
           </button>
         ) : null}
         <a href="/signaler/autre" className="rf-btn rf-btn--neutre rf-btn--sm">Déclarer sans la trouver</a>

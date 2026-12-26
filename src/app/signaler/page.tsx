@@ -105,7 +105,7 @@ export default async function Signaler({
                         <span style={{ minWidth: 0 }}>
                           <span style={{ display: "block", fontWeight: 600 }}>{e.denomination}</span>
                           <span className="rfx-mention">
-                            {[e.ancienNom ? `s’appelait ${e.ancienNom.nom}` : null, libelleActivite(e), e.commune ? communeEnTitre(e.commune) : null, formatSiren(e.siren)]
+                            {[e.ancienNom ? `s’appelait ${e.ancienNom.nom}` : null, libelleActivite(e), e.commune ? communeEnTitre(e.commune) : null, formatSiren(e.siren).replaceAll(" ", "\u00A0")]
                               .filter(Boolean)
                               .join(" · ")}
                           </span>

@@ -105,12 +105,11 @@ export default async function RechercheEntreprises({ searchParams }: { searchPar
             <>
               <p style={{ padding: "12px 20px", background: "var(--rf-fond-leger)", fontSize: 13.5 }}>
                 {total === null ? (
-                  <>Nous n’avons pas pu tout parcourir pour « {saisie} »{resultats.length ? " : voici les entreprises qui portent exactement ce nom" : ""}. Précisez le nom ou le département.</>
+                  <>{typo(`Nous n’avons pas pu tout parcourir pour « ${saisie} »${resultats.length ? " : voici les entreprises qui portent exactement ce nom" : ""}. Précisez le nom ou le département.`)}</>
                 ) : (
                   <>
                     <strong>{total > PLAFOND_COMPTE ? `Plus de ${formatNombre(PLAFOND_COMPTE)}` : formatNombre(total)}</strong>{" "}
-                    {total > 1 ? "entreprises correspondent" : "entreprise correspond"} à « {saisie} »
-                    {total > resultats.length && resultats.length > 0 ? ` ; les ${resultats.length} premières sont affichées, précisez le nom ou le département.` : "."}
+                    {typo(`${total > 1 ? "entreprises correspondent" : "entreprise correspond"} à « ${saisie} »${total > resultats.length && resultats.length > 0 ? ` ; les ${resultats.length} premières sont affichées, précisez le nom ou le département.` : "."}`)}
                   </>
                 )}
               </p>

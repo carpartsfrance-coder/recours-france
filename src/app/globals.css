@@ -5994,8 +5994,9 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
 .rff-fort { font-weight: 650; color: var(--f-encre); }
 .rff-petit { display: block; font-size: 13.5px; font-weight: 400; line-height: 1.5; color: var(--f-second); }
 .rff-source { font-size: 13px; line-height: 1.5; color: var(--f-second); }
-.rff-source a { color: inherit; text-decoration: underline; text-decoration-color: var(--f-bord); text-underline-offset: 3px; }
-.rff-source a:hover { color: var(--f-lien); text-decoration-color: currentColor; }
+/* Le trait a la couleur du texte : dans celle des bordures, on ne voyait pas que c’était un lien. */
+.rff-source a { color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.rff-source a:hover { color: var(--f-lien); }
 .rff-mt { margin-top: 22px; }
 
 .rff-btn {

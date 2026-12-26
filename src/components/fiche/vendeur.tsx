@@ -42,7 +42,7 @@ export function Sites({ sites }: { sites: SiteLie[] }) {
               <p>{typo([ROLES[s.role] ?? "Site lié", quand].filter(Boolean).join(", "))}</p>
             </div>
             <div>
-              <span className={`rff-etat${s.prouve ? " rff-etat--sur" : ""}`}>{typo(s.au ? "Période terminée" : s.prouve ? "Confirmé par le site" : "À confirmer")}</span>
+              <span className={`rff-etat${s.prouve && !s.au ? " rff-etat--sur" : ""}`}>{typo(s.au ? "Période terminée" : s.prouve ? "Confirmé par le site" : "À confirmer")}</span>
               <Source preuve={s.preuve} sansPrefixe />
             </div>
           </li>
