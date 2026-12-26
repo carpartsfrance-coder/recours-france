@@ -36,17 +36,22 @@ export function reseauLocal(existe: (hote: string) => boolean, essai: NonNullabl
   };
 }
 
+/** Un certificat fait pour l'essai, valable deux jours, que personne d'autre ne reconnaît. */
+export function certificatEssai(noms: string[]): { key: string; cert: string } {
+  const dossier = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "recours-certificat-"));
+  const [cle, certificat] = [path.join(dossier, "cle.pem"), path.join(dossier, "certificat.pem")];
+  writeFileSync(path.join(dossier, "vide.cnf"), "[req]\ndistinguished_name=dn\n[dn]\n");
+  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-keyout", cle, "-out", certificat, "-subj", "/CN=Essais locaux", "-addext", `subjectAltName=${noms.join(",")}`, "-config", path.join(dossier, "vide.cnf")], { stdio: "pipe" });
+  const [key, cert] = [readFileSync(cle, "utf8"), readFileSync(certificat, "utf8")];
+  rmSync(dossier, { recursive: true });
+  return { key, cert };
+}
+
 export type ServeurFaux = { reseau: Reseau; journal: Requete[]; sites: FauxSites; chemins: (hote?: string) => string[]; fermer: () => Promise<void> };
 
 export async function servirFauxSites(sites: FauxSites, adresses: Record<string, string[]> = {}): Promise<ServeurFaux> {
-  const dossier = mkdtempSync(path.join(process.env.TMPDIR ?? tmpdir(), "recours-certificat-"));
   const noms = [...new Set([...Object.keys(sites), ...Object.keys(adresses)])];
-  const san = noms.flatMap((n) => [`DNS:${n}`, `DNS:*.${n}`]).join(",") || "DNS:exemple.fr";
-  const [cle, certificat] = [path.join(dossier, "cle.pem"), path.join(dossier, "certificat.pem")];
-  writeFileSync(path.join(dossier, "vide.cnf"), "[req]\ndistinguished_name=dn\n[dn]\n");
-  execFileSync("openssl", ["req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "2", "-keyout", cle, "-out", certificat, "-subj", "/CN=Essais locaux", "-addext", `subjectAltName=${san}`, "-config", path.join(dossier, "vide.cnf")], { stdio: "pipe" });
-  const [key, cert] = [readFileSync(cle, "utf8"), readFileSync(certificat, "utf8")];
-  rmSync(dossier, { recursive: true });
+  const { key, cert } = certificatEssai(noms.length ? noms.flatMap((n) => [`DNS:${n}`, `DNS:*.${n}`]) : ["DNS:exemple.fr"]);
 
   const journal: Requete[] = [];
   const repondre = (q: IncomingMessage, r: ServerResponse) => {

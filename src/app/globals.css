@@ -4959,6 +4959,7 @@ details.rfn-accordeon[open] .rfn-accordeon__chevron { transform: rotate(180deg);
   font-weight: 600;
   color: var(--p-ambre);
 }
+.rfp-blocage > svg { flex: none; }
 
 /* ── Aperçu public ──────────────────────────────────────────────────────── */
 .rfp-apercu__tete { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }

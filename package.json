@@ -78,7 +78,7 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "next": "~16.4.6",
-    "nodemailer": "^7.0.9",
+    "nodemailer": "^11.4.0",
     "parse5": "^8.1.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
@@ -87,7 +87,6 @@
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
-    "@types/nodemailer": "^7.0.2",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "prisma": "^6.19.3",

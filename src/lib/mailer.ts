@@ -4,9 +4,14 @@
  * Garde-fou : aucun envoi réel tant que MAIL_ENABLED n'est pas « true » ET que
  * les paramètres SMTP ne sont pas renseignés. En développement, les messages
  * sont écrits dans .mail-outbox/ — jamais expédiés.
+ *
+ * Second garde-fou : une adresse mal formée n'arrive jamais jusqu'à nodemailer,
+ * qui pourrait en lire une autre à la place. Tout passe par ici, y compris les
+ * adresses déjà en base auxquelles les tâches de nuit réécrivent.
  */
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { courrielValide } from "./courriel";
 import { nomEditeur } from "./editeur";
 
 const DOSSIER_SORTIE = path.join(process.cwd(), ".mail-outbox");
@@ -23,7 +28,26 @@ export function envoiReelActif(): boolean {
   return process.env.MAIL_ENABLED === "true" && Boolean(process.env.SMTP_HOST && process.env.SMTP_USER);
 }
 
+/**
+ * Un réglage recopié de .env.example arrive parfois avec ses guillemets. nodemailer
+ * les retirait ; depuis sa version 11 il refuse l'adresse, et rien ne partirait.
+ */
+const sansGuillemets = (reglage: string | undefined): string | undefined => reglage?.trim().replace(/^"([^"]*)"$/, "$1") || undefined;
+
+/**
+ * À qui l'on écrit. Un visiteur donne une adresse simple, et rien d'autre. Seuls les
+ * réglages du propriétaire peuvent porter un nom, ou plusieurs adresses.
+ */
+function destinataireSur(donne: string): string {
+  const duService = [process.env.ALERTE_EMAIL, process.env.MAIL_REPLY_TO].includes(donne);
+  const adresse = duService ? sansGuillemets(donne) : courrielValide(donne) ? donne : undefined;
+  // L'adresse n'est pas citée : ce message finit dans le journal.
+  if (!adresse) throw new Error("adresse électronique mal formée, rien n'a été envoyé");
+  return adresse;
+}
+
 export async function envoyer(message: Message): Promise<{ envoye: boolean; chemin?: string }> {
+  const destinataire = destinataireSur(message.destinataire);
   if (!envoiReelActif()) {
     await mkdir(DOSSIER_SORTIE, { recursive: true });
     const horodatage = new Date().toISOString().replace(/[:.]/g, "-");
@@ -48,9 +72,9 @@ export async function envoyer(message: Message): Promise<{ envoye: boolean; chem
   });
 
   await transport.sendMail({
-    from: process.env.MAIL_FROM || "Recours France <ne-pas-repondre@recours-france.fr>",
-    to: message.destinataire,
-    replyTo: message.repondreA || process.env.MAIL_REPLY_TO || undefined,
+    from: sansGuillemets(process.env.MAIL_FROM) || "Recours France <ne-pas-repondre@recours-france.fr>",
+    to: destinataire,
+    replyTo: message.repondreA && courrielValide(message.repondreA) ? message.repondreA : sansGuillemets(process.env.MAIL_REPLY_TO),
     subject: message.sujet,
     text: message.texte,
     html: message.html,

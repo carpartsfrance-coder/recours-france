@@ -80,6 +80,8 @@ envoi vers `main`.
 | 26 déc. | Un site qui nomme une autre société n'a plus de vendeur affiché, tant que rien ne tranche | ni l'ancien (« Vérifié » à tort), ni le nouveau (sans preuve) |
 | 26 déc. | Les contacts d'un site seulement supposé ne sont pas donnés à la société | un client écrirait à la mauvaise entreprise |
 | 26 déc. | La référence d'un dossier est publique et n'ouvre rien ; le lien privé ne se montre qu'à son auteur et part par courriel | la page publique affichait ce lien (`a9d08a3`, à mettre en ligne en premier) |
+| 26 déc. | Une seule règle pour l'adresse d'un visiteur, à l'écran, au serveur et à l'envoi (`src/lib/courriel.ts`) | « jean;dupont@… » écrivait à « dupont@… » : un inconnu recevait le lien privé |
+| 26 déc. | `nodemailer` 7 → 11.4, qui apporte ses types (`@types/nodemailer` retiré) | vingt failles publiées ; commit séparé (`7a11a2d`), réversible seul |
 | 26 déc. | Le récit part vide, avec un exemple grisé | un exemple laissé tel quel devenait l'histoire du client, jusque dans le récapitulatif |
 | 26 déc. | Les pages prêtes sont gardées en mémoire, comprimées et en nombre limité, plus sur le disque (`memoire-pages.js`) | 180 Ko par fiche sans ménage ; et une page effacée revenait au redémarrage |
 | 26 déc. | Avant de restaurer une sauvegarde : `npm run retraits -- emporter`, puis `reprendre` | une sauvegarde ignore les retraits demandés depuis |
@@ -122,6 +124,7 @@ envoi vers `main`.
 | Base muette, sonde de l'hébergeur, foule à l'entrée, extinction, redirection | 14 | idem |
 | Robot : réseau, lecture, enregistrement | 81 | idem |
 | Contacts et médiateur affichés | 3 | idem |
+| Courriels envoyés pour de bon à un faux serveur local : chiffrement, mot de passe, adresses piégées, réglages | 9 | idem |
 | Composition, décision, versions, simulation, conditions de vente, plan de site | 65 | idem |
 | Une fiche ouverte seule dit la même chose que recomposée la nuit (retirer une des 26 tables lues fait échouer l'essai) | 2 | idem |
 | Une fiche ne change que le jour annoncé (toute la vitrine, sur quatre ans) | 2 | idem |
@@ -153,7 +156,7 @@ envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 53 fichiers d'essai, 504 essais, tous réussis en 1 min 40 s, dans l'ordre alphabétique d'une base locale comme
+Au 26 décembre : 54 fichiers d'essai, 513 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -192,7 +195,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
 
 ## Reste à signaler au propriétaire
 
-- `nodemailer` 7 a des failles corrigées seulement en version majeure 11 : à traiter à part.
+- `npm audit --omit=dev` garde quatre alertes, toutes dans l'outil en ligne de commande de Prisma, corrigées seulement par sa
+  version majeure 8 : à traiter à part.
 - Avant le 5 janvier 2027 : archiver le dernier stock Sirene à double codification NAF.
 - Les sites officiels (Insee, data.gouv.fr, INPI, BODACC…) ne sont pas joignables depuis la machine d'essai : les noms de
   colonnes viennent des descriptions publiques. Les points à confirmer sont dans `npm run collecte:importer -- liste`.

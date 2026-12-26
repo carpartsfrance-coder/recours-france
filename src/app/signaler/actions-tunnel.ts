@@ -14,6 +14,7 @@ import type { CategorieLitige, DemandeConsommateur, EtatModeration, EtatProfessi
 import { apresDossier } from "@/lib/publication/apres";
 import { envoyerLiensSuivi } from "@/lib/emails";
 import { envoiReelActif } from "@/lib/mailer";
+import { courrielValide } from "@/lib/courriel";
 
 /** Au-delà, dans la même journée, l'adresse n'est plus écrite : elle n'est peut-être pas à qui dépose. */
 const COURRIELS_PAR_JOUR = 5;
@@ -165,7 +166,9 @@ export async function publierSignalement(entree: {
   if (!entree.categorie || !entree.solution || !entree.recit.trim()) {
     return { erreur: "Il manque une réponse." };
   }
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(entree.email)) {
+  // Cette action s'appelle aussi sans notre écran : ce qui arrive n'est pas toujours un texte.
+  const email = String(entree.email).trim().toLowerCase();
+  if (!courrielValide(email)) {
     return { erreur: "Cette adresse électronique ne semble pas valide." };
   }
 
@@ -175,7 +178,6 @@ export async function publierSignalement(entree: {
   const boutique = await boutiqueRattachee(cible);
   const reference = await genererReference();
   const enTetes = await headers();
-  const email = entree.email.trim().toLowerCase();
 
   try {
     const signalement = await prisma.signalement.create({

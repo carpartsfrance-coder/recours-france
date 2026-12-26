@@ -14,6 +14,7 @@ import {
   dateDepuisChip,
   resumePublic,
 } from "@/lib/tunnel-refonte";
+import { courrielValide } from "@/lib/courriel";
 import { typo } from "@/lib/typographie";
 import { de } from "@/lib/accords";
 import { EnteteSite } from "@/components/entete-site";
@@ -63,8 +64,6 @@ const ICONE_FAMILLE: Record<string, typeof Cle> = {
 
 const ICONE_SOLUTION = [Cle, Euro, Etiquette, Etiquette, Points];
 
-const RGX_EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-
 export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, societe, via }: Props) {
   const premiere = familles[0];
   const familleInitiale = preselection?.famille ?? premiere.cle;
@@ -104,11 +103,13 @@ export function Tunnel({ slug, nom, lieu, siren, familles, preselection, fiche, 
   }, [ecran]);
 
   const familleRetenue = familles.find((f) => f.cle === famille) ?? premiere;
-  const emailOk = RGX_EMAIL.test(email);
+  const emailOk = courrielValide(email.trim());
   const pret = emailOk && accord;
-  const blocage = !emailOk
-    ? "Indiquez votre adresse électronique pour publier."
-    : "Cochez la confirmation pour publier.";
+  const blocage = emailOk
+    ? "Cochez la confirmation pour publier."
+    : email.trim()
+      ? "Votre adresse électronique semble mal écrite : vérifiez les points, les virgules et les accents."
+      : "Indiquez votre adresse électronique pour publier.";
 
   const dateLisible = dateExacte
     ? new Date(dateExacte).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })
