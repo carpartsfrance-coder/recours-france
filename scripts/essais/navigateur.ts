@@ -1,15 +1,17 @@
 /**
  * Le site construit, vu dans un vrai navigateur, au téléphone et à l'ordinateur.
  *
- * Deux choses que les autres essais ne voient pas : le parcours d'un premier
- * visiteur, du bouton de la fiche au courrier prêt à envoyer, et l'aspect des
+ * Trois choses que les autres essais ne voient pas : le parcours d'un premier
+ * visiteur, du bouton de la fiche au courrier prêt à envoyer ; le suivi d'une
+ * entreprise, de la demande au courriel qui l'arrête en un clic ; et l'aspect des
  * pages dans chaque situation. Site local de démonstration seulement. L'adresse
  * donnée finit par « .invalid » : aucun courriel ne peut arriver nulle part.
- * Aucun lien extérieur n'est ouvert, le dossier déposé est supprimé à la fin.
+ * Aucun lien extérieur n'est ouvert ; dossier et suivis sont effacés à la fin.
  *
  *   npm run build && npm run essai:navigateur -- [--sortie=dossier] [--echelle=2] [--sans-captures] [--port=3310]
  *
- * L'essai lance lui-même le site ; `--site=http://localhost:3310` en vise un déjà lancé.
+ * L'essai lance lui-même le site ; `--site=http://localhost:3310` en vise un déjà lancé,
+ * sur la même base que celle de l'essai.
  *
  * Playwright n'est pas une dépendance du projet : installez-le à côté
  * (npm install --no-save playwright && npx playwright install chromium).
@@ -17,10 +19,19 @@
 import "./reglages";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { PrismaClient } from "@prisma/client";
+import type { Message } from "../../src/lib/mailer";
+import { envoyerSuivis } from "../../src/lib/suivis";
 import { options } from "../collecte/garde";
+import { exigerBaseLocale } from "./base-locale";
 import { lancerSite, type SiteLance } from "./serveur";
 
+/** Ce que le site ne fait pas, et n'a donc pas le droit d'écrire. */
+const PREVENUE = /alerte|en cours|peut être informée|pourra être informée/i;
 const RECIT = "Commande payée le 3 décembre, jamais reçue. Le service client ne répond plus à mes messages.";
+
+/** Deux entreprises dont la vitrine porte des annonces légales. */
+const SUIVIES = ["/entreprises/meubles-du-nord-exemple-000001057", "/entreprises/maison-des-lilas-exemple-000001032"];
 
 /** Une page par situation que le cahier des charges demande de regarder. */
 const SITUATIONS: [string, string][] = [
@@ -94,6 +105,7 @@ const REGARDER = `(() => {
 
 async function main() {
   const { o } = options();
+  exigerBaseLocale();
   const lance: SiteLance | null = typeof o.site === "string" ? null : await lancerSite(Number(o.port ?? 3310));
   const site = lance?.site ?? String(o.site).replace(/\/+$/, "");
   if (!["localhost", "127.0.0.1"].includes(new URL(site).hostname)) throw new Error("Cet essai dépose un dossier : il ne vise qu’un site local.");
@@ -105,6 +117,7 @@ async function main() {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const { chromium } = require("playwright");
   const nav = await chromium.launch();
+  const prisma = new PrismaClient();
   try {
     for (const ecran of ECRANS) {
       console.log(`\nPremier visiteur, ${ecran.nom}`);
@@ -154,10 +167,12 @@ async function main() {
       dire(/Commande non reçue/.test(await texte()) && !(await texte()).includes(RECIT), "il voit ce qui sera public, sans son récit");
       await page.getByLabel("Votre adresse électronique").fill(courriel);
       await page.locator(".rfp-confirme").click({ position: { x: 14, y: 14 } });
+      dire(/C’est vous qui écrivez à l’entreprise/.test(await texte()) && !PREVENUE.test(await texte()), "il sait que l’entreprise ne sera pas prévenue");
       await photo("3-verification");
       await page.getByRole("button", { name: "Publier mon litige" }).click();
       await page.getByRole("heading", { name: "Votre litige est en ligne" }).waitFor({ timeout: 20_000 });
       dire(await haut("Votre litige est en ligne"), "le dernier écran s’ouvre sur sa confirmation");
+      dire(!PREVENUE.test(await texte()), "et n’annonce aucune alerte à l’entreprise");
       await photo("4-fin");
 
       const suivi = await page.getByRole("link", { name: "Ouvrir mon dossier" }).getAttribute("href");
@@ -194,6 +209,86 @@ async function main() {
       await contexte.close();
     }
 
+    for (const ecran of ECRANS) {
+      console.log(`\nSuivre une entreprise, ${ecran.nom}`);
+      const courriel = `suivi-${ecran.nom}@exemple.invalid`;
+      const siens = { where: { email: courriel } };
+      const restants = () => prisma.suiviEntreprise.count(siens);
+      const ouvrirContexte = async (plus: Record<string, unknown> = {}, robot = false) => {
+        const c = await nav.newContext({ ...ecran, deviceScaleFactor: Number(o.echelle ?? 2), locale: "fr-FR", ...plus });
+        // Ce navigateur se déclare conduit par un programme ; celui d'une personne, non.
+        if (!robot) await c.addInitScript("Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false })");
+        return { c, page: await c.newPage() };
+      };
+      const lire = async (page: { locator(s: string): { innerText(): Promise<string> } }) => (await page.locator("main").innerText()).replace(/\s+/g, " ");
+      // Une seule entreprise les fois suivantes : au-delà de dix demandes par minute, le site refuse.
+      const demander = async (chemins = SUIVIES.slice(0, 1)) => {
+        for (const chemin of chemins) {
+          await visiteur.page.goto(`${site}${chemin}/suivre`, { waitUntil: "load" });
+          await visiteur.page.getByLabel("Votre adresse email").fill(courriel);
+          await visiteur.page.locator("main form button[type=submit]").click();
+          await visiteur.page.getByRole("status").waitFor();
+        }
+      };
+      const visiteur = await ouvrirContexte();
+      const erreurs: string[] = [];
+      visiteur.page.on("pageerror", (e: Error) => erreurs.push(e.message));
+      visiteur.page.on("console", (m: { type(): string; text(): string }) => { if (m.type() === "error") erreurs.push(m.text()); });
+      const photo = (nom: string) => visiteur.page.screenshot({ path: path.join(sortie, `suivi-${nom}-${ecran.nom}.png`), fullPage: true });
+      try {
+        await visiteur.page.goto(`${site}${SUIVIES[0]}/suivre`, { waitUntil: "load" });
+        dire(/Ces emails ne partent pas en ce moment/.test(await lire(visiteur.page)), "tant que rien ne part, la page le dit");
+        await photo("1-demande");
+        await demander(SUIVIES);
+        dire((await restants()) === SUIVIES.length, `la demande est gardée : « ${(await visiteur.page.getByRole("status").innerText()).slice(0, 60)}… »`);
+        await photo("2-reponse");
+
+        // La vraie nuit compose le courriel ; on le lit au lieu de l'envoyer.
+        const recevoir = async () => {
+          const recus: Message[] = [];
+          await prisma.suiviEntreprise.updateMany({ ...siens, data: { creeLe: new Date("2026-01-10"), dernierEssaiLe: null, annoncesEnvoyees: [] } });
+          await envoyerSuivis(prisma, { maintenant: new Date(), plafond: 50, envoyer: async (m) => { recus.push(m); return { envoye: true }; } });
+          return recus.find((m) => m.destinataire === courriel)!;
+        };
+        const lettre = await recevoir();
+        dire(/^Nouvelles annonces légales sur 2 entreprises/.test(lettre.sujet), `un seul courriel : « ${lettre.sujet} »`);
+        await visiteur.page.setContent(lettre.html);
+        await photo("3-courriel");
+
+        /** Le lien du courriel, ouvert sur le site de l'essai. */
+        const lien = (m: Message, quoi: string) => { const u = new URL(m.texte.match(new RegExp(`https?://\\S+\\?${quoi}\\S*`))![0]); return `${site}${u.pathname}${u.search}`; };
+        const robot = await ouvrirContexte({}, true);
+        await robot.page.goto(lien(lettre, "tout=oui"), { waitUntil: "networkidle" });
+        await robot.c.request.get(lien(lettre, "tout=oui"));
+        dire((await restants()) === SUIVIES.length, "un contrôle automatique du lien n’arrête rien");
+        await robot.c.close();
+
+        await visiteur.page.goto(lien(lettre, "entreprise="), { waitUntil: "load" });
+        await visiteur.page.getByRole("status").waitFor();
+        dire(/C’est arrêté/.test(await lire(visiteur.page)) && (await restants()) === 1, "un clic dans le courriel arrête cette entreprise, sans rien presser d’autre");
+        await photo("4-une-arretee");
+        await visiteur.page.getByRole("button", { name: "Arrêter tous mes suivis" }).click();
+        await visiteur.page.getByText("votre adresse est effacée").waitFor();
+        dire((await restants()) === 0, "et un bouton arrête le reste : l’adresse est effacée");
+
+        await demander();
+        await visiteur.page.goto(lien(await recevoir(), "tout=oui"), { waitUntil: "load" });
+        await visiteur.page.getByText("votre adresse est effacée").waitFor();
+        dire((await restants()) === 0, "« Arrêter tous mes suivis » : un seul clic aussi");
+        await photo("5-tout-arrete");
+
+        await demander();
+        const muet = await ouvrirContexte({ javaScriptEnabled: false });
+        await muet.page.goto(lien(await recevoir(), "tout=oui"), { waitUntil: "load" });
+        const avant = await lire(muet.page);
+        await muet.page.getByRole("button", { name: "Arrêter tous mes suivis" }).click();
+        await muet.page.getByRole("status").waitFor();
+        dire(!/ne recevrez plus|arrêté/.test(avant) && (await restants()) === 0, "sans JavaScript, le bouton de la page suffit, et rien n’est dit arrêté avant");
+        await muet.c.close();
+        dire(erreurs.length === 0, erreurs.length ? `erreurs du navigateur : ${[...new Set(erreurs)].join(" ; ")}` : "aucune erreur dans le navigateur");
+      } finally { await prisma.suiviEntreprise.deleteMany(siens); await visiteur.c.close(); }
+    }
+
     if (o["sans-captures"] !== true) {
       console.log("\nSituations");
       const sites = new Set<string>();
@@ -220,7 +315,7 @@ async function main() {
       }
       console.log(`  Sites extérieurs cités, non ouverts : ${[...sites].sort().join(", ")}`);
     }
-  } finally { await nav.close(); await lance?.arreter(); }
+  } finally { await nav.close(); await prisma.$disconnect(); await lance?.arreter(); }
   console.log(rates ? `\n${rates} contrôle(s) en échec.` : `\nTous les contrôles sont réussis. Captures dans ${sortie}`);
   if (rates) process.exitCode = 1;
 }
