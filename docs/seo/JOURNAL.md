@@ -219,7 +219,7 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   « Health Check Path », la tâche des relances (elle écrit aux consommateurs, à simuler avant), puis les sources une par une et la règle par paliers. Un envoi sur `main` met aussitôt en ligne : les documents seuls restent
   sur la branche de travail.
 - **Première nuit vérifiée le 27 décembre** : 4 min 14 s, plan de site intact, aucun arrêt. Mais les robots saturent la petite machine depuis 22 h
-  (pages en 0,9 à 1,9 s). La correction est prête et essayée sur la branche de travail, **pas en ligne** : elle attend l'accord du propriétaire.
+  (pages en 0,9 à 1,9 s). Corrigé **en ligne le même jour à 9 h 44 UTC**, sur accord (`db1faaa`).
   Relevé et marche à suivre dans MISE-EN-SERVICE.md, étape 6.
 - Les alertes sur les tâches arrêtées tiennent en un courriel, une fois par semaine au plus. La première nuit en aurait envoyé une dizaine.
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié

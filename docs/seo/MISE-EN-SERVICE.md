@@ -239,9 +239,9 @@ prépare 17 à 18 par seconde : elle est au maximum sans arrêt, et tout le mond
 - Google, vérifié, lit une trentaine de pages par heure. Son rythme n'a pas baissé de façon visible, mais il attend 1 à 3 secondes par page, et il
   ralentit de lui-même quand un site traîne.
 
-### Prêt, pas encore en ligne : les robots passent après
+### Les robots passent après
 
-Deux changements, essayés sur la branche de travail. Ils partent ensemble à la prochaine publication, avec votre accord.
+**En ligne le 27 décembre à 9 h 44 (heure universelle)**, avec votre accord : fusion `db1faaa`. Deux changements :
 
 1. **Une file à part pour les robots** (`src/lib/affluence.ts`, `src/lib/lecteurs.ts`). Deux pages à la fois pour eux ; les personnes et les moteurs de
    recherche passent devant. Une adresse qui demande plus de 60 pages dans une minute est traitée comme un robot, même sans nom : elle est comptée en
@@ -249,12 +249,22 @@ Deux changements, essayés sur la branche de travail. Ils partent ensemble à la
 2. **`robots.txt` demande aux autres robots de laisser les formulaires**, et d'attendre deux secondes entre deux pages. Anthropic dit que
    ClaudeBot suit cette attente ([Anthropic](https://support.claude.com/en/articles/8896518)) ; pour les autres, rien n'est sûr.
 
+| Relevé dans les minutes qui ont suivi | Avant | Après |
+|---|---:|---:|
+| Fiche lue comme un visiteur, moitié des essais | 2,3 s | 0,46 s |
+| Pages servies par minute, tous lecteurs | 900 à 1 000 | 900 à 1 000 |
+| Pages demandées par des robots, reconnues par la file | — | 87 % (79 % à leur nom, 8 % à leur allure) |
+| Erreurs, robots renvoyés à plus tard | aucune | aucune, aucun |
+
+Environ 0,25 s de ces temps est le trajet jusqu'à notre poste d'essai. Avant : sept lectures d'une même fiche ; après : 22 fiches jamais relues, en deux fois. **Les
+formulaires sont encore demandés au même rythme** : un robot peut garder l'ancien `robots.txt` une journée ou plus.
+
 **Adresses touchées par `robots.txt`**, calculées avant tout changement sur les 82 432 du plan de site : aucune fermée à Google, aucune fermée aux autres
 robots. Sept moteurs (Google, Bing, Apple, DuckDuckGo, Qwant, Yandex, Seznam) gardent exactement les consignes d'aujourd'hui. Seuls les formulaires sont
 fermés, et seulement aux autres robots : `/signaler/…`, et pour chaque fiche « signaler », « signaler une erreur », « suivre », « contester »,
 « revendiquer ». Ils portent déjà « ne pas indexer » ; Google doit pouvoir les ouvrir pour le lire, c'est pourquoi rien ne change pour lui.
 
-**Après la publication, regardez** : le temps de réponse dans Render, et qui lit le site, dans les compteurs (`nom = 'lecteur'` : visiteur, moteur, robot,
+**À regarder les jours suivants** : le temps de réponse dans Render, et qui lit le site, dans les compteurs (`nom = 'lecteur'` : visiteur, moteur, robot,
 presse). « Visiteur » veut dire « rien ne prouve que c'est un robot ». Si ce groupe reste à des milliers par heure, venus d'adresses toutes différentes, la file ne
 les voit pas : il restera la machine au-dessus (25 $ par mois) ou un filtre devant le site. **Pour revenir en arrière** : `PAGES_ROBOTS=0`.
 
@@ -293,7 +303,7 @@ Cron Job), et reliez-le au site et aux trois tâches ; `recours-compteurs` exist
 | `ALERTE_EMAIL` et `SMTP_*` | les vôtres ; plusieurs adresses se séparent par une virgule | Sans elles, une nuit en échec ne prévient personne |
 | `MEMOIRE_PAGES_MO` | `48`, ou `300` sur une machine de 2 Go | Fiches gardées prêtes à servir |
 | `PAGES_A_LA_FOIS` | `12` | Pages préparées en même temps. Un jour de foule, les autres visiteurs patientent au lieu de faire tomber le site |
-| `PAGES_ROBOTS` | `2`, déjà la valeur par défaut | En plus de celles-là, pages préparées en même temps pour les robots. Sert à partir de la prochaine publication |
+| `PAGES_ROBOTS` | `2`, déjà la valeur par défaut | En plus de celles-là, pages préparées en même temps pour les robots |
 
 Puis fusionnez la branche dans `main` :
 

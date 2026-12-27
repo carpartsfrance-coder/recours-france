@@ -52,7 +52,7 @@ page en préparation occupe de la mémoire. L'ancien site, une fois, s'est arrê
 Render en a servi **17 à 18 par seconde**, au maximum de son processeur, et la moitié des pages a mis 0,9 à 1,9 s. Ce sont des pages presque toujours jamais
 ouvertes : la mémoire des pages n'y peut rien.
 
-**Les robots à part** (prêt, pas encore en ligne). Même mélange qu'en ligne dans la machine bridée, l'ancienne et la nouvelle file côte à côte, 28 secondes après
+**Les robots à part** (en ligne depuis le 27 décembre, 9 h 44 en heure universelle). Même mélange qu'en ligne dans la machine bridée, l'ancienne et la nouvelle file côte à côte, 28 secondes après
 8 de mise en route : 21 robots qui ne s'arrêtent jamais, 8,7 pages par seconde demandées par des robots sans nom, une personne et Google.
 
 | Attente de la moitié ; des 5 % les moins bien servis | Une seule file | Robots à part |
