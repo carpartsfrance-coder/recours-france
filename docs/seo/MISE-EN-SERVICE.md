@@ -12,11 +12,11 @@ allumé pendant toute la préparation**. Les durées indiquées viennent de cett
 |---|---|---|
 | Tout de suite | 1. Les réparations urgentes : la fuite des liens privés, les erreurs des grandes villes, les courriels et les anciens liens, toutes faites | Des pages de Paris, Marseille et Nice s'ouvrent enfin ; une faille en moins |
 | Avant le 5 janvier 2027 | 2. Garder le dernier fichier Sirene à deux codes d'activité | Rien |
-| Quand vous voulez | 3. Préparer la base, l'ancien site en ligne | Rien |
+| Fait le 26 décembre 2026 | 3. Préparer la base, l'ancien site en ligne | Rien |
 | Ensuite | 4. Relire la simulation | Rien |
 | Facultatif | 5. Préparer l'essai A/B/C/D ([PROTOCOLE.md](PROTOCOLE.md)) | Rien |
-| Un jour calme | 6. Remplacer l'ancien site | Les nouvelles pages |
-| Le même jour | 7. Dater les pages, brancher la nuit | Le plan de site est à jour |
+| Fait le 26 décembre 2026 | 6. Remplacer l'ancien site | Les nouvelles pages |
+| Fait le même jour | 7. Dater les pages, brancher la nuit | Le plan de site est à jour |
 | Une par semaine | 8. Ouvrir les sources, une par une | Des fiches se remplissent |
 | Après lecture des chiffres | 9. Changer la règle, par paliers | De nouvelles fiches vont vers Google |
 
@@ -139,10 +139,10 @@ main (« Manual Sync »). Index et tables posés en 12 secondes, sans effet sur 
 société en moins. Sa page dit déjà « ne pas indexer », car son seul dossier n'est pas public : l'ancien plan la proposait par erreur.
 Les dossiers, boutiques, décisions et comptes d'origine sont au même nombre avant et après.
 
-L'annuaire est lent parce que la table des sociétés n'a jamais été nettoyée. La nuit le fait maintenant d'elle-même, avant de compter ;
-la durée reste à relever après ce changement.
+L'annuaire a été lent ce jour-là parce que la table des sociétés n'avait jamais été nettoyée. La nuit le fait maintenant d'elle-même, avant de
+compter. Le 27 décembre, l'annuaire a pris 3 min 25 s, dont environ trois minutes de ce premier nettoyage.
 
-**Entre cette étape et l'étape 6, ne redéployez pas l'ancien site**, et ne changez pas ses réglages dans Render. Sa commande de préparation
+**Entre cette étape et l'étape 6, on ne redéploie pas l'ancien site**, et on ne change pas ses réglages dans Render. Sa commande de préparation
 ne connaît pas les nouvelles tables : elle s'arrête sans rien effacer, l'ancien site reste en ligne, mais le déploiement échoue.
 
 <details><summary>Les mêmes gestes à la main, depuis un ordinateur</summary>
@@ -206,6 +206,75 @@ Pour savoir ce qui fait vraiment la différence, préparez l'essai **avant** de 
 
 ## 6. Remplacer l'ancien site
 
+**Fait le 26 décembre 2026 à 20 h 05 (heure universelle)**, avec votre accord : fusion `8368a4d`. La base était déjà conforme, Render n'a rien eu à y
+changer, et le site répondait à chaque contrôle fait pendant la construction.
+
+| Contrôlé en ligne, juste après | Relevé |
+|---|---|
+| 61 adresses relues avant et après | mêmes réponses, mêmes consignes d'indexation ; le numéro inventé dit « introuvable » (404) au lieu d'« erreur » (500) |
+| Page la plus lente du même relevé | 0,6 s, contre 12,4 s |
+| Mémoire du site | 264 Mo au départ ; stable autour de 435 Mo le lendemain, 459 au plus haut, pour 512 permis |
+| Plan de site, adresse par adresse | 82 432 : les mêmes, moins la société dont la page dit déjà « ne pas indexer » |
+| Vrai navigateur, grand et petit écran | six pages, aucune erreur |
+| Recherche, message de contact | bons ; le message est arrivé en une seconde |
+| 34 pages de sociétés ayant un dossier public | aucun lien privé, aucune adresse personnelle |
+
+### La première nuit, relevée le 27 décembre au matin
+
+| Contrôlé, en lecture seule | Relevé |
+|---|---|
+| Tâche de nuit, 3 h 15 (heure universelle) | réussie en 4 min 14 s, contre 22 min 16 s la première fois |
+| Plan de site | 82 432 adresses, 5 fichiers, comme la veille |
+| Dossiers, dossiers publics, boutiques | même nombre avant et après |
+| Arrêts du site | aucun. L'ancien avait été arrêté deux fois faute de mémoire dans ses deux dernières heures (18 h 29 et 19 h 25) |
+| Erreurs du site | une demande mal formée d'un robot ; une seule réponse 502 |
+| **Temps de réponse** | **0,03 s jusqu'à 21 h, puis 0,9 à 1,9 s pour la moitié des pages, toute la nuit** |
+
+**Pourquoi c'est lent : les robots.** Depuis 22 h ils demandent 60 000 à 65 000 pages par heure, contre 15 000 à 20 000 avant. La petite machine en
+prépare 17 à 18 par seconde : elle est au maximum sans arrêt, et tout le monde attend derrière eux. La base, elle, ne fait presque rien.
+
+- Relevé de dix minutes, sur les noms que les robots se donnent : ClaudeBot (Anthropic) 4,4 pages par seconde, PerplexityBot 2,7, AhrefsBot 0,5, les
+  deux de Meta 0,5, Amazon 0,3, GPTBot 0,2. Ensemble, la moitié du trafic. L'autre moitié ne porte aucun nom de robot connu.
+- Près de la moitié des pages lues sont des **formulaires**, un par société et par motif, tous déjà « ne pas indexer ».
+- Google, vérifié, lit une trentaine de pages par heure. Son rythme n'a pas baissé de façon visible, mais il attend 1 à 3 secondes par page, et il
+  ralentit de lui-même quand un site traîne.
+
+### Prêt, pas encore en ligne : les robots passent après
+
+Deux changements, essayés sur la branche de travail. Ils partent ensemble à la prochaine publication, avec votre accord.
+
+1. **Une file à part pour les robots** (`src/lib/affluence.ts`, `src/lib/lecteurs.ts`). Deux pages à la fois pour eux ; les personnes et les moteurs de
+   recherche passent devant. Une adresse qui demande plus de 60 pages dans une minute est traitée comme un robot, même sans nom : elle est comptée en
+   mémoire, deux minutes au plus, jamais écrite. Personne n'est bloqué. Mesure dans [CHARGE.md](CHARGE.md), chapitre 1.
+2. **`robots.txt` demande aux autres robots de laisser les formulaires**, et d'attendre deux secondes entre deux pages. Anthropic dit que
+   ClaudeBot suit cette attente ([Anthropic](https://support.claude.com/en/articles/8896518)) ; pour les autres, rien n'est sûr.
+
+**Adresses touchées par `robots.txt`**, calculées avant tout changement sur les 82 432 du plan de site : aucune fermée à Google, aucune fermée aux autres
+robots. Sept moteurs (Google, Bing, Apple, DuckDuckGo, Qwant, Yandex, Seznam) gardent exactement les consignes d'aujourd'hui. Seuls les formulaires sont
+fermés, et seulement aux autres robots : `/signaler/…`, et pour chaque fiche « signaler », « signaler une erreur », « suivre », « contester »,
+« revendiquer ». Ils portent déjà « ne pas indexer » ; Google doit pouvoir les ouvrir pour le lire, c'est pourquoi rien ne change pour lui.
+
+**Après la publication, regardez** : le temps de réponse dans Render, et qui lit le site, dans les compteurs (`nom = 'lecteur'` : visiteur, moteur, robot,
+presse). « Visiteur » veut dire « rien ne prouve que c'est un robot ». Si ce groupe reste à des milliers par heure, venus d'adresses toutes différentes, la file ne
+les voit pas : il restera la machine au-dessus (25 $ par mois) ou un filtre devant le site. **Pour revenir en arrière** : `PAGES_ROBOTS=0`.
+
+### Ce qui n'a pas été essayé, et la suite
+
+**Pas essayé en ligne** : un dépôt complet, qui aurait publié un faux dossier sur une vraie société. Le formulaire s'ouvre, sans plus.
+
+**Réglages posés** : `REGLE_INDEXATION`, `OUVERTURE_FICHES`, `MEMOIRE_PAGES_MO`, `PAGES_A_LA_FOIS` et `SECRET_INTERNE`, directement sur le site ; la
+tâche de nuit les reprend. **Après un changement sur le site, changez aussi la tâche** (`recours-compteurs-jn2p`).
+
+**La tâche des contestations existe aussi**, créée le même jour avec votre accord : `recours-contestations-zs50`, chaque jour à 7 h 45 (heure
+universelle), décrite par `render-contestations.yaml` (Blueprint `recours-france-contestations`, à relancer à la main après un changement ; il
+lit la branche de travail, à passer sur `main` quand le fichier y sera). Répétée sur une base d'essai, avec deux contestations inventées :
+celle au délai dépassé retire le dossier et prépare deux courriels, l'autre ne bouge pas, et un second passage ne refait rien.
+
+**Reste à faire dans Render** : « Health Check Path » = `/api/vivant`, et la tâche `recours-relances`. Elle écrit aux consommateurs : à simuler
+d'abord (`npm run relances`, sans « --appliquer »).
+
+Le reste de cette étape décrit la marche suivie, pour mémoire.
+
 Le site et la tâche de nuit doivent lire les mêmes réglages. `render.yaml` décrit pour cela un groupe commun,
 `recours-reglages`, relié à toutes les tâches. **Render ne suit pas ce fichier pour ce site** (relevé le 26 décembre) : créez ce groupe
 à la main (Environment Groups), puis les tâches `recours-relances` et `recours-contestations` telles que `render.yaml` les décrit (New,
@@ -224,6 +293,7 @@ Cron Job), et reliez-le au site et aux trois tâches ; `recours-compteurs` exist
 | `ALERTE_EMAIL` et `SMTP_*` | les vôtres ; plusieurs adresses se séparent par une virgule | Sans elles, une nuit en échec ne prévient personne |
 | `MEMOIRE_PAGES_MO` | `48`, ou `300` sur une machine de 2 Go | Fiches gardées prêtes à servir |
 | `PAGES_A_LA_FOIS` | `12` | Pages préparées en même temps. Un jour de foule, les autres visiteurs patientent au lieu de faire tomber le site |
+| `PAGES_ROBOTS` | `2`, déjà la valeur par défaut | En plus de celles-là, pages préparées en même temps pour les robots. Sert à partir de la prochaine publication |
 
 Puis fusionnez la branche dans `main` :
 
@@ -255,8 +325,7 @@ les fiches préparées portent déjà la date du 26.
 bash scripts/sur-production.sh npm run publication -- mettre-en-service
 ```
 
-La tâche de nuit, `recours-compteurs`, existe depuis l'étape 3. Faites-la passer sur la branche `main`, et vérifiez le lendemain dans Render
-qu'elle a tourné.
+**Fait :** la tâche de nuit suit maintenant `main`, et se reconstruit à chaque nouvelle version du site. Elle a tourné dans la nuit du 27, en 4 min 14 s.
 
 ## 8. Ouvrir les sources, une par une
 
@@ -337,6 +406,7 @@ Un réglage suffit presque toujours. Il s'applique au redémarrage du site, et �
 | Les comptages | `COMPTAGES=non` | Plus rien n'est compté |
 | La mémoire des pages | `MEMOIRE_PAGES=non` | Retour à celle de Next, sur le disque |
 | La file d'attente des jours de foule | `PAGES_A_LA_FOIS=0` | Toutes les pages commencent aussitôt, comme sur l'ancien site |
+| La file à part des robots | `PAGES_ROBOTS=0` | Robots, visiteurs et moteurs attendent dans la même file |
 
 **Une publication** se défait seule :
 

@@ -1,9 +1,8 @@
 # Ce qui est livré
 
-Une page pour s'y retrouver. Rien de tout cela n'est en ligne, sauf quatre petits correctifs publiés le 26 décembre 2026 avec votre
-accord : la fuite des liens privés (`a9d08a3`), la fermeture des anciens liens (`5de91d4`), les messages du
-formulaire (`dfdb6ee`) et les erreurs des grandes villes (`0a3ea98`). Pour le reste, c'est vous qui
-décidez, étape par étape.
+Une page pour s'y retrouver. **Le nouveau site est en ligne depuis le 26 décembre 2026**, avec votre accord, et la tâche de nuit le tient à
+jour. La règle d'indexation n'a pas changé : Google reçoit les mêmes fiches qu'avant. Les nouvelles sources et la nouvelle règle restent
+éteintes : c'est vous qui décidez, étape par étape.
 
 ## Quel document pour quelle question
 
@@ -88,7 +87,7 @@ deux pages, ne remplit aucun formulaire et ne peut pas atteindre un réseau inte
 | `src/lib/analyse`, `src/lib/parcours` | Comptes expliqués, comparaisons, démarches par secteur |
 | `src/lib/publication` | La règle d'indexation (`decider.ts`), les versions des fiches, les liens, le plan de site, le cache |
 | `src/lib/mesure` | L'essai, les relevés Google, les comptages anonymes |
-| `src/lib/affluence.ts`, `src/lib/indisponibilite.ts`, `src/lib/extinction.ts`, `src/lib/redirection.ts`, `src/lib/db.ts` | Tenir la foule, tenir une panne de la base, changer de version sans coupure, renvoyer les anciennes adresses |
+| `src/lib/affluence.ts`, `src/lib/lecteurs.ts`, `src/lib/indisponibilite.ts`, `src/lib/extinction.ts`, `src/lib/redirection.ts`, `src/lib/db.ts` | Tenir la foule, faire passer les robots après, tenir une panne de la base, changer de version sans coupure, renvoyer les anciennes adresses |
 | `src/components/fiche`, `src/components/annuaire` | Les blocs des pages |
 | `scripts/` | Les commandes ; `scripts/essais` et `scripts/mesure` ne visent qu'une base locale |
 | `tests/` | Les essais automatiques |

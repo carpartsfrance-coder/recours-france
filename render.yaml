@@ -241,6 +241,7 @@ services:
       - key: ALERTE_EMAIL
         sync: false
 
+  # Créée à part, comme la tâche de nuit : render-contestations.yaml.
   - type: cron
     name: recours-contestations
     runtime: node
