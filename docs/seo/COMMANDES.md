@@ -98,7 +98,7 @@ essayé, faute d'accès.
 | La refaire, une fois la cause corrigée | `npm run publication -- initialiser`, puis la nuit | — |
 | Remettre le plan de site précédent | `npm run plan -- restaurer` | 0,4 s |
 | Revenir à la règle du 30 septembre | `REGLE_INDEXATION=origine` dans Render, puis la nuit | — |
-| Éteindre une fonction | son interrupteur à `non` : `PAGES_SUIVANTES`, `LIENS_ENTRE_FICHES`, `SELECTIONS`, `ESSAIS`, `COMPTAGES`, `MEMOIRE_PAGES`, `PAGES_A_LA_FOIS` | — |
+| Éteindre une fonction | son interrupteur à `non` : `PAGES_SUIVANTES`, `LIENS_ENTRE_FICHES`, `SELECTIONS`, `ESSAIS`, `COMPTAGES`, `MEMOIRE_PAGES`, `PAGES_A_LA_FOIS`, `PAGES_ROBOTS` | — |
 | Arrêter le robot ou une source | vider `ROBOT_ACTIF`, ou retirer la source de `COLLECTE_AUTO` | — |
 | Remettre l'ancien site | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md), « Remettre l'ancien site » | 5 min |
 

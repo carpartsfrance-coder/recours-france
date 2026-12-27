@@ -112,6 +112,8 @@ avant tout autre envoi vers `main`.
 | 26 déc. | Prisma trie par `id` dès qu'on limite une liste : une lecture sur `Entreprise` nomme ses colonnes d'index, ou s'écrit en SQL | ce tri invisible faisait lire toute une ville pour en montrer huit sociétés |
 | 26 déc. | L'administration ouvre sur les sociétés des derniers dossiers, retirées comprises dans la recherche | trier treize millions de fiches par date arrêtait la page |
 | 26 déc. | La nuit, le robot, les imports et le site se mesurent dans une vraie machine de 512 Mo et un demi-processeur | c'est celle de l'hébergeur ; les chiffres d'un ordinateur de bureau ne prouvent rien |
+| 27 déc. | Les robots qui ramassent des pages ont leur file, deux places (`PAGES_ROBOTS`) ; personnes et moteurs passent devant | soixante mille pages par heure : tout le monde attendait une à deux secondes derrière eux |
+| 27 déc. | Les formulaires sont fermés aux robots dans `robots.txt`, sauf aux moteurs de recherche | la moitié des pages lues ; mais Google doit pouvoir y lire « ne pas indexer » |
 
 ## Ce qui a été vérifié
 
@@ -156,7 +158,7 @@ avant tout autre envoi vers `main`.
 | Mise en service, retour à l'ancien site, puis nouvelle mise en service, sur une copie de 120 053 sociétés | répétition complète | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 | Guide suivi à la lettre depuis une copie neuve : première réparation sur une base au format d'aujourd'hui, fusion, retour à l'ancien site, reprise | deux pièges corrigés (`npm install`, éditeur de texte ouvert par git) | [MISE-EN-SERVICE.md](MISE-EN-SERVICE.md) |
 
-Au 26 décembre : 54 fichiers d'essai, 517 essais, tous réussis en 1 min 45 s, dans l'ordre alphabétique d'une base locale comme
+Au 27 décembre : 55 fichiers d'essai, 525 essais, tous réussis en 1 min 10 s (deux moitiés en même temps), dans l'ordre alphabétique d'une base locale comme
 dans celui de l'hébergeur. Les 32 commandes livrées passent depuis une copie toute neuve du projet.
 
 **Avant et après, sur le même stock** (7 054 sociétés et 393 boutiques, mêmes données, aucun nouvel import), en partant
@@ -214,8 +216,11 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   tâche `recours-compteurs-jn2p` est créée et a tourné une fois, sur accord : base prête, plan de site conforme à celui en ligne.
 - **Nouveau site en ligne le 26 décembre à 20 h 05 UTC**, sur accord (`8368a4d`). Contrôles dans MISE-EN-SERVICE.md, étape 6. La tâche de nuit
   suit `main` et partage les réglages du site. La tâche `recours-contestations-zs50` est créée. Reste :
-  « Health Check Path », la tâche des relances (elle écrit aux consommateurs, à simuler avant), la première nuit à vérifier, puis les sources une par une et la règle par paliers. Un envoi sur `main` met aussitôt en ligne : les documents seuls restent
+  « Health Check Path », la tâche des relances (elle écrit aux consommateurs, à simuler avant), puis les sources une par une et la règle par paliers. Un envoi sur `main` met aussitôt en ligne : les documents seuls restent
   sur la branche de travail.
+- **Première nuit vérifiée le 27 décembre** : 4 min 14 s, plan de site intact, aucun arrêt. Mais les robots saturent la petite machine depuis 22 h
+  (pages en 0,9 à 1,9 s). La correction est prête et essayée sur la branche de travail, **pas en ligne** : elle attend l'accord du propriétaire.
+  Relevé et marche à suivre dans MISE-EN-SERVICE.md, étape 6.
 - Les alertes sur les tâches arrêtées tiennent en un courriel, une fois par semaine au plus. La première nuit en aurait envoyé une dizaine.
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié
   le même jour avec accord, refuse les neuf liens créés avant. `npm run liens-prives` n'est plus nécessaire.

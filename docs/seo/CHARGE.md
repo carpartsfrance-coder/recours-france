@@ -48,6 +48,24 @@ secondes, il compte un échec, et finit par redémarrer la machine ([Render](htt
 patientent, trente secondes au plus ; au-delà, il leur est demandé de revenir. Sans elle, il pouvait tomber aussi : chaque
 page en préparation occupe de la mémoire. L'ancien site, une fois, s'est arrêté ainsi. Elle se règle avec `PAGES_A_LA_FOIS`.
 
+**Le vrai trafic, relevé le 27 décembre.** La nuit après la mise en ligne, les robots ont demandé 60 000 à 65 000 pages par heure. La petite machine de
+Render en a servi **17 à 18 par seconde**, au maximum de son processeur, et la moitié des pages a mis 0,9 à 1,9 s. Ce sont des pages presque toujours jamais
+ouvertes : la mémoire des pages n'y peut rien.
+
+**Les robots à part** (prêt, pas encore en ligne). Même mélange qu'en ligne dans la machine bridée, l'ancienne et la nouvelle file côte à côte, 28 secondes après
+8 de mise en route : 21 robots qui ne s'arrêtent jamais, 8,7 pages par seconde demandées par des robots sans nom, une personne et Google.
+
+| Attente de la moitié ; des 5 % les moins bien servis | Une seule file | Robots à part |
+|---|---:|---:|
+| Une personne | 2,0 s ; 2,5 s | **0,2 s ; 0,4 s** |
+| Google | 2,1 s ; 2,3 s | **0,2 s ; 0,5 s** |
+| Robots qui disent leur nom | 1,7 à 2,0 s ; 2,5 s | 1,6 à 1,7 s ; 2,3 s |
+| Pages servies, en tout | 25 par seconde | 25 par seconde |
+
+Ici, chaque page des robots sans nom vient d'une adresse différente : le cas le plus difficile, la file les prend pour des visiteurs. Venus de quatre adresses, ils
+sont reconnus au bout d'une demi-minute, et une personne attend 0,14 s au lieu de 1,5 s. **La limite :** si les robots sans nom demandaient à eux seuls plus que ce
+que la machine peut préparer, les visiteurs attendraient de nouveau.
+
 **Si chaque visiteur arrive par sa propre connexion**, au lieu de passer par celles de l'hébergeur, le nouveau site donne les
 mêmes temps. L'ancien manque 53 contrôles sur 58.
 
