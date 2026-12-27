@@ -49,14 +49,22 @@ export function noterGeste(type: Action["type"], cle: string, geste: Geste, le =
 }
 
 const PRIVEE = /^(10\.|127\.|0\.|169\.254\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|f[cd]|fe80)/i;
+const publiques = (liste: string[]): string[] => [...new Set(liste.map((x) => x.trim().replace(/^::ffff:/i, "")).filter((ip) => isIP(ip) && !PRIVEE.test(ip)))];
 /**
  * Les adresses d'où la demande a pu venir. L'hébergeur ajoute la sienne à la fin
  * de la liste, et ce qui précède peut avoir été écrit par le demandeur : on ne
  * regarde que les trois dernières.
  */
 export function adressesDe(entetes: IncomingMessage["headers"]): string[] {
-  const suite = String(entetes["x-forwarded-for"] ?? "").split(",").slice(-3);
-  return [...new Set([String(entetes["cf-connecting-ip"] ?? ""), ...suite].map((x) => x.trim().replace(/^::ffff:/i, "")).filter((ip) => isIP(ip) && !PRIVEE.test(ip)))];
+  return publiques([String(entetes["cf-connecting-ip"] ?? ""), ...String(entetes["x-forwarded-for"] ?? "").split(",").slice(-3)]);
+}
+/**
+ * L'adresse du lecteur seul, jamais celle d'un relais : derrière un relais il y a
+ * tout le monde. À défaut de celle que garantit l'hébergeur, la première de la
+ * liste. Un robot peut l'inventer ; il n'y gagne que de passer pour un inconnu.
+ */
+export function adresseDuLecteur(entetes: IncomingMessage["headers"]): string | undefined {
+  return publiques([String(entetes["cf-connecting-ip"] ?? "")])[0] ?? publiques([String(entetes["x-forwarded-for"] ?? "").split(",", 1)[0]])[0];
 }
 
 /** Une réponse vient de partir. Une page seulement : ni image, ni navigation interne de l'application. */

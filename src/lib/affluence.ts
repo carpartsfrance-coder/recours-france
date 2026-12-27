@@ -18,10 +18,16 @@
  * machine. La foule restait à la porte, où ni la file ni sa limite ne la voient :
  * on y attendait cinquante secondes, la sonde de l'hébergeur avec les autres.
  * Avant de commencer une page, on laisse donc entrer tous ceux qui frappent.
+ *
+ * Les robots qui ramassent des pages ont leur propre file, avec deux places. Ils
+ * prennent tout le temps que les autres laissent, mais ni une personne ni Google
+ * n'attendent plus derrière eux.
  */
 import { AsyncResource } from "node:async_hooks";
 import { Server, type IncomingMessage, type ServerResponse } from "node:http";
 import { REESSAYER_APRES_S } from "./indisponibilite";
+import { demandeUnePage, reconnaitre } from "./lecteurs";
+import { compter } from "./mesure/comptages";
 import { reglage } from "./options";
 
 export type Limites = {
@@ -98,28 +104,34 @@ export function porte(patienceMs = 1_000) {
   };
 }
 
-/** Ce que l'hébergeur demande pour savoir si le site vit, un retrait à appliquer, un fichier tout prêt : jamais d'attente. */
-const SANS_ATTENDRE = /^\/(api\/(vivant|interne)(\/|\?|$)|_next\/static\/)/;
+/** Ce que l'hébergeur demande pour savoir si le site vit, un retrait à appliquer, un fichier tout prêt, les consignes aux robots : jamais d'attente. */
+const SANS_ATTENDRE = /^\/(api\/(vivant|interne)(\/|\?|$)|_next\/static\/|robots\.txt(\?|$))/;
 
 const PLEIN = `<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Un instant</title><body style="font:17px/1.6 system-ui;max-width:34em;margin:15vh auto;padding:0 1.2em"><h1 style="font-size:1.5em">Beaucoup de monde en ce moment</h1><p>Votre page n’a pas pu être préparée. Réessayez dans une minute ou deux.</p>`;
-function refuser(reponse: ServerResponse): void {
+/** 503 : le site est plein. 429 : à ce robot-là, d'aller moins vite. */
+function refuser(reponse: ServerResponse, statut: 503 | 429 = 503): void {
   if (reponse.headersSent || reponse.destroyed) return;
-  reponse.writeHead(503, { "content-type": "text/html; charset=utf-8", "retry-after": String(REESSAYER_APRES_S), "cache-control": "no-store" });
+  reponse.writeHead(statut, { "content-type": "text/html; charset=utf-8", "retry-after": String(REESSAYER_APRES_S), "cache-control": "no-store" });
   reponse.end(PLEIN);
 }
 
 /** Rempli par `publication/memoire-pages.js`, que Next charge à part. */
 const memoire = globalThis as unknown as { __pagePrete?: (chemin: string) => boolean; __affluence?: boolean };
 
+const places = (nom: string, defaut: number): number => (/^\s*non\s*$/i.test(process.env[nom] ?? "") ? 0 : Math.floor(reglage(nom, defaut)));
 /** Douze pages à la fois : assez pour occuper le processeur pendant que d’autres attendent la base. À vingt-quatre, la sonde de l’hébergeur attendait déjà cinq secondes. `0` retire la file. */
-export const pagesALaFois = (): number => (/^\s*non\s*$/i.test(process.env.PAGES_A_LA_FOIS ?? "") ? 0 : Math.floor(reglage("PAGES_A_LA_FOIS", 12)));
+export const pagesALaFois = (): number => places("PAGES_A_LA_FOIS", 12);
+/** Deux pour les robots : assez pour que l'un calcule pendant que l'autre attend la base. `0` les remet avec tout le monde. */
+export const pagesAuxRobots = (): number => places("PAGES_ROBOTS", 2);
 
 /** À appeler une fois, au démarrage du serveur. */
-export function reglerLesEntrees(places = pagesALaFois(), limites = LIMITES): void {
-  if (memoire.__affluence || places < 1) return;
+export function reglerLesEntrees(aLaFois = pagesALaFois(), limites = LIMITES, auxRobots = pagesAuxRobots()): void {
+  if (memoire.__affluence || aLaFois < 1) return;
   memoire.__affluence = true;
-  const pretes = guichet({ places, ...limites });
-  const aPreparer = guichet({ places, ...limites });
+  const pretes = guichet({ places: aLaFois, ...limites });
+  const aPreparer = guichet({ places: aLaFois, ...limites });
+  const robots = auxRobots > 0 ? guichet({ places: auxRobots, ...limites }) : null;
+  const lecteurDe = reconnaitre();
   const entree = porte();
   const emettre = Server.prototype.emit as (this: Server, evenement: string | symbol, ...suite: unknown[]) => boolean;
   Server.prototype.emit = function (this: Server, evenement: string | symbol, ...suite: unknown[]): boolean {
@@ -129,9 +141,12 @@ export function reglerLesEntrees(places = pagesALaFois(), limites = LIMITES): vo
     if (adresse === null || SANS_ATTENDRE.test(adresse)) return emettre.call(this, evenement, ...suite);
     // Son tour vient quand une autre finit. Sans cela, elle hériterait de ce que Next retient de l'autre demande.
     const commencer = AsyncResource.bind(() => { emettre.call(this, evenement, ...suite); });
-    const file = memoire.__pagePrete?.(adresse.split("?", 1)[0]) ? pretes : aPreparer;
+    const lecteur = robots ? lecteurDe(demande) : "visiteur";
+    if (robots && demandeUnePage(demande)) compter({ nom: "lecteur", famille: lecteur, detail: "" });
+    const patient = lecteur === "robot" || lecteur === "presse";
+    const file = memoire.__pagePrete?.(adresse.split("?", 1)[0]) ? pretes : patient && robots ? robots : aPreparer;
     // Parti pendant qu'on lui ouvrait : rien à préparer.
-    file.entrer(reponse, () => entree.puis(() => { if (!reponse.destroyed) commencer(); }), () => refuser(reponse));
+    file.entrer(reponse, () => entree.puis(() => { if (!reponse.destroyed) commencer(); }), () => refuser(reponse, patient ? 429 : 503));
     return true;
   };
 }
