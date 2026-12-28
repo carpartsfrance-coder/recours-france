@@ -268,6 +268,35 @@ fermés, et seulement aux autres robots : `/signaler/…`, et pour chaque fiche 
 presse). « Visiteur » veut dire « rien ne prouve que c'est un robot ». Si ce groupe reste à des milliers par heure, venus d'adresses toutes différentes, la file ne
 les voit pas : il restera la machine au-dessus (25 $ par mois) ou un filtre devant le site. **Pour revenir en arrière** : `PAGES_ROBOTS=0`.
 
+### Un jour après, relevé le 28 décembre au matin
+
+| | Le 27, avant la correction | Le 28 au matin |
+|---|---:|---:|
+| Temps de réponse : la moitié des pages ; 95 % | 1,4 s ; 2,4 s | **0,03 s ; 0,26 s** |
+| Pages demandées par heure | 57 000 | 28 000 |
+| dont formulaires | 20 000 | 4 700 à 6 000 |
+| Processeur, sur 0,5 permis | 0,50 | 0,22 |
+| Mémoire | 438 Mo | 405 à 445 Mo |
+
+La baisse a commencé vers midi, quand des robots ont relu `robots.txt`. Aucun robot renvoyé à plus tard, aucune erreur du programme, une seule réponse 502.
+Tâche de nuit : réussie, 23,5 secondes de travail contre 4 minutes la veille, 82 432 adresses. **La machine au-dessus n'est pas nécessaire pour l'instant.**
+
+**Google lit moins.** Environ 30 pages par heure jusqu'au 27 à 15 h, comme sur l'ancien site, et 6 à 12 depuis. Il n'a reçu aucune erreur depuis la mise en
+ligne, et ses pages partent en 0,02 à 0,25 s. La cause n'est pas prouvée : il ralentit souvent après une période lente, avec retard.
+
+**Et il lit surtout des pages que nous ne lui proposons pas.** Depuis la mise en ligne :
+
+| Pages lues par Google | Nombre | dont proposées à Google |
+|---|---:|---:|
+| Annuaire, presque toujours une commune | 496 | 2 |
+| Sociétés | 256 | 14 |
+| Formulaires | 30 | 0 |
+| Boutiques | 2 | 2 |
+
+Ce sont des adresses qu'il connaît d'avant, et qui disent « ne pas indexer ». Le plan de site, lui, liste les 82 432 bonnes adresses, mais en quatorze jours de
+journaux Google n'en a ouvert le sommaire qu'une fois, le 24 décembre, et aucun des cinq fichiers. Bing l'ouvre plusieurs fois par jour. **À faire par le
+propriétaire** : le déclarer dans la Search Console (« Ce qui reste à votre main », plus bas). Cela fait connaître les adresses ; Google décide ensuite.
+
 ### Ce qui n'a pas été essayé, et la suite
 
 **Pas essayé en ligne** : un dépôt complet, qui aurait publié un faux dossier sur une vraie société. Le formulaire s'ouvre, sans plus.
@@ -494,7 +523,9 @@ Une sauvegarde ne connaît pas les retraits demandés depuis. Sans précaution, 
   aucune tâche Render ne la lance. Elle supprime : à vous de la programmer, après une simulation (`npm run purge`).
 - **Les alertes.** `ALERTE_EMAIL` et les réglages `SMTP_*` sont à saisir dans Render sur chaque tâche : sans eux, une panne ne
   prévient personne. Render n'ajoute pas de lui-même un secret à un service qui existe déjà.
+- **Le plan de site dans la Search Console.** Ouvrez [search.google.com/search-console](https://search.google.com/search-console), choisissez recours-france.fr,
+  puis « Sitemaps ». Si `sitemap-index.xml` n'y est pas, tapez-le et validez ; s'il y est, regardez la date de dernière lecture. Une seule fois suffit.
 - **L'accès à la Search Console**, en lecture seule, pour que la mesure commence.
-- **La machine.** Pendant la montée, une machine Render « Standard » (2 Go, un processeur) est conseillée pour le site, avec
+- **La machine.** Inutile au 28 décembre : la petite n'est occupée qu'à moitié. Pendant la montée, une machine Render « Standard » (2 Go, un processeur) sera conseillée pour le site, avec
   `MEMOIRE_PAGES_MO=300` : elle ouvre presque trois fois plus de fiches nouvelles par seconde ([CHARGE.md](CHARGE.md)). La nuit, elle,
   tient dans la petite.
