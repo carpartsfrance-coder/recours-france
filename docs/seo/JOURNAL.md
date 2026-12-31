@@ -222,6 +222,8 @@ Débits des imports, du robot et de la nuit, mémoire, place et coûts : [CHARGE
   (pages en 0,9 à 1,9 s). Corrigé **en ligne le même jour à 9 h 44 UTC**, sur accord (`db1faaa`). Le 28 au matin : moitié des
   pages en 0,03 s, processeur à moitié libre. Mais Google lit peu (6 à 12 pages par heure), presque jamais une page proposée, et n'a pas relu le plan de
   site depuis le 24 : le propriétaire doit le déclarer dans la Search Console.
+  Le 31 : site toujours rapide ; Google a ouvert le sommaire le 28 à 9 h 48 UTC (pas les cinq fichiers) et 11 % de ses nouvelles lectures sont des pages
+  proposées, contre 2 % avant. Mémoire à surveiller : 468 Mo sur 537.
   Relevé et marche à suivre dans MISE-EN-SERVICE.md, étape 6.
 - Les alertes sur les tâches arrêtées tiennent en un courriel, une fois par semaine au plus. La première nuit en aurait envoyé une dizaine.
 - **Fuite des liens privés** : la page publique d'un dossier affichait son lien privé. `a9d08a3` est en ligne. `5de91d4`, publié

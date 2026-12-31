@@ -297,6 +297,37 @@ Ce sont des adresses qu'il connaît d'avant, et qui disent « ne pas indexer ».
 journaux Google n'en a ouvert le sommaire qu'une fois, le 24 décembre, et aucun des cinq fichiers. Bing l'ouvre plusieurs fois par jour. **À faire par le
 propriétaire** : le déclarer dans la Search Console (« Ce qui reste à votre main », plus bas). Cela fait connaître les adresses ; Google décide ensuite.
 
+### Quatre jours après, relevé le 31 décembre à 7 h 25 UTC
+
+| | Le 28 au matin | Le 31 au matin |
+|---|---:|---:|
+| Temps de réponse des fiches société, la moitié | 0,04 s | 0,03 s |
+| Temps de réponse, 95 % des pages | 0,26 s | 0,18 s |
+| Pages demandées par heure | 28 000 | 21 000 |
+| Processeur, sur 0,5 permis | 0,22 | 0,17 |
+| Mémoire, sur 537 Mo permis | 425 Mo | **468 Mo** |
+
+**Google revient, et lit un peu mieux.** Il a ouvert `sitemap-index.xml` le 28 décembre à 9 h 48 UTC, une fois, mais toujours aucun des cinq fichiers qu'il annonce.
+
+| Adresses lues par Google pour la première fois | Avant le 28 à 9 h 48 (38 h) | Depuis (69 h) |
+|---|---:|---:|
+| Toutes | 795 | 798 |
+| Proposées à Google | 18, soit 2 % | **85, soit 11 %** |
+
+Rythme : 11 pages par heure les 29 et 30, 22 dans la nuit du 31. Aucune erreur reçue. Rien ne prouve que l'ouverture du sommaire en soit la cause, et une page lue
+n'est pas une page gardée : seule la Search Console le dira.
+
+**Tâches.** Nuit : réussie les 29, 30 et 31 (24,9 s le 31, 82 433 adresses). Contestations : réussie les 28, 29 et 30.
+
+**À surveiller : la mémoire.** Elle est montée de 43 Mo en trois jours, avec un palier les 29 et 30. Il reste 69 Mo. Si elle déborde, Render relance le site : une coupure
+courte, sans perte de dossier. Deux remèdes, chacun sur accord : relancer le site, ou baisser `MEMOIRE_PAGES_MO` de 48 à 32.
+
+**Vu aussi, sans gravité.**
+- Le 28, de 12 h à 21 h, 5 % des fiches ont mis plus de 1,2 à 2,6 s, la moitié restant à 0,05 s. Cause non établie : ce compte mêle les personnes et les robots, que
+  nous faisons attendre exprès. Rétabli seul dans la soirée.
+- `/api/vue`, le compteur de visites, a refusé (400) jusqu'à 12 500 demandes en six heures le 28, 1 800 le 31. Nos pages envoient une demande correcte et aucun
+  nom de boutique n'est refusé ; au moins une partie vient de robots déclarés. Rien n'est compté à tort.
+
 ### Ce qui n'a pas été essayé, et la suite
 
 **Pas essayé en ligne** : un dépôt complet, qui aurait publié un faux dossier sur une vraie société. Le formulaire s'ouvre, sans plus.
